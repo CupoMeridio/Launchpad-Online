@@ -50,6 +50,11 @@
       "id": "you-and-me",
       "name": "You And Me",
       "configPath": "projects/You And Me/You And Me.json"
+    },
+    {
+      "id": "m4sonic-weapon",
+      "name": "M4SONIC - Weapon",
+      "configPath": "projects/M4SONIC - Weapon/M4SONIC - Weapon.json"
     }
   ]
 }
