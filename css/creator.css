@@ -8,39 +8,11 @@
 
 /*
   CUSTOM SCROLLBAR (INSPECTOR & CREATOR)
+  The shared look lives in style.css (.themed-scroll); the categories strip
+  scrolls horizontally, so its scrollbar is shorter.
 */
-.project-inspector,
-.creator-light-categories {
-    --scrollbar-thumb: var(--accent-blue);
-    --scrollbar-thumb-hover: var(--accent-blue-hover);
-    --scrollbar-track: #2a2a2a;
-    scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
-}
-
-.project-inspector::-webkit-scrollbar {
-    width: 8px;
-}
-
 .creator-light-categories::-webkit-scrollbar {
     height: 5px;
-}
-
-.project-inspector::-webkit-scrollbar-track,
-.creator-light-categories::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-    border-radius: var(--radius-lg);
-}
-
-.project-inspector::-webkit-scrollbar-thumb,
-.creator-light-categories::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border-radius: var(--radius-lg);
-}
-
-.project-inspector::-webkit-scrollbar-thumb:hover,
-.creator-light-categories::-webkit-scrollbar-thumb:hover {
-    background: var(--scrollbar-thumb-hover);
 }
 
 .creator-view-panel {

@@ -182,6 +182,7 @@
     "creator.discardAndExit": "Salir sin guardar",
     "creator.cancel": "Cancelar",
     "creator.confirmOverwriteDraft": "Importar un nuevo proyecto reemplazará el borrador actual. ¿Continuar?",
+    "creator.continue": "Continuar",
     "creator.importing": "Cargando proyecto...",
     "creator.errorImport": "No se pudo importar el proyecto: {error}",
     "creator.importSuccess": "Proyecto importado: {name}",

@@ -182,6 +182,7 @@
     "creator.discardAndExit": "Quitter sans enregistrer",
     "creator.cancel": "Annuler",
     "creator.confirmOverwriteDraft": "L'importation d'un nouveau projet remplacera le brouillon actuel. Continuer ?",
+    "creator.continue": "Continuer",
     "creator.importing": "Chargement du projet...",
     "creator.errorImport": "Impossible d'importer le projet : {error}",
     "creator.importSuccess": "Projet importé : {name}",

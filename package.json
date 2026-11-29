@@ -3,7 +3,7 @@
   "scripts": {
     "test": "eslint js/ tests/ service-worker.js --max-warnings 0 && node --test",
     "lint": "eslint js/ tests/ service-worker.js --max-warnings 0",
-    "catalog": "node scripts/build-static-catalog.cjs",
+    "catalog": "node scripts/build-static-catalog.mjs",
     "vendor:jszip": "node -e \"require('fs').copyFileSync('node_modules/jszip/dist/jszip.min.js','js/vendor/jszip.min.js')\""
   },
   "devDependencies": {

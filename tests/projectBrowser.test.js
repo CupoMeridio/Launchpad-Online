@@ -111,7 +111,7 @@ const importButton = () => elements.get('project-browser-import');
 const zipInput = () => elements.get('project-browser-zip-input');
 const storageBar = () => elements.get('project-browser-storage');
 const clearButton = () => elements.get('project-browser-clear-imports');
-const removeDialog = () => elements.get('project-remove-dialog');
+const removeDialog = () => elements.get('confirm-dialog');
 const notificationTexts = () => elements.get('notification-container').children.map(node => node.textContent);
 
 /**
@@ -304,7 +304,7 @@ test('an imported project keeps its id unique and can be removed from the device
     assert.equal(removeDialog().getAttribute('open'), '', 'the confirmation dialog opens');
     assert.equal(removed.length, 0, 'nothing is deleted before confirming');
 
-    elements.get('project-remove-confirm').dispatch('click');
+    elements.get('confirm-dialog-confirm').dispatch('click');
     await waitFor(() => removed.length === 1, 'the removal callback');
 
     assert.equal(removed[0].storageId, 'faded');
@@ -324,7 +324,7 @@ test('cancelling the removal dialog keeps the project', () => {
     const card = cardFor('faded-imported');
     summaryOf(card).dispatch('click');
     infoOf(card).children.at(-1).dispatch('click');
-    elements.get('project-remove-cancel').dispatch('click');
+    elements.get('confirm-dialog-cancel').dispatch('click');
 
     assert.equal(removeDialog().getAttribute('open'), null);
     assert.equal(removals, 0);
@@ -350,7 +350,7 @@ test('the storage bar shows imported projects and clears them all after confirma
     assert.equal(removeDialog().getAttribute('open'), '', 'the confirmation dialog opens');
     assert.equal(clears, 0);
 
-    elements.get('project-remove-confirm').dispatch('click');
+    elements.get('confirm-dialog-confirm').dispatch('click');
     await waitFor(() => clears === 1 && cards().length === 4, 'the imported cards to be removed');
 
     assert.equal(storageBar().hidden, true);

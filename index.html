@@ -454,7 +454,7 @@
     </div>
     <div id="inspector-resizer" class="inspector-resizer" role="separator" aria-orientation="vertical"
       aria-label="Resize inspector" aria-valuenow="310" aria-valuemin="260" aria-valuemax="650" data-i18n-aria-label="a11y.resizeInspector" tabindex="0"></div>
-    <aside id="project-inspector" class="project-inspector" aria-label="Project inspector"
+    <aside id="project-inspector" class="project-inspector themed-scroll" aria-label="Project inspector"
       data-i18n-aria-label="a11y.projectInspector">
       <header class="inspector-header">
         <div>
@@ -598,7 +598,7 @@
           </div>
           <label for="creator-light-search" data-i18n="creator.searchAnimations">Search animations</label>
           <input type="search" id="creator-light-search" autocomplete="off">
-          <nav id="creator-light-categories" class="creator-light-categories" aria-label="Animation categories"
+          <nav id="creator-light-categories" class="creator-light-categories themed-scroll" aria-label="Animation categories"
             data-i18n-aria-label="a11y.animationCategories"></nav>
           <div id="creator-light-presets" class="creator-light-presets"></div>
           <section id="creator-text-animation" class="creator-text-animation" hidden>
@@ -829,12 +829,12 @@
         <input type="search" id="project-browser-search" class="project-browser-search"
           placeholder="Search projects" data-i18n-placeholder="projectBrowser.searchPlaceholder"
           aria-label="Search projects" data-i18n-aria-label="projectBrowser.searchAria">
-        <div class="project-browser-filters" id="project-browser-filters" role="group"
+        <div class="project-browser-filters themed-scroll" id="project-browser-filters" role="group"
           aria-label="Filter by tag" data-i18n-aria-label="projectBrowser.filtersAria"></div>
         <input type="file" id="project-browser-zip-input" class="file-input-hidden"
           accept=".zip,application/zip,application/x-zip-compressed">
       </div>
-      <div class="project-browser-results" id="project-browser-results"></div>
+      <div class="project-browser-results themed-scroll" id="project-browser-results"></div>
       <p class="project-browser-empty" id="project-browser-empty" hidden data-i18n="projectBrowser.empty">No projects found.</p>
       <div class="project-browser-storage" id="project-browser-storage" hidden>
         <span class="project-browser-storage-labels">
@@ -847,15 +847,13 @@
     </div>
   </dialog>
 
-  <dialog id="project-remove-dialog" class="confirm-dialog" aria-labelledby="project-remove-title">
+  <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-dialog-title">
     <div class="confirm-dialog-panel">
-      <h2 class="confirm-dialog-title" id="project-remove-title" data-i18n="projectBrowser.removeTitle">Remove project</h2>
-      <p class="confirm-dialog-message" id="project-remove-message"></p>
+      <h2 class="confirm-dialog-title" id="confirm-dialog-title"></h2>
+      <p class="confirm-dialog-message" id="confirm-dialog-message"></p>
       <div class="confirm-dialog-actions">
-        <button type="button" class="confirm-dialog-cancel" id="project-remove-cancel"
-          data-i18n="projectBrowser.cancel">Cancel</button>
-        <button type="button" class="confirm-dialog-confirm" id="project-remove-confirm"
-          data-i18n="projectBrowser.removeAction">Remove</button>
+        <button type="button" class="confirm-dialog-cancel" id="confirm-dialog-cancel">Cancel</button>
+        <button type="button" class="confirm-dialog-confirm" id="confirm-dialog-confirm">Confirm</button>
       </div>
     </div>
   </dialog>

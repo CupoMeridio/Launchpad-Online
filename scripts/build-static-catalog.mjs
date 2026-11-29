@@ -1,25 +1,29 @@
 /**
- * STATIC CATALOG GENERATOR (scripts/build-static-catalog.cjs)
+ * STATIC CATALOG GENERATOR (scripts/build-static-catalog.mjs)
  *
  * Rebuilds js/static-data.json from the project files, so the catalog never
  * duplicates metadata by hand. Each project JSON is the source of truth for
  * artist, title, creator, difficulty, origin, target device, description and
  * tutorial video; videos and skins come from their asset folders.
  *
+ * Metadata normalization is shared with the app (js/projectCreatorModel.js),
+ * so the catalog and an exported project always derive artist/title and drop
+ * unknown difficulty/origin values the same way.
+ *
  * Run with: npm run catalog
  */
 
-const fs = require('node:fs');
-const path = require('node:path');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { normalizeProjectMetadata } from '../js/projectCreatorModel.js';
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PROJECTS_DIR = path.join(ROOT, 'projects');
 const CATALOG_PATH = path.join(ROOT, 'js', 'static-data.json');
 const VIDEOS_DIR = path.join(ROOT, 'assets', 'videos');
 const SKINS_DIR = path.join(ROOT, 'assets', 'images', 'launchpad covers');
 
-const DIFFICULTIES = ['easy', 'medium', 'hard'];
-const ORIGINS = ['ableton', 'original'];
 const TARGET_DEVICES = ['universal', 'legacy', 'rgb'];
 
 function listFiles(directory, matches) {
@@ -41,29 +45,20 @@ function findProjectConfig(folderPath) {
     return path.join(folderPath, preferred);
 }
 
-function splitName(name) {
-    const match = /^(.*?)\s+-\s+(.*)$/.exec(name);
-    return match ? { artist: match[1], title: match[2] } : { artist: '', title: name };
-}
-
-function text(value) {
-    return typeof value === 'string' ? value.trim() : '';
-}
-
 function projectEntry(configPath, project) {
-    const name = text(project.name);
-    const split = splitName(name);
+    const name = typeof project.name === 'string' ? project.name.trim() : '';
+    const metadata = normalizeProjectMetadata(project);
     return {
         id: project.id,
         name,
-        artist: text(project.artist) || split.artist,
-        title: text(project.title) || split.title,
-        creator: text(project.creator) || 'Launchpad PWA',
-        difficulty: DIFFICULTIES.includes(project.difficulty) ? project.difficulty : '',
-        origin: ORIGINS.includes(project.origin) ? project.origin : '',
+        artist: metadata.artist,
+        title: metadata.title,
+        creator: metadata.creator || 'Launchpad PWA',
+        difficulty: metadata.difficulty,
+        origin: metadata.origin,
         targetDevice: TARGET_DEVICES.includes(project.targetDevice) ? project.targetDevice : 'universal',
-        description: text(project.description),
-        video: text(project.video),
+        description: metadata.description,
+        video: metadata.video,
         configPath: path.relative(ROOT, configPath).split(path.sep).join('/')
     };
 }
@@ -113,6 +108,6 @@ function main() {
     console.log(`Wrote ${catalog.projects.length} projects to ${path.relative(ROOT, CATALOG_PATH)}`);
 }
 
-if (require.main === module) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) main();
 
-module.exports = { buildCatalog };
+export { buildCatalog };

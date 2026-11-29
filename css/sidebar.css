@@ -595,38 +595,6 @@
     overflow-y: auto;
 }
 
-/* Custom scrollbar shared by the scrollable filter list and results list. */
-.project-browser-results,
-.project-browser-filters {
-    --scrollbar-thumb: var(--accent-blue);
-    --scrollbar-thumb-hover: var(--accent-blue-hover);
-    --scrollbar-track: #2a2a2a;
-    scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
-}
-
-.project-browser-results::-webkit-scrollbar,
-.project-browser-filters::-webkit-scrollbar {
-    width: 8px;
-}
-
-.project-browser-results::-webkit-scrollbar-track,
-.project-browser-filters::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-    border-radius: var(--radius-lg);
-}
-
-.project-browser-results::-webkit-scrollbar-thumb,
-.project-browser-filters::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border-radius: var(--radius-lg);
-}
-
-.project-browser-results::-webkit-scrollbar-thumb:hover,
-.project-browser-filters::-webkit-scrollbar-thumb:hover {
-    background: var(--scrollbar-thumb-hover);
-}
-
 .project-browser-empty {
     margin: 0;
     padding: 28px 20px 36px;

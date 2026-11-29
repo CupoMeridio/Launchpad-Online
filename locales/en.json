@@ -182,6 +182,7 @@
     "creator.discardAndExit": "Exit without saving",
     "creator.cancel": "Cancel",
     "creator.confirmOverwriteDraft": "Importing a new project will replace the current draft. Continue?",
+    "creator.continue": "Continue",
     "creator.importing": "Loading project...",
     "creator.errorImport": "Failed to import project: {error}",
     "creator.importSuccess": "Project imported: {name}",

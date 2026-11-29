@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { buildCatalog } from '../scripts/build-static-catalog.mjs';
 
-const require = createRequire(import.meta.url);
-const { buildCatalog } = require('../scripts/build-static-catalog.cjs');
 const workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 test('static-data.json matches the project files and asset folders', () => {

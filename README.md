@@ -77,7 +77,7 @@ If you wish to run the project locally or contribute to development:
    cd Launchpad-Online
    ```
 3. **Start a local server**: A static server is required for MIDI and PWA features.
-   - **VS Code**: Use the **Live Server** extension.
+   - **VS Code**: Use the **Live Server** extension, but open the page on `http://localhost:5500` (set `liveServer.settings.host` to `localhost`): YouTube refuses to embed its player when the page is served from `127.0.0.1`, so the tutorial video would show "Video unavailable".
    - **Terminal**: Run `npx http-server`.
 
 ---

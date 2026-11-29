@@ -7,6 +7,7 @@
 import { audioEngine } from '../audio.js';
 import { mapWithConcurrency } from '../concurrency.js';
 import { AUDIO_LOAD_CONCURRENCY, LAUNCHPAD_PADS } from '../constants.js';
+import { confirmDialog } from '../dialog.js';
 import { getTranslation, translate } from '../i18n.js';
 import { showNotification } from '../notifications.js';
 import { assignPadStepSample, getPadSteps } from '../projectCreatorModel.js';
@@ -94,7 +95,11 @@ function reportImportResult(draft, missingAssets) {
  */
 async function handleProjectZipFile(file) {
     if (!file) return;
-    if (creatorSession.isDirty() && !window.confirm(getTranslation('creator.confirmOverwriteDraft'))) return;
+    if (creatorSession.isDirty() && !(await confirmDialog({
+        message: getTranslation('creator.confirmOverwriteDraft'),
+        confirmLabel: getTranslation('creator.continue'),
+        cancelLabel: getTranslation('creator.cancel')
+    }))) return;
 
     showNotification(getTranslation('creator.importing'), 'info', 3000);
     const importId = creatorSession.nextImportId();

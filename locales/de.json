@@ -182,6 +182,7 @@
     "creator.discardAndExit": "Ohne Speichern beenden",
     "creator.cancel": "Abbrechen",
     "creator.confirmOverwriteDraft": "Beim Importieren eines neuen Projekts wird der aktuelle Entwurf ersetzt. Fortfahren?",
+    "creator.continue": "Fortfahren",
     "creator.importing": "Projekt wird geladen...",
     "creator.errorImport": "Projekt konnte nicht importiert werden: {error}",
     "creator.importSuccess": "Projekt importiert: {name}",

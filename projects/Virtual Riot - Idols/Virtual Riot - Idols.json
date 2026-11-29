@@ -6,12 +6,12 @@
   "backgroundMedia": "assets/videos/Neon Tunnel.webm",
   "artist": "Virtual Riot",
   "title": "Idols",
-  "creator": "Launchpad PWA",
-  "difficulty": "hard",
+  "creator": "CML PoP",
+  "difficulty": "easy",
   "origin": "ableton",
   "targetDevice": "legacy",
-  "description": "Adattamento per Launchpad del brano dubstep di Virtual Riot, con sezioni ritmiche e drop.",
-  "video": "",
+  "description": "Esecuzione di CML PoP del progetto Launchpad originale di Noah Myers, di nuovo disponibile qui: https://www.mediafire.com/download/e9z5440z46jrj06/Idols+V2.zip",
+  "video": "https://www.youtube.com/watch?v=Uo4sSDPqs9o",
   "pages": [
     {
       "name": "Page 1",

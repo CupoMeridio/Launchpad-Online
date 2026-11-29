@@ -36,7 +36,7 @@ function debug(...args) {
 //   runtime survive a deploy instead of being fetched again by every user.
 // CUSTOMIZATION: When you make changes to App Shell files, bump SHELL_VERSION.
 // The vulnerable media cache is separate and must NOT be versioned.
-const SHELL_VERSION = '2026-11-30-0200';
+const SHELL_VERSION = '2026-11-30-0045';
 const SHELL_CACHE = `launchpad-shell-${SHELL_VERSION}`;
 const MEDIA_CACHE = 'launchpad-media-v1';
 // Caches written by older versions of this worker.
@@ -103,6 +103,9 @@ const APP_SHELL_FILES = [
     `${basePath}js/creator/padEditor.js`,
     `${basePath}js/creator/preview.js`,
     `${basePath}js/creator/themeEditor.js`,
+    `${basePath}js/creatorSession/core.js`,
+    `${basePath}js/creatorSession/projectEditing.js`,
+    `${basePath}js/creatorSession/animationEditing.js`,
     `${basePath}js/projectCreatorModel.js`,
     `${basePath}js/projectCreatorState.js`,
     `${basePath}js/projectZip.js`,

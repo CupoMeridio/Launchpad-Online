@@ -20,7 +20,7 @@ import {
 } from '../interaction.js';
 import { restoreProjectAppearance } from '../project.js';
 import { setCustomAnimations } from '../customAnimations.js';
-import { openDialog, closeDialog } from '../dialog.js';
+import { closeDialog, confirmDialog, openDialog } from '../dialog.js';
 import { creatorSession } from '../projectCreatorState.js';
 import { getPadElement, updatePageButtonHighlight } from '../webInterface.js';
 import { bindMetadataFields, listen, setProps } from './dom.js';
@@ -214,7 +214,7 @@ function handleSessionChanges(changes) {
     });
 }
 
-function requestCloseCreator() {
+async function requestCloseCreator() {
     if (!creatorSession.isEditorActive()) return;
     if (!creatorSession.isDirty()) {
         forceCloseCreator();
@@ -223,9 +223,16 @@ function requestCloseCreator() {
     const dialog = document.getElementById('creator-unsaved-dialog');
     if (dialog) {
         openDialog(dialog);
-    } else if (window.confirm(getTranslation('creator.unsavedMessage'))) {
-        forceCloseCreator();
+        return;
     }
+    // The three-choice dialog is part of the shell; without it, a plain
+    // confirmation still protects unsaved work.
+    const confirmed = await confirmDialog({
+        message: getTranslation('creator.unsavedMessage'),
+        confirmLabel: getTranslation('creator.discardAndExit'),
+        cancelLabel: getTranslation('creator.cancel')
+    });
+    if (confirmed) forceCloseCreator();
 }
 
 function closeUnsavedDialog() {

@@ -10,6 +10,7 @@
 import { ANIMATION_COLORS, ANIMATION_COLOR_TIERS, LAUNCHPAD_COLS, LAUNCHPAD_PADS } from '../constants.js';
 import { MAX_CUSTOM_FRAMES, padKey } from '../customAnimationModel.js';
 import { previewCustomAnimation } from '../customAnimations.js';
+import { confirmDialog } from '../dialog.js';
 import { getTranslation, translate } from '../i18n.js';
 import { flushPhysicalColors, getLpColor, setPhysicalColor } from '../physicalInterface.js';
 import { creatorSession } from '../projectCreatorState.js';
@@ -273,13 +274,16 @@ export function renderAnimationEditor() {
 
 export function initAnimationEditorListeners() {
     listen('creator-anim-new', 'click', () => creatorSession.createAnimation());
-    listen('creator-anim-delete', 'click', () => {
+    listen('creator-anim-delete', 'click', async () => {
         const active = creatorSession.getActiveAnimation();
         if (!active) return;
         const name = active.name || getTranslation('creator.anim.untitled');
-        if (window.confirm(translate('creator.anim.confirmDelete', { name }))) {
-            creatorSession.deleteAnimation(active.id);
-        }
+        const confirmed = await confirmDialog({
+            message: translate('creator.anim.confirmDelete', { name }),
+            confirmLabel: getTranslation('creator.anim.delete'),
+            cancelLabel: getTranslation('creator.cancel')
+        });
+        if (confirmed) creatorSession.deleteAnimation(active.id);
     });
     listen('creator-anim-name', 'input', event => creatorSession.renameAnimation(event.target.value));
     listen('creator-anim-playback', 'change', event => creatorSession.setAnimationPlayback(event.target.value));

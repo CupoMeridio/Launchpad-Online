@@ -19,7 +19,8 @@
 
 import { refreshTranslations, translate } from './i18n.js';
 import { normalizeTargetDevice, PROJECT_DIFFICULTIES, PROJECT_ORIGINS } from './constants.js';
-import { openDialog, closeDialog } from './dialog.js';
+import { closeDialog, confirmDialog, openDialog } from './dialog.js';
+import { splitProjectName } from './projectCreatorModel.js';
 import { showNotification } from './notifications.js';
 import { revokeObjectUrls } from './projectZip.js';
 import {
@@ -39,8 +40,7 @@ const state = {
     onImportProject: null,
     onRemoveImported: null,
     onClearImported: null,
-    isProjectLoading: null,
-    pendingConfirmation: null
+    isProjectLoading: null
 };
 
 // Invalidates an in-flight storage estimate when the project list changes.
@@ -73,21 +73,12 @@ function createElement(tag, className, text) {
     return element;
 }
 
-/**
- * "Artist - Title" split used when the metadata only provides `name`.
- * @param {object} project
- */
-function splitName(project) {
-    const match = /^(.*?)\s+-\s+(.*)$/.exec(project.name || '');
-    return match ? { artist: match[1], title: match[2] } : { artist: '', title: project.name || '' };
-}
-
 function projectArtist(project) {
-    return project.artist || splitName(project).artist;
+    return project.artist || splitProjectName(project.name).artist;
 }
 
 function projectTitle(project) {
-    return project.title || splitName(project).title;
+    return project.title || splitProjectName(project.name).title;
 }
 
 function projectDifficulty(project) {
@@ -402,84 +393,50 @@ function removeAllImportedProjects() {
 }
 
 /**
- * Opens the shared confirmation dialog and remembers what to run on confirm.
- * @param {{titleKey: string, message: string, actionKey: string, trigger: HTMLElement|null, run: () => Promise<boolean>|boolean, afterSuccess?: function}} confirmation
+ * Runs an action the user confirmed in the shared dialog, keeping its trigger
+ * disabled meanwhile. The action reports failure by returning false; the
+ * callback that performed it already showed the error notification.
+ * @param {HTMLElement|null} trigger
+ * @param {() => Promise<boolean>|boolean} action
+ * @param {() => void} [afterSuccess]
  */
-function openConfirmation({ titleKey, message, actionKey, trigger, run, afterSuccess = null }) {
-    const dialog = document.getElementById('project-remove-dialog');
-    if (!dialog) {
-        // Extra safety for stripped-down markup: keep the native confirm.
-        if (typeof window.confirm === 'function' && window.confirm(message)) {
-            Promise.resolve(run()).catch(() => {});
-        }
-        return;
+async function runConfirmed(trigger, action, afterSuccess = null) {
+    if (trigger) trigger.disabled = true;
+    let succeeded = false;
+    try {
+        succeeded = await action();
+    } catch (_) {
+        succeeded = false;
+    } finally {
+        if (trigger) trigger.disabled = false;
     }
 
-    state.pendingConfirmation = { trigger, run, afterSuccess };
-
-    const title = document.getElementById('project-remove-title');
-    if (title) {
-        title.setAttribute('data-i18n', titleKey);
-        title.textContent = translate(titleKey);
-    }
-    const messageElement = document.getElementById('project-remove-message');
-    if (messageElement) messageElement.textContent = message;
-    const action = document.getElementById('project-remove-confirm');
-    if (action) {
-        action.setAttribute('data-i18n', actionKey);
-        action.textContent = translate(actionKey);
-    }
-
-    openDialog(dialog);
-    document.getElementById('project-remove-cancel')?.focus();
+    if (succeeded !== false && afterSuccess) afterSuccess();
 }
 
-function requestRemoval(project, button) {
+async function requestRemoval(project, button) {
     if (!state.onRemoveImported) return;
-    openConfirmation({
-        titleKey: 'projectBrowser.removeTitle',
+    const confirmed = await confirmDialog({
+        title: translate('projectBrowser.removeTitle'),
         message: translate('projectBrowser.removeConfirm', { name: projectTitle(project) }),
-        actionKey: 'projectBrowser.removeAction',
-        trigger: button,
-        run: () => state.onRemoveImported(project)
+        confirmLabel: translate('projectBrowser.removeAction'),
+        cancelLabel: translate('projectBrowser.cancel')
     });
+    if (!confirmed) return;
+    await runConfirmed(button, () => state.onRemoveImported(project));
 }
 
-function requestClearImported(button) {
+async function requestClearImported(button) {
     if (!state.onClearImported) return;
     const count = state.projects.filter(project => project.imported).length;
-    openConfirmation({
-        titleKey: 'projectBrowser.clearTitle',
+    const confirmed = await confirmDialog({
+        title: translate('projectBrowser.clearTitle'),
         message: translate('projectBrowser.clearConfirm', { count }),
-        actionKey: 'projectBrowser.clearAction',
-        trigger: button,
-        run: () => state.onClearImported(),
-        afterSuccess: removeAllImportedProjects
+        confirmLabel: translate('projectBrowser.clearAction'),
+        cancelLabel: translate('projectBrowser.cancel')
     });
-}
-
-async function confirmPending() {
-    const pending = state.pendingConfirmation;
-    if (!pending) return;
-    state.pendingConfirmation = null;
-    closeDialog(document.getElementById('project-remove-dialog'));
-
-    if (pending.trigger) pending.trigger.disabled = true;
-    let removed = false;
-    try {
-        removed = await pending.run();
-    } catch (_) {
-        removed = false;
-    } finally {
-        if (pending.trigger) pending.trigger.disabled = false;
-    }
-
-    if (removed !== false && pending.afterSuccess) pending.afterSuccess();
-}
-
-function cancelPending() {
-    state.pendingConfirmation = null;
-    closeDialog(document.getElementById('project-remove-dialog'));
+    if (!confirmed) return;
+    await runConfirmed(button, () => state.onClearImported(), removeAllImportedProjects);
 }
 
 /**
@@ -708,18 +665,6 @@ function bindControls() {
         });
     }
 
-    document.getElementById('project-remove-cancel')?.addEventListener('click', cancelPending);
-    document.getElementById('project-remove-confirm')?.addEventListener('click', confirmPending);
-    const removeDialog = document.getElementById('project-remove-dialog');
-    if (removeDialog) {
-        removeDialog.addEventListener('close', () => {
-            state.pendingConfirmation = null;
-        });
-        removeDialog.addEventListener('click', (event) => {
-            if (event.target === removeDialog) cancelPending();
-        });
-    }
-
     const dialog = document.getElementById('project-browser');
     if (dialog) {
         // Click on the backdrop (the dialog element itself, outside the panel).
@@ -759,7 +704,6 @@ export function initializeProjectBrowser(projects, {
     state.isProjectLoading = typeof isProjectLoading === 'function' ? isProjectLoading : null;
     state.onRemoveImported = typeof onRemoveImported === 'function' ? onRemoveImported : null;
     state.onClearImported = typeof onClearImported === 'function' ? onClearImported : null;
-    state.pendingConfirmation = null;
     buildFilters();
     buildCards();
     bindControls();
