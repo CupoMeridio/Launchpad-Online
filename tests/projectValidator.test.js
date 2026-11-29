@@ -256,6 +256,32 @@ test('validates optional targetDevice configuration option', () => {
     assert.match(errors, /"targetDevice" must be one of: universal, legacy, rgb/);
 });
 
+test('validates optional catalog metadata fields', () => {
+    const project = createValidProject();
+    project.artist = 'M4SONIC';
+    project.title = 'Weapon';
+    project.creator = 'Launchpad PWA';
+    project.difficulty = 'easy';
+    project.origin = 'ableton';
+    project.description = 'Vocal and rhythmic samples.';
+    project.video = 'https://youtu.be/abcdefghijk';
+    assert.equal(validateProject(project).isValid, true);
+
+    project.difficulty = 'expert';
+    let errors = validateProject(project).errors.join('\n');
+    assert.match(errors, /"difficulty" must be one of: easy, medium, hard/);
+
+    project.difficulty = 'hard';
+    project.origin = 'remix';
+    errors = validateProject(project).errors.join('\n');
+    assert.match(errors, /"origin" must be one of: ableton, original/);
+
+    project.origin = 'original';
+    project.description = 42;
+    errors = validateProject(project).errors.join('\n');
+    assert.match(errors, /"description" must be a string/);
+});
+
 test('checkProjectDeviceConsistency counts RGB animations on legacy projects', () => {
     const project = createValidProject();
     project.targetDevice = 'universal';

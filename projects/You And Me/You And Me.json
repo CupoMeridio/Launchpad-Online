@@ -4,6 +4,14 @@
   "coverImage": "",
   "iconImage": "",
   "backgroundMedia": "",
+  "artist": "",
+  "title": "You And Me",
+  "creator": "Launchpad PWA",
+  "difficulty": "medium",
+  "origin": "ableton",
+  "targetDevice": "universal",
+  "description": "Progetto Launchpad con sezioni vocali e drop.",
+  "video": "",
   "pages": [
     {
       "name": "Page 1",

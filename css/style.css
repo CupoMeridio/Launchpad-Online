@@ -99,16 +99,6 @@ body {
     /* Ensures HTML and body always occupy 100% of the screen height. */
 }
 
-.midi-status-dot.connected {
-    background-color: var(--success-color);
-    /* Green */
-}
-
-.midi-status-dot.disconnected {
-    background-color: var(--error-color);
-    /* Red */
-}
-
 body {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     /* Uses a set of modern and clean system fonts. */
@@ -123,22 +113,18 @@ body {
 }
 
 .layout.is-resizing {
-    transition: none !important;
-    user-select: none !important;
+    transition: none;
+    user-select: none;
     cursor: col-resize;
-}
-
-.layout.is-resizing * {
-    user-select: none !important;
 }
 
 /*
   RESIZABLE SIDE PANELS (SIDEBAR & INSPECTOR)
 */
-.sidebar-resizer {
+.sidebar-resizer,
+.inspector-resizer {
     position: absolute;
     top: 0;
-    right: 0;
     width: 6px;
     height: 100%;
     cursor: col-resize;
@@ -147,47 +133,20 @@ body {
     transition: background-color 0.15s ease;
 }
 
-.sidebar-resizer::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 2px;
-    transform: translateY(-50%);
-    width: 2px;
-    height: 36px;
-    border-radius: 1px;
-    background-color: var(--resizer-handle-color);
-    transition: background-color 0.15s ease, height 0.15s ease;
-}
-
-.sidebar-resizer:hover::after,
-.sidebar-resizer.is-dragging::after {
-    background-color: var(--resizer-handle-active);
-    height: 48px;
-}
-
-.sidebar-resizer:hover,
-.sidebar-resizer.is-dragging {
-    background-color: rgba(0, 170, 255, 0.45);
+.sidebar-resizer {
+    right: 0;
 }
 
 .inspector-resizer {
     display: none;
-    position: absolute;
-    top: 0;
     right: calc(var(--inspector-width, 310px) - 3px);
-    width: 6px;
-    height: 100%;
-    cursor: col-resize;
-    z-index: 20;
-    touch-action: none;
-    transition: background-color 0.15s ease;
 }
 
 .layout[data-studio="edit"] .inspector-resizer {
     display: block;
 }
 
+.sidebar-resizer::after,
 .inspector-resizer::after {
     content: '';
     position: absolute;
@@ -201,12 +160,16 @@ body {
     transition: background-color 0.15s ease, height 0.15s ease;
 }
 
+.sidebar-resizer:hover::after,
+.sidebar-resizer.is-dragging::after,
 .inspector-resizer:hover::after,
 .inspector-resizer.is-dragging::after {
     background-color: var(--resizer-handle-active);
     height: 48px;
 }
 
+.sidebar-resizer:hover,
+.sidebar-resizer.is-dragging,
 .inspector-resizer:hover,
 .inspector-resizer.is-dragging {
     background-color: rgba(0, 170, 255, 0.45);
@@ -259,22 +222,11 @@ main {
 }
 
 /*
-  VIDEO BACKGROUND STYLES
-  - Positions a full-screen video behind all other content.
-  - `object-fit: cover;` ensures the video covers the entire area without distortion.
+  BACKGROUND MEDIA STYLES
+  - Positions the full-screen background video or image behind all other content.
+  - `object-fit: cover;` ensures the media covers the entire area without distortion.
   - `z-index: -2;` places it at the lowest level.
 */
-.background-video {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    z-index: -2;
-}
-
-/* Generic media background (video or image) */
 .background-media {
     position: fixed;
     top: 0;

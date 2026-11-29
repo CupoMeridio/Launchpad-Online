@@ -5,6 +5,22 @@
 import { registerListener } from '../eventCleanup.js';
 
 /**
+ * The project metadata inputs: element id, the event carrying the change and
+ * the session setter that validates it. Binding and the pre-export sync both
+ * read this table, so the two can never drift apart.
+ */
+export const METADATA_FIELDS = Object.freeze([
+    { id: 'project-creator-name', event: 'input', setter: 'setName' },
+    { id: 'creator-artist', event: 'input', setter: 'setArtist' },
+    { id: 'creator-title', event: 'input', setter: 'setTitle' },
+    { id: 'creator-creator', event: 'input', setter: 'setCreator' },
+    { id: 'creator-difficulty', event: 'change', setter: 'setDifficulty' },
+    { id: 'creator-origin', event: 'change', setter: 'setOrigin' },
+    { id: 'creator-description', event: 'input', setter: 'setDescription' },
+    { id: 'creator-video', event: 'input', setter: 'setVideo' }
+]);
+
+/**
  * @param {string|EventTarget|null} targetOrId - An element id or the target itself.
  * @returns {*} The target, or null if the id is not in the document.
  */
@@ -39,4 +55,25 @@ export function setProps(targetOrId, props) {
         Object.assign(target, props);
     }
     return target;
+}
+
+/**
+ * Wires every metadata input to its session setter.
+ * @param {object} session - ProjectCreatorSession instance.
+ */
+export function bindMetadataFields(session) {
+    METADATA_FIELDS.forEach(({ id, event, setter }) => {
+        listen(id, event, changeEvent => session[setter](changeEvent.target.value));
+    });
+}
+
+/**
+ * Pushes the current form values into the session, for the (rare) case where an
+ * input event has not been processed before the draft is exported.
+ * @param {object} session - ProjectCreatorSession instance.
+ */
+export function syncMetadataFromForm(session) {
+    METADATA_FIELDS.forEach(({ id, setter }) => {
+        session[setter](document.getElementById(id)?.value ?? '');
+    });
 }

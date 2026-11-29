@@ -66,11 +66,11 @@ globalThis.self = {
 await import('../service-worker.js');
 
 /** Dispatches a fetch event and resolves with the response and its background work. */
-async function dispatchFetch(url, { mode = 'cors' } = {}) {
+async function dispatchFetch(url, { mode = 'cors', headers = {} } = {}) {
     let response = null;
     const background = [];
     handlers.fetch({
-        request: { url: new URL(url, ORIGIN).href, mode },
+        request: { url: new URL(url, ORIGIN).href, mode, headers: new Headers(headers) },
         respondWith: (promise) => { response = promise; },
         waitUntil: (promise) => background.push(promise)
     });
@@ -134,6 +134,32 @@ test('media is cache-first, ignores cache-busting queries and never caches parti
     await dispatchFetch(video);
     network = offline;
     await assert.rejects(dispatchFetch(video), /Failed to fetch/, 'a 206 response was not cached');
+});
+
+test('a Range request for cached media gets a real 206 slice', async () => {
+    const video = `${SCOPE}assets/videos/Neon Tunnel.webm`;
+    network = online('0123456789');
+    await dispatchFetch(video);
+
+    network = offline;
+    const response = await dispatchFetch(video, { headers: { range: 'bytes=4-6' } });
+    assert.equal(response.status, 206, 'Safari needs a partial response, not the full 200 body');
+    assert.equal(await response.text(), '456');
+    assert.equal(response.headers.get('Content-Range'), 'bytes 4-6/10');
+});
+
+test('runtime media uses the stable media cache, the shell uses the versioned one', async () => {
+    network = online('wav');
+    await dispatchFetch(`${SCOPE}projects/demo/kick.wav`);
+
+    assert.equal(store.get('launchpad-media-v1')?.size, 1, 'media is stored outside the versioned shell cache');
+
+    network = online('js');
+    await dispatchFetch(`${SCOPE}js/app.js`);
+    const shellCaches = [...store.keys()].filter(name => name.startsWith('launchpad-shell-'));
+    assert.equal(shellCaches.length, 1);
+    assert.equal(store.get(shellCaches[0]).has(`${SCOPE}js/app.js`), true);
+    assert.equal(store.get('launchpad-media-v1').has(`${SCOPE}js/app.js`), false);
 });
 
 test('other resources are served from the App Shell cache before the network', async () => {

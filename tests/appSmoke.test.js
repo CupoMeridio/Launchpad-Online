@@ -171,9 +171,9 @@ test('resizer bars use dedicated handle color custom properties and avoid text-b
 
     assert.match(css, /--resizer-handle-color:\s*rgba\(255,\s*255,\s*255,\s*0\.2\);/);
     assert.match(css, /--resizer-handle-active:\s*#ffffff;/);
-    assert.match(css, /\.sidebar-resizer::after\s*\{[^}]*background-color:\s*var\(--resizer-handle-color\);/);
+    assert.match(css, /\.sidebar-resizer::after[^{}]*\{[^}]*background-color:\s*var\(--resizer-handle-color\);/);
     assert.match(css, /\.sidebar-resizer:hover::after[^}]*background-color:\s*var\(--resizer-handle-active\);/);
-    assert.match(css, /\.inspector-resizer::after\s*\{[^}]*background-color:\s*var\(--resizer-handle-color\);/);
+    assert.match(css, /\.inspector-resizer::after[^{}]*\{[^}]*background-color:\s*var\(--resizer-handle-color\);/);
     assert.match(css, /\.inspector-resizer:hover::after[^}]*background-color:\s*var\(--resizer-handle-active\);/);
 
     // Ensure --text-bright is strictly used for text color across the entire stylesheet

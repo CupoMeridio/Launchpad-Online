@@ -210,6 +210,12 @@ export const ANIMATION_COLORS = Object.keys(ANIMATION_COLOR_TIERS);
 export const TARGET_DEVICES = ['universal', 'legacy', 'rgb'];
 export const DEFAULT_TARGET_DEVICE = 'universal';
 
+/** Difficulty classes shown in the project browser and set in the editor. */
+export const PROJECT_DIFFICULTIES = ['easy', 'medium', 'hard'];
+
+/** Where a project comes from: an Ableton conversion or an original app project. */
+export const PROJECT_ORIGINS = ['ableton', 'original'];
+
 /**
  * Validates and normalizes the target hardware declared by a project.
  * Falls back to 'universal' whenever the value is absent or unrecognized.

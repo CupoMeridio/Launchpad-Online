@@ -4,6 +4,14 @@
   "coverImage": "",
   "iconImage": "icon.png",
   "backgroundMedia": "assets/videos/Neon Tunnel.webm",
+  "artist": "Virtual Riot",
+  "title": "Idols",
+  "creator": "Launchpad PWA",
+  "difficulty": "hard",
+  "origin": "ableton",
+  "targetDevice": "legacy",
+  "description": "Adattamento per Launchpad del brano dubstep di Virtual Riot, con sezioni ritmiche e drop.",
+  "video": "",
   "pages": [
     {
       "name": "Page 1",

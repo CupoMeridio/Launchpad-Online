@@ -54,12 +54,8 @@
       - type="module": Enables ES6 module functionality (import/export).
       - defer: Ensures the script runs only after the entire HTML document has loaded.
     -->
-  <script src="js/interaction.js" type="module" defer></script>
-  <script src="js/ui.js" type="module" defer></script>
-  <script src="js/background.js" type="module" defer></script>
-  <script src="js/visualizer-controls.js" type="module" defer></script>
-  <script src="js/vendor/jszip.min.js" defer></script>
-  <script src="js/project.js" type="module" defer></script>
+  <!-- app.js is the only entry point: it imports the modules it needs, and
+       JSZip is loaded on demand by projectZip.js when an archive is used. -->
   <script src="js/app.js" type="module" defer></script>
 
   <!--
@@ -67,22 +63,25 @@
       Check if the browser supports required APIs and warn the user if not.
     -->
   <script>
-    // Check for Web Audio API support
-    if (typeof AudioContext === 'undefined') {
-      // Web Audio not supported - show warning after DOM loads
+    // Check for the Web Audio API, including Safari's prefixed constructor,
+    // which the rest of the app already accepts.
+    if (typeof (window.AudioContext || window.webkitAudioContext) === 'undefined') {
       document.addEventListener('DOMContentLoaded', function() {
         const overlay = document.getElementById('audio-unlock-overlay');
-        if (overlay) {
-          overlay.innerHTML = `
-            <div style="text-align: center; padding: 20px;">
-              <h3>Browser Non Supportato</h3>
-              <p>Il tuo browser non supporta l'API Web Audio richiesta da questa applicazione.</p>
-              <p><strong>Browser supportati:</strong> Chrome, Firefox, Edge, Safari</p>
-              <p>Per favore, usa uno di questi browser per accedere a Launchpad Online.</p>
-            </div>
-          `;
-          overlay.classList.remove('hidden');
-        }
+        if (!overlay) return;
+        overlay.innerHTML = `
+          <div style="text-align: center; padding: 20px;">
+            <h3 data-i18n="compat.title">Browser not supported</h3>
+            <p data-i18n="compat.message">Your browser does not support the Web Audio API required by this app.</p>
+            <p><strong data-i18n="compat.supported">Supported browsers:</strong> Chrome, Firefox, Edge, Safari</p>
+            <p data-i18n="compat.hint">Please use one of these browsers to open Launchpad Online.</p>
+          </div>
+        `;
+        overlay.classList.remove('hidden');
+        // The page may already be localized; fill in the new labels.
+        import('./js/i18n.js')
+          .then(module => module.refreshTranslations())
+          .catch(() => {});
       });
     }
   </script>
@@ -140,15 +139,12 @@
           </div>
         </div>
         <!--
-          PROJECT SELECTION MENU
-          - The content of 'project-menu' is populated dynamically
-            using static data loaded in JavaScript.
+          PROJECT SELECTION
+          - Opens the project browser dialog: search, tag filters and
+            expandable project cards. Content is built from static-data.json.
         -->
         <div class="menu-item">
-          <button class="menu-toggle" data-menu="project-menu" data-i18n="menu.project.toggle">Select Project</button>
-          <div class="menu-dropdown" id="project-menu">
-            <!-- Project items will be populated dynamically -->
-          </div>
+          <button class="menu-toggle" id="open-project-browser" data-i18n="menu.project.toggle">Select Project</button>
         </div>
         <div class="menu-item">
           <button class="menu-toggle" data-menu="mode-menu" data-i18n="menu.mode.toggle">Select mode</button>
@@ -490,6 +486,33 @@
           <option value="rgb" data-i18n="creator.targetDevice.rgb">RGB (Mk2 / Pro / X / Mini Mk3)</option>
         </select>
         <p id="creator-target-warning" class="creator-target-warning" hidden></p>
+        <p class="inspector-subheading" data-i18n="creator.catalogDetails">Catalog details</p>
+        <label for="creator-artist" data-i18n="creator.artist">Artist</label>
+        <input type="text" id="creator-artist" maxlength="80" autocomplete="off">
+        <label for="creator-title" data-i18n="creator.title">Title</label>
+        <input type="text" id="creator-title" maxlength="80" autocomplete="off">
+        <label for="creator-creator" data-i18n="creator.author">Author</label>
+        <input type="text" id="creator-creator" maxlength="80" autocomplete="off" placeholder="Launchpad PWA">
+        <label for="creator-difficulty" data-i18n="creator.difficulty">Difficulty</label>
+        <select id="creator-difficulty">
+          <option value="" data-i18n="creator.difficulty.none">Not specified</option>
+          <option value="easy" data-i18n="creator.difficulty.easy">Easy</option>
+          <option value="medium" data-i18n="creator.difficulty.medium">Medium</option>
+          <option value="hard" data-i18n="creator.difficulty.hard">Hard</option>
+        </select>
+        <label for="creator-origin" data-i18n="creator.origin">Origin</label>
+        <select id="creator-origin">
+          <option value="" data-i18n="creator.origin.none">Not specified</option>
+          <option value="ableton" data-i18n="creator.origin.ableton">Ableton conversion</option>
+          <option value="original" data-i18n="creator.origin.original">Original project</option>
+        </select>
+        <label for="creator-description" data-i18n="creator.description">Description</label>
+        <textarea id="creator-description" rows="3" maxlength="500"
+          data-i18n-placeholder="creator.descriptionPlaceholder"
+          placeholder="Short project description"></textarea>
+        <label for="creator-video" data-i18n="creator.video">Tutorial video (YouTube)</label>
+        <input type="url" id="creator-video" maxlength="300" autocomplete="off"
+          data-i18n-placeholder="creator.videoPlaceholder" placeholder="https://youtu.be/...">
         <div class="inspector-actions">
           <button type="button" class="inspector-action" id="creator-import-project" data-i18n="creator.import">Import project</button>
         </div>
@@ -791,6 +814,62 @@
       </footer>
     </aside>
   </div>
+  <dialog id="project-browser" class="project-browser" aria-labelledby="project-browser-title">
+    <div class="project-browser-panel">
+      <header class="project-browser-header">
+        <h2 id="project-browser-title" data-i18n="projectBrowser.title">Projects</h2>
+        <div class="project-browser-header-actions">
+          <button type="button" id="project-browser-import" class="project-browser-import"
+            data-i18n="projectBrowser.importFromPc">Load from PC</button>
+          <button type="button" id="project-browser-close" class="project-browser-close"
+            data-i18n-aria-label="projectBrowser.close" aria-label="Close">&#215;</button>
+        </div>
+      </header>
+      <div class="project-browser-controls">
+        <input type="search" id="project-browser-search" class="project-browser-search"
+          placeholder="Search projects" data-i18n-placeholder="projectBrowser.searchPlaceholder"
+          aria-label="Search projects" data-i18n-aria-label="projectBrowser.searchAria">
+        <div class="project-browser-filters" id="project-browser-filters" role="group"
+          aria-label="Filter by tag" data-i18n-aria-label="projectBrowser.filtersAria"></div>
+        <input type="file" id="project-browser-zip-input" class="file-input-hidden"
+          accept=".zip,application/zip,application/x-zip-compressed">
+      </div>
+      <div class="project-browser-results" id="project-browser-results"></div>
+      <p class="project-browser-empty" id="project-browser-empty" hidden data-i18n="projectBrowser.empty">No projects found.</p>
+      <div class="project-browser-storage" id="project-browser-storage" hidden>
+        <span class="project-browser-storage-labels">
+          <span class="project-browser-storage-size" id="project-browser-storage-size"></span>
+          <span class="project-browser-storage-size" id="project-browser-storage-total" hidden></span>
+        </span>
+        <button type="button" id="project-browser-clear-imports" class="project-browser-clear"
+          data-i18n="projectBrowser.clearImported">Delete all imported</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="project-remove-dialog" class="confirm-dialog" aria-labelledby="project-remove-title">
+    <div class="confirm-dialog-panel">
+      <h2 class="confirm-dialog-title" id="project-remove-title" data-i18n="projectBrowser.removeTitle">Remove project</h2>
+      <p class="confirm-dialog-message" id="project-remove-message"></p>
+      <div class="confirm-dialog-actions">
+        <button type="button" class="confirm-dialog-cancel" id="project-remove-cancel"
+          data-i18n="projectBrowser.cancel">Cancel</button>
+        <button type="button" class="confirm-dialog-confirm" id="project-remove-confirm"
+          data-i18n="projectBrowser.removeAction">Remove</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="single-instance-dialog" class="confirm-dialog" aria-labelledby="single-instance-title">
+    <div class="confirm-dialog-panel">
+      <h2 class="confirm-dialog-title" id="single-instance-title" data-i18n="singleInstance.title">App already open</h2>
+      <p class="confirm-dialog-message" data-i18n="singleInstance.message">This app is already open in another tab. Use a single tab so the two windows do not show different data.</p>
+      <div class="confirm-dialog-actions">
+        <button type="button" class="confirm-dialog-cancel" id="single-instance-dismiss"
+          data-i18n="singleInstance.dismiss">Got it</button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="creator-unsaved-dialog" class="creator-dialog">
     <div class="creator-dialog-content">
       <h3 data-i18n="creator.unsavedTitle">Unsaved changes</h3>

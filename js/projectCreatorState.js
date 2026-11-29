@@ -18,6 +18,8 @@ import {
     DEFAULT_LIGHT_DURATION_SEC,
     MIN_LIGHT_DURATION_SEC,
     MAX_LIGHT_DURATION_SEC,
+    PROJECT_DIFFICULTIES,
+    PROJECT_ORIGINS,
     normalizeTargetDevice
 } from './constants.js';
 import {
@@ -51,20 +53,22 @@ import {
     PLAYBACK_MODES,
     LIGHT_LEVELS
 } from './customAnimationModel.js';
+import { normalizeVisualizer } from './appearanceModel.js';
 
 /** Pencil: paints pad by pad (click or drag). Fill: paint bucket. */
 export const BRUSH_TOOLS = Object.freeze(['pencil', 'fill']);
-import { normalizeVisualizer } from './appearanceModel.js';
 
 /**
  * A change notification. `type` says which part of the state changed:
  * - 'draft':       a draft was opened/replaced, or the editor was closed;
  * - 'page':        the active page changed, or pages were added/removed;
  * - 'selection':   the active pad or step changed;
- * - 'pads':        pad content changed; \`field\` is 'steps' | 'sample' | 'light' | 'sync' | 'duration';
- * - 'meta':        project metadata changed; \`field\` is 'name' | 'targetDevice';
- * - 'theme':       the appearance changed; \`aspect\` is 'background' | 'skin' | 'icon' | 'visualizer' | 'layout',
- *                  and for 'visualizer' \`keys\` lists the changed settings;
+ * - 'pads':        pad content changed; `field` is 'steps' | 'sample' | 'light' | 'sync' | 'duration';
+ * - 'meta':        project metadata changed; `field` is 'name' | 'targetDevice' |
+ *                  'artist' | 'title' | 'creator' | 'difficulty' | 'origin' |
+ *                  'description' | 'video';
+ * - 'theme':       the appearance changed; `aspect` is 'background' | 'skin' | 'icon' | 'visualizer' | 'layout',
+ *                  and for 'visualizer' `keys` lists the changed settings;
  * - 'mode':        the studio sub-mode (edit/live) changed;
  * - 'view':        the creator view (pads/theme) changed;
  * - 'lightPicker': the light category or the pending text animation changed;
@@ -98,7 +102,7 @@ export class ProjectCreatorSession {
 
     /**
      * Registers a listener called with the changes of each mutation (or of a
-     * whole \`batch\`).
+     * whole `batch`).
      * @param {function(SessionChange[]): void} listener
      * @returns {function(): void} Unsubscribe function.
      */
@@ -181,31 +185,20 @@ export class ProjectCreatorSession {
     }
 
     open(initialDraft = null) {
+        // One place defines a clean session; opening then only layers the new draft.
+        this.reset();
         this.draft = initialDraft || createDraft();
         this.editorActive = true;
-        this.activePageIndex = 0;
         this.activePadIndex = 0;
-        this.activeStepIndex = 0;
-        this.studioSubMode = 'edit';
-        this.activeCreatorView = 'pads';
-        this.activeLightCategory = 'all';
-        this.pendingTextAnimation = null;
-        this.activeMomentaryPreview = null;
         this.resetAnimationEditor(this.draft.animations?.[0]?.id ?? null);
-        this.resetAnimationTools();
         this.#notify({ type: 'draft' });
     }
 
     close() {
         this.activeImportId++;
-        this.editorActive = false;
-        this.draft = null;
-        this.activePadIndex = null;
-        this.activeStepIndex = 0;
-        this.studioSubMode = 'edit';
-        this.activeCreatorView = 'pads';
-        this.pendingTextAnimation = null;
-        this.activeMomentaryPreview = null;
+        // Closing is a full reset, so nothing (light category, animation
+        // selection, view) leaks into the next session.
+        this.reset();
         this.#notify({ type: 'draft' });
     }
 
@@ -252,7 +245,7 @@ export class ProjectCreatorSession {
     }
 
     /**
-     * True while \`importId\` is still the latest import and the editor is open,
+     * True while `importId` is still the latest import and the editor is open,
      * i.e. its result may still be applied.
      * @param {number} importId
      * @returns {boolean}
@@ -283,13 +276,64 @@ export class ProjectCreatorSession {
     }
 
     /**
+     * Updates a free-text catalog field. The raw value is kept so the input is
+     * not rewritten while the user types; export trims it.
+     * @param {string} field
+     * @param {string} value
+     * @returns {boolean} True if the value changed.
+     */
+    #setMetadataField(field, value) {
+        if (!this.draft || typeof value !== 'string' || value === this.draft[field]) return false;
+        this.draft[field] = value;
+        this.#commit({ type: 'meta', field });
+        return true;
+    }
+
+    /** @param {string} value - Any value outside the allowed list clears the field. */
+    #setMetadataChoice(field, value, allowed) {
+        if (typeof value !== 'string') return false;
+        const next = value === '' || allowed.includes(value) ? value : '';
+        return this.#setMetadataField(field, next);
+    }
+
+    setArtist(value) {
+        return this.#setMetadataField('artist', value);
+    }
+
+    setTitle(value) {
+        return this.#setMetadataField('title', value);
+    }
+
+    setCreator(value) {
+        return this.#setMetadataField('creator', value);
+    }
+
+    setDifficulty(value) {
+        return this.#setMetadataChoice('difficulty', value, PROJECT_DIFFICULTIES);
+    }
+
+    setOrigin(value) {
+        return this.#setMetadataChoice('origin', value, PROJECT_ORIGINS);
+    }
+
+    setDescription(value) {
+        return this.#setMetadataField('description', value);
+    }
+
+    setVideo(value) {
+        return this.#setMetadataField('video', value);
+    }
+
+    /**
      * @param {'background'|'skin'|'icon'} key
      * @param {File|Blob|string|null} asset - Catalog path, uploaded file, or null to clear.
      * @returns {boolean}
      */
     setAppearanceAsset(key, asset) {
         if (!this.draft || !APPEARANCE_ASSET_KEYS.includes(key)) return false;
-        this.draft.appearance[key] = asset || null;
+        const next = asset || null;
+        if (this.draft.appearance[key] === next) return true;
+        this.draft.appearance[key] = next;
         this.#commit({ type: 'theme', aspect: key });
         return true;
     }
@@ -301,9 +345,10 @@ export class ProjectCreatorSession {
      */
     updateVisualizer(patch) {
         if (!this.draft || !patch) return false;
-        this.draft.appearance.visualizer = normalizeVisualizer({
-            visualizer: { ...this.draft.appearance.visualizer, ...patch }
-        });
+        const current = this.draft.appearance.visualizer;
+        const next = normalizeVisualizer({ visualizer: { ...current, ...patch } });
+        if (JSON.stringify(current) === JSON.stringify(next)) return true;
+        this.draft.appearance.visualizer = next;
         this.#commit({ type: 'theme', aspect: 'visualizer', keys: Object.keys(patch) });
         return true;
     }
@@ -315,12 +360,16 @@ export class ProjectCreatorSession {
      */
     setLayout(patch) {
         if (!this.draft || !patch) return false;
+        let changed = false;
         ['rotation', 'size'].forEach(key => {
-            if (key in patch) {
-                this.draft.appearance[key] = typeof patch[key] === 'number' ? patch[key] : null;
+            if (!(key in patch)) return;
+            const value = typeof patch[key] === 'number' ? patch[key] : null;
+            if (this.draft.appearance[key] !== value) {
+                this.draft.appearance[key] = value;
+                changed = true;
             }
         });
-        this.#commit({ type: 'theme', aspect: 'layout' });
+        if (changed) this.#commit({ type: 'theme', aspect: 'layout' });
         return true;
     }
 
@@ -361,8 +410,12 @@ export class ProjectCreatorSession {
         if (!this.draft || this.draft.pages.length <= 1 || index < 0 || index >= this.draft.pages.length) {
             return false;
         }
+        const previousActive = this.activePageIndex;
         this.draft.pages.splice(index, 1);
-        this.activePageIndex = Math.max(0, Math.min(this.activePageIndex, this.draft.pages.length - 1));
+        // Removing a page before the active one shifts its index; removing the
+        // active one selects the neighbour that took its place.
+        const nextActive = index < previousActive ? previousActive - 1 : previousActive;
+        this.activePageIndex = Math.max(0, Math.min(nextActive, this.draft.pages.length - 1));
         this.pendingTextAnimation = null;
         this.#commit({ type: 'page' });
         return true;
@@ -417,6 +470,8 @@ export class ProjectCreatorSession {
 
     setStudioSubMode(mode) {
         if (mode !== 'edit' && mode !== 'live') return false;
+        // Clicking the mode already active must not stop playback or mark dirty.
+        if (mode === this.studioSubMode) return true;
         this.studioSubMode = mode;
         this.#notify({ type: 'mode' });
         return true;
@@ -439,9 +494,11 @@ export class ProjectCreatorSession {
     }
 
     setActiveLightCategory(category) {
-        if (typeof category !== 'string') return;
+        if (typeof category !== 'string') return false;
+        if (category === this.activeLightCategory) return true;
         this.activeLightCategory = category;
         this.#notify({ type: 'lightPicker' });
+        return true;
     }
 
     getPendingTextAnimation() {
@@ -490,7 +547,7 @@ export class ProjectCreatorSession {
     }
 
     /**
-     * Decodes \`file\` and assigns it to the step selected when the call starts.
+     * Decodes `file` and assigns it to the step selected when the call starts.
      * Late results are discarded if that step changed meanwhile ('superseded')
      * or another draft was opened ('stale').
      * @param {File|Blob} file

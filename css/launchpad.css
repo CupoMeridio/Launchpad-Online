@@ -39,8 +39,6 @@
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  justify-items: stretch;
-  align-items: stretch;
   container-type: inline-size;
 }
 
@@ -223,7 +221,6 @@
   justify-content: center;
   align-items: center;
   color: #eee;
-  font-size: 11px;
   font-size: clamp(3px, 2.4cqi, 12px);
   white-space: nowrap;
   line-height: 1;

@@ -28,7 +28,7 @@ import {
     paintLightSwatch,
     renderLightPresets
 } from './lightPicker.js';
-import { previewPad, stopPreview } from './preview.js';
+import { stopPreview } from './preview.js';
 
 export function renderPageTabs() {
     const draft = creatorSession.getDraft();
@@ -104,6 +104,23 @@ export function renderPadGrid() {
     }
 }
 
+/**
+ * Removes the per-pad decorations renderPadGrid adds, restoring the performance
+ * view without duplicating the list of classes and data attributes.
+ */
+export function clearPadDecorations() {
+    for (let index = 0; index < LAUNCHPAD_PADS; index++) {
+        const pad = getPadElement(index);
+        if (!pad) continue;
+        pad.classList.remove('creator-pad-assigned', 'creator-pad-selected', 'creator-pad-colorless', 'active');
+        delete pad.dataset.creatorLed;
+        delete pad.dataset.steps;
+        pad.style.removeProperty('--creator-led-color');
+        pad.removeAttribute('aria-pressed');
+        pad.removeAttribute('aria-label');
+    }
+}
+
 export function updateTargetDeviceWarnings() {
     const warningEl = document.getElementById('creator-target-warning');
     const draft = creatorSession.getDraft();
@@ -144,6 +161,13 @@ function updateInspectorProjectHeader(draft, page) {
     }
     setProps('project-creator-name', { value: draft.name });
     setProps('creator-target-device', { value: draft.targetDevice || DEFAULT_TARGET_DEVICE });
+    setProps('creator-artist', { value: draft.artist || '' });
+    setProps('creator-title', { value: draft.title || '' });
+    setProps('creator-creator', { value: draft.creator || '' });
+    setProps('creator-difficulty', { value: draft.difficulty || '' });
+    setProps('creator-origin', { value: draft.origin || '' });
+    setProps('creator-description', { value: draft.description || '' });
+    setProps('creator-video', { value: draft.video || '' });
     setProps('creator-page-count', { textContent: `${creatorSession.getActivePageIndex() + 1} / ${draft.pages.length}` });
     setProps('creator-sample-count', { textContent: translate('creator.sampleCount', { count: sampleCount }) });
 }
@@ -283,11 +307,9 @@ export function renderSelectedPad() {
     if (activePadIndex === null || !page) return;
 
     const steps = getPadSteps(page, activePadIndex);
-    let activeStepIndex = creatorSession.getActiveStepIndex();
-    if (activeStepIndex >= steps.length) {
-        activeStepIndex = Math.max(0, steps.length - 1);
-        creatorSession.setActiveStepIndex(activeStepIndex);
-    }
+    // Render only: clamping is local. Writing the session here would emit a
+    // re-entrant 'selection' notification from inside a render.
+    const activeStepIndex = Math.min(creatorSession.getActiveStepIndex(), Math.max(0, steps.length - 1));
     const currentStep = steps[activeStepIndex] || steps[0] || {};
     const sample = currentStep.sample || null;
     const animation = currentStep.light || '';
@@ -300,17 +322,14 @@ export function renderSelectedPad() {
     renderLightPresets();
 }
 
-export function selectProjectPad(index, preview = false) {
+export function selectProjectPad(index) {
     if (!creatorSession.isEditorActive() || !Number.isInteger(index) || index < 0 || index >= LAUNCHPAD_PADS) return false;
     const alreadySelected = creatorSession.getActivePadIndex() === index;
-    creatorSession.batch(() => {
+    return creatorSession.batch(() => {
         creatorSession.setCreatorView('pads');
         if (!alreadySelected) creatorSession.setActivePadIndex(index);
+        return true;
     });
-    if (preview) {
-        previewPad(index);
-    }
-    return true;
 }
 
 /**

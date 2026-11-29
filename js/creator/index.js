@@ -20,9 +20,10 @@ import {
 } from '../interaction.js';
 import { restoreProjectAppearance } from '../project.js';
 import { setCustomAnimations } from '../customAnimations.js';
+import { openDialog, closeDialog } from '../dialog.js';
 import { creatorSession } from '../projectCreatorState.js';
 import { getPadElement, updatePageButtonHighlight } from '../webInterface.js';
-import { listen, setProps } from './dom.js';
+import { bindMetadataFields, listen, setProps } from './dom.js';
 import {
     clearAnimationCanvas,
     initAnimationEditorListeners,
@@ -38,6 +39,7 @@ import {
     syncTextAnimationBox
 } from './lightPicker.js';
 import {
+    clearPadDecorations,
     initPadEditorListeners,
     renderPadGrid,
     renderPageTabs,
@@ -66,7 +68,7 @@ const creatorPadSource = {
         if (isPaintingFrames()) {
             creatorSession.paintPad(index % LAUNCHPAD_COLS, Math.floor(index / LAUNCHPAD_COLS));
         } else if (creatorSession.getStudioSubMode() === 'edit') {
-            selectProjectPad(index, false);
+            selectProjectPad(index);
         }
     },
     // Dragging with the button down paints a stroke across the pads.
@@ -135,11 +137,6 @@ function planAnimationChange({ field }) {
         ...(['pads', 'frames', 'list'].includes(field) ? ['warnings'] : [])];
 }
 
-/**
- * Translates one session change into the reactions and renders it requires.
- * @param {import('./projectCreatorState.js').SessionChange} change
- * @param {Set<string>} plan
- */
 /**
  * Reactions and renders for each type of session change.
  * @type {Record<string, function(import('../projectCreatorState.js').SessionChange, boolean): string[]>}
@@ -225,28 +222,14 @@ function requestCloseCreator() {
     }
     const dialog = document.getElementById('creator-unsaved-dialog');
     if (dialog) {
-        if (dialog.open) return;
-        if (typeof dialog.showModal === 'function') {
-            dialog.showModal();
-        } else {
-            dialog.setAttribute('open', '');
-        }
-    } else {
-        if (window.confirm(getTranslation('creator.unsavedMessage'))) {
-            forceCloseCreator();
-        }
+        openDialog(dialog);
+    } else if (window.confirm(getTranslation('creator.unsavedMessage'))) {
+        forceCloseCreator();
     }
 }
 
 function closeUnsavedDialog() {
-    const dialog = document.getElementById('creator-unsaved-dialog');
-    if (dialog) {
-        if (typeof dialog.close === 'function') {
-            dialog.close();
-        } else {
-            dialog.removeAttribute('open');
-        }
-    }
+    closeDialog(document.getElementById('creator-unsaved-dialog'));
 }
 
 function forceCloseCreator() {
@@ -264,18 +247,8 @@ function forceCloseCreator() {
         delete layout.dataset.studio;
     }
 
-    // Clean up Launchpad pads visual classes
-    for (let index = 0; index < LAUNCHPAD_PADS; index++) {
-        const pad = getPadElement(index);
-        if (pad) {
-            pad.classList.remove('creator-pad-assigned', 'creator-pad-selected', 'active');
-            delete pad.dataset.creatorLed;
-            delete pad.dataset.steps;
-            pad.style.removeProperty('--creator-led-color');
-            pad.removeAttribute('aria-pressed');
-            pad.removeAttribute('aria-label');
-        }
-    }
+    // Clean up Launchpad pads visual classes (the same decorations renderPadGrid sets).
+    clearPadDecorations();
 
     // Restore performance page visuals, physical lights and original appearance
     syncPerformancePageButtons();
@@ -407,16 +380,14 @@ function initEditorShellListeners() {
         }
     });
 
-    listen('creator-tab-pads', 'click', () => creatorSession.setCreatorView('pads'));
-    listen('creator-tab-theme', 'click', () => creatorSession.setCreatorView('theme'));
-    listen('creator-tab-animations', 'click', () => creatorSession.setCreatorView('animations'));
+    CREATOR_VIEWS.forEach(({ view, tab }) => {
+        listen(tab, 'click', () => creatorSession.setCreatorView(view));
+    });
 
     listen('creator-target-device', 'change', event => {
         creatorSession.setTargetDevice(event.target.value);
     });
-    listen('project-creator-name', 'input', event => {
-        creatorSession.setName(event.target.value);
-    });
+    bindMetadataFields(creatorSession);
 
     listen(window, 'launchpad-view-changed', () => {
         if (creatorSession.isEditorActive()) {

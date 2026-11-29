@@ -22,6 +22,7 @@ import { stopAnimationLoop, startAnimationLoop } from './lights.js';
 import { validateProject, getErrorSummary } from './projectValidator.js';
 import { normalizeProjectData, collectSoundUrls, assignStepBuffers } from './projectModel.js';
 import { setCustomAnimations } from './customAnimations.js';
+import { revokeObjectUrls } from './projectZip.js';
 import { debug, logger } from './logger.js';
 import { PROJECT_LOADING_TIMEOUT_MS } from './constants.js';
 
@@ -30,6 +31,9 @@ let selectedProjectButton = null;
 // Incremented by every load; a load whose id is no longer current was
 // abandoned (timed out) and must not touch the UI anymore.
 let loadSequence = 0;
+// Blob URLs owned by the project currently loaded from a .zip chosen on the PC.
+// They are revoked as soon as another project replaces it.
+let importedObjectUrls = [];
 
 /**
  * A project load failure, classified so the user gets a translated message
@@ -151,6 +155,7 @@ async function loadProjectAssets(runtimeProject, onProgress = null, progressText
     const totalAssets = Math.max(totalAudioFiles + (hasSkin ? 1 : 0) + (hasIcon ? 1 : 0) + (hasVideo ? 1 : 0), 1);
 
     const updateOverallProgress = () => {
+        if (!isCurrentLoad()) return;
         const totalLoaded = audioLoaded + skinLoaded + iconLoaded + videoLoaded;
         const percentage = Math.min(Math.round((totalLoaded / totalAssets) * 100), 100);
         if (progressText) {
@@ -173,8 +178,15 @@ async function loadProjectAssets(runtimeProject, onProgress = null, progressText
     });
     loadingPromises.push(audioPromise);
 
+    // Visuals of an abandoned load (timed out) must never repaint over the
+    // appearance already restored for the active project.
+    const applyIfCurrent = (apply) => {
+        if (!isCurrentLoad()) return undefined;
+        return apply();
+    };
+
     // 2. Skin Loading
-    loadingPromises.push(Promise.resolve(applySkin(appearance.skin)).then(() => {
+    loadingPromises.push(Promise.resolve(applyIfCurrent(() => applySkin(appearance.skin))).then(() => {
         if (hasSkin) {
             skinLoaded = 1;
             updateOverallProgress();
@@ -182,7 +194,7 @@ async function loadProjectAssets(runtimeProject, onProgress = null, progressText
     }));
 
     // 3. Icon Loading
-    loadingPromises.push(Promise.resolve(applyIcon(appearance.icon)).then(() => {
+    loadingPromises.push(Promise.resolve(applyIfCurrent(() => applyIcon(appearance.icon))).then(() => {
         if (hasIcon) {
             iconLoaded = 1;
             updateOverallProgress();
@@ -192,12 +204,12 @@ async function loadProjectAssets(runtimeProject, onProgress = null, progressText
     // 4. Background Media Loading
     if (hasVideo) {
         debug('Loading project background media:', appearance.background);
-        loadingPromises.push(Promise.resolve(applyBackground(appearance.background)).then(() => {
+        loadingPromises.push(Promise.resolve(applyIfCurrent(() => applyBackground(appearance.background))).then(() => {
             videoLoaded = 1;
             updateOverallProgress();
         }));
     } else {
-        applyBackground(null);
+        applyIfCurrent(() => applyBackground(null));
     }
 
     await Promise.all(loadingPromises);
@@ -234,11 +246,14 @@ export function initializeBackgroundMenu(videoFiles) {
  * @param {string} configPath - Path to the project configuration JSON file.
  * @param {HTMLElement} button - Clicked button element to update 'selected' state.
  * @param {function} onProgress - Optional callback for loading progress (0-100).
+ * @returns {Promise<boolean>} True when the project was committed.
  */
 export function loadProject(configPath, button, onProgress = null) {
     if (activeProjectLoad) {
+        // Same contract as loadProjectFromObject: a dropped request is a
+        // failure for this caller, not the result of someone else's load.
         debug('[Project] A project is already loading; ignoring the new request.');
-        return activeProjectLoad;
+        return Promise.resolve(false);
     }
 
     activeProjectLoad = loadProjectInternal(configPath, button, onProgress)
@@ -246,6 +261,65 @@ export function loadProject(configPath, button, onProgress = null) {
             activeProjectLoad = null;
         });
     return activeProjectLoad;
+}
+
+/**
+ * Whether a project load is currently in flight.
+ * @returns {boolean}
+ */
+export function isProjectLoading() {
+    return activeProjectLoad !== null;
+}
+
+/**
+ * Loads a project whose configuration and samples come from the user's PC
+ * (a .zip imported from the project browser) instead of a fetched config path.
+ * @param {object} project - Project configuration, with any packaged asset
+ *   already resolved to an object URL (see buildPlayableViewProject).
+ * @param {HTMLElement|null} button - Card/button to mark as selected, if any.
+ * @param {function} [onProgress] - Optional progress callback (0..100).
+ * @param {string[]} [objectUrls] - Blob URLs owned by this project.
+ * @returns {Promise<boolean>} True when the project was committed.
+ */
+export function loadProjectFromObject(project, button = null, onProgress = null, objectUrls = []) {
+    if (activeProjectLoad) {
+        debug('[Project] A project is already loading; ignoring the new request.');
+        revokeObjectUrls(objectUrls);
+        return Promise.resolve(false);
+    }
+
+    activeProjectLoad = loadProjectFromObjectInternal(project, button, onProgress, objectUrls)
+        .finally(() => {
+            activeProjectLoad = null;
+        });
+    return activeProjectLoad;
+}
+
+/**
+ * Commits a fully loaded project and updates the selection and playback state.
+ * @param {import('./projectModel.js').RuntimeProject} runtimeProject
+ * @param {HTMLElement|null} button
+ * @param {string[]} [objectUrls] - Blob URLs the committed project keeps using.
+ */
+function commitLoadedProject(runtimeProject, button, objectUrls = []) {
+    commitProject(runtimeProject);
+    setCustomAnimations('project', runtimeProject.animations);
+    selectProjectButton(button);
+
+    debug(`Project "${runtimeProject.project.name}" loaded.`);
+    resetPadStepCounters();
+    changeSoundSet(0);
+
+    revokeObjectUrls(importedObjectUrls);
+    importedObjectUrls = objectUrls;
+}
+
+function showLoadingOverlay(overlay, progressText) {
+    if (!overlay) return;
+    overlay.classList.remove('hidden');
+    if (progressText) {
+        progressText.textContent = translate('overlay.loading', { progress: 0 });
+    }
 }
 
 /**
@@ -261,15 +335,14 @@ async function prepareProject(configPath, onProgress, progressText, isCurrentLoa
     return runtimeProject;
 }
 
-function showLoadingOverlay(overlay, progressText) {
-    if (!overlay) return;
-    overlay.classList.remove('hidden');
-    if (progressText) {
-        progressText.textContent = translate('overlay.loading', { progress: 0 });
-    }
-}
-
-async function loadProjectInternal(configPath, button, onProgress = null) {
+/**
+ * Shared loading pipeline for fetched and PC-imported projects: loading state,
+ * overlay, timeout, atomic commit and failure handling.
+ * @param {(isCurrentLoad: function(): boolean, progressText: HTMLElement|null) => Promise<import('./projectModel.js').RuntimeProject>} resolveRuntimeProject
+ * @param {{button?: HTMLElement|null, objectUrls?: string[]}} [options]
+ * @returns {Promise<boolean>} True when the project was committed.
+ */
+async function runProjectLoad(resolveRuntimeProject, { button = null, objectUrls = [] } = {}) {
     const loadId = ++loadSequence;
     const isCurrentLoad = () => loadId === loadSequence;
     beginLoadingProject();
@@ -282,31 +355,51 @@ async function loadProjectInternal(configPath, button, onProgress = null) {
         showLoadingOverlay(overlay, progressText);
 
         const runtimeProject = await withLoadTimeout(
-            prepareProject(configPath, onProgress, progressText, isCurrentLoad),
+            resolveRuntimeProject(isCurrentLoad, progressText),
             PROJECT_LOADING_TIMEOUT_MS
         );
 
         // Commit: a single assignment swaps sounds, lights and timing together,
         // and makes the project ready to play.
-        commitProject(runtimeProject);
-        setCustomAnimations('project', runtimeProject.animations);
-        selectProjectButton(button);
-
-        debug(`Project "${runtimeProject.project.name}" loaded.`);
-        resetPadStepCounters();
-        changeSoundSet(0);
+        commitLoadedProject(runtimeProject, button, objectUrls);
+        return true;
     } catch (error) {
         // Nothing was committed, so the previous project (if any) is intact:
         // put its visuals back, since assets of the failed one may have been applied.
+        revokeObjectUrls(objectUrls);
         restoreProjectAppearance();
         markProjectLoadError(error);
         showNotification(describeProjectLoadError(error), 'error');
+        return false;
     } finally {
         if (overlay) {
             overlay.classList.add('hidden');
         }
         startAnimationLoop();
     }
+}
+
+async function loadProjectFromObjectInternal(project, button, onProgress, objectUrls) {
+    return runProjectLoad(async (isCurrentLoad, progressText) => {
+        const validation = validateProject(project);
+        if (!validation.isValid) {
+            logger.error('[Project] Validation failed:', validation.errors);
+            throw new ProjectLoadError('validation', 'Invalid imported project', {
+                details: getErrorSummary(validation.errors)
+            });
+        }
+
+        const runtimeProject = normalizeProjectData(project);
+        await loadProjectAssets(runtimeProject, onProgress, progressText, isCurrentLoad);
+        return runtimeProject;
+    }, { button, objectUrls });
+}
+
+async function loadProjectInternal(configPath, button, onProgress = null) {
+    return runProjectLoad(
+        (isCurrentLoad, progressText) => prepareProject(configPath, onProgress, progressText, isCurrentLoad),
+        { button }
+    );
 }
 
 /**
@@ -324,23 +417,13 @@ function selectProjectButton(button) {
 }
 
 /**
- * Dynamically populates the project selection menu.
- * @param {object[]} projects - Array of project objects from `static-data.json`.
+ * Marks a project card as the selected one outside a load (an imported project
+ * creates its card only after the player has already committed it). Keeps the
+ * internal pointer in sync, so loading another project clears this highlight.
+ * @param {HTMLElement|null} button
  */
-export function initializeProjectMenu(projects) {
-    const projectMenu = document.getElementById('project-menu');
-    if (!projectMenu) return;
-
-    projects.forEach(project => {
-        const button = document.createElement('button');
-        button.className = 'menu-option';
-        button.textContent = project.name;
-        button.onclick = () => {
-            if (button.classList.contains('selected')) return;
-            loadProject(project.configPath, button);
-        };
-        projectMenu.appendChild(button);
-    });
+export function markProjectButtonSelected(button) {
+    selectProjectButton(button);
 }
 
 /**

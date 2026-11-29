@@ -12,7 +12,7 @@ const { elements } = installBrowserStubs();
 const { setLogSink } = await import('../js/logger.js');
 setLogSink(createRecordingSink());
 
-const { loadProject } = await import('../js/project.js');
+const { loadProject, loadProjectFromObject } = await import('../js/project.js');
 const { getActiveProject, getCurrentPage, isProjectReady } = await import('../js/projectState.js');
 const { audioEngine } = await import('../js/audio.js');
 const { PROJECT_LOADING_TIMEOUT_MS } = await import('../js/constants.js');
@@ -93,7 +93,7 @@ test('a second load requested while one is running is ignored', async () => {
 
     const first = loadProject('projects/slow.json', null);
     const second = loadProject('projects/other.json', null);
-    assert.equal(second, first, 'the running load is returned');
+    assert.equal(await second, false, 'the dropped request reports failure, not the other project\'s result');
 
     await new Promise(resolve => setImmediate(resolve));
     release();
@@ -126,4 +126,37 @@ test('a stuck load times out, frees the loader, and its late result is discarded
     await new Promise(resolve => setImmediate(resolve));
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(getActiveProject().project.name, 'Next', 'the abandoned load never replaces the newer project');
+});
+
+test('a project imported from a zip object loads and owns its blob URLs', async () => {
+    const sounds = emptyPads();
+    sounds[0] = ['blob:imported-kick'];
+    const revoked = [];
+    URL.revokeObjectURL = url => revoked.push(url);
+
+    const result = await loadProjectFromObject(projectJson('Imported', sounds), null, null, ['blob:imported-kick']);
+
+    assert.equal(result, true);
+    assert.equal(getActiveProject().project.name, 'Imported');
+    assert.equal(getActiveProject().pages[0][0][0].soundUrl, 'blob:imported-kick');
+    assert.equal(isProjectReady(), true);
+
+    // Replacing it with a built-in project releases the imported blob URL.
+    routes.set('projects/after-import.json', () => jsonResponse(projectJson('After')));
+    await loadProject('projects/after-import.json', null);
+    assert.deepEqual(revoked, ['blob:imported-kick']);
+});
+
+test('an invalid imported project is rejected and the previous project keeps playing', async () => {
+    const before = getActiveProject();
+    const revoked = [];
+    URL.revokeObjectURL = url => revoked.push(url);
+
+    const result = await loadProjectFromObject({ name: 'No id', pages: [] }, null, null, ['blob:bad']);
+
+    assert.equal(result, false);
+    assert.equal(getActiveProject(), before, 'nothing was committed');
+    assert.equal(isProjectReady(), true);
+    assert.deepEqual(revoked, ['blob:bad'], 'the failed project releases the URLs it created');
+    assert.equal(lastNotification(), 'project.error.validation');
 });

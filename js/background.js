@@ -216,8 +216,6 @@ function removeExistingBackground() {
     if (currentBackgroundEl && currentBackgroundEl.src && currentBackgroundEl.src.startsWith('blob:')) {
         URL.revokeObjectURL(currentBackgroundEl.src);
     }
-    const existingVideo = document.querySelector('.background-video');
-    if (existingVideo) existingVideo.remove();
     const existingMedia = document.querySelectorAll('.background-media');
     existingMedia.forEach(el => el.remove());
 }

@@ -4,6 +4,14 @@
   "coverImage": "",
   "iconImage": "",
   "backgroundMedia": "",
+  "artist": "Alan Walker",
+  "title": "Faded",
+  "creator": "Launchpad PWA",
+  "difficulty": "hard",
+  "origin": "ableton",
+  "targetDevice": "universal",
+  "description": "L'adattamento per Launchpad del successo melodico di Alan Walker.",
+  "video": "",
   "pages": [
     {
       "name": "Page 1",

@@ -12,7 +12,7 @@ import { showNotification } from '../notifications.js';
 import { assignPadStepSample, getPadSteps } from '../projectCreatorModel.js';
 import { creatorSession } from '../projectCreatorState.js';
 import { exportProjectToZip, importProjectFromZip } from '../projectZip.js';
-import { listen, setProps } from './dom.js';
+import { listen, setProps, syncMetadataFromForm } from './dom.js';
 import { logger } from '../logger.js';
 
 export async function exportProject() {
@@ -21,10 +21,9 @@ export async function exportProject() {
     setProps('creator-export', { disabled: true });
 
     try {
-        const nameInput = document.getElementById('project-creator-name');
-        if (nameInput) {
-            creatorSession.setName(nameInput.value);
-        }
+        // The inputs are the source of truth right before exporting, even when
+        // the last input event has not been processed yet.
+        syncMetadataFromForm(creatorSession);
         if (!draft.name || !draft.name.trim()) {
             showNotification(getTranslation('creator.errorName'), 'warning');
             return false;

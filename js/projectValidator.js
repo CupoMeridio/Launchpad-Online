@@ -22,6 +22,8 @@ import {
     VISUALIZER_MODES,
     VISUALIZER_GRADIENT_DIRECTIONS,
     TARGET_DEVICES,
+    PROJECT_DIFFICULTIES,
+    PROJECT_ORIGINS,
     ANIMATION_COLOR_TIERS,
     normalizeTargetDevice,
     getColorFromAnimationName
@@ -91,6 +93,13 @@ const REQUIRED_STRING_FIELDS = ['name', 'id'];
 
 /** Optional top-level project fields. */
 const PROJECT_FIELDS = {
+    artist: ofType('string'),
+    title: ofType('string'),
+    creator: ofType('string'),
+    difficulty: oneOf(PROJECT_DIFFICULTIES, ' if provided'),
+    origin: oneOf(PROJECT_ORIGINS, ' if provided'),
+    description: ofType('string'),
+    video: ofType('string'),
     coverImage: ofType('string'),
     iconImage: ofType('string'),
     backgroundMedia: ofType('string'),

@@ -5,6 +5,8 @@ import {
     DEFAULT_LIGHT_DURATION_SEC, 
     ANIMATION_COLORS,
     DEFAULT_TARGET_DEVICE,
+    PROJECT_DIFFICULTIES,
+    PROJECT_ORIGINS,
     normalizeTargetDevice,
     isAppAssetPath
 } from './constants.js';
@@ -307,6 +309,39 @@ export function normalizeZipPath(rawPath) {
 }
 
 /**
+ * Splits a display name into artist and title. A name without " - " is all
+ * title, so well-known projects keep their full name when shown alone.
+ * @param {string} name
+ * @returns {{artist: string, title: string}}
+ */
+export function splitProjectName(name) {
+    const value = typeof name === 'string' ? name : '';
+    const match = /^(.*?)\s+-\s+(.*)$/.exec(value);
+    return match ? { artist: match[1], title: match[2] } : { artist: '', title: value };
+}
+
+/**
+ * Normalises the catalog metadata a draft carries into its project file.
+ * `artist`/`title` fall back to splitting `name`, and unknown difficulty/origin
+ * values are dropped instead of being written to the export.
+ * @param {object} [source]
+ * @returns {{artist: string, title: string, creator: string, difficulty: string, origin: string, description: string, video: string}}
+ */
+export function normalizeProjectMetadata(source = {}) {
+    const text = value => (typeof value === 'string' ? value.trim() : '');
+    const split = splitProjectName(text(source.name));
+    return {
+        artist: text(source.artist) || split.artist,
+        title: text(source.title) || split.title,
+        creator: text(source.creator),
+        difficulty: PROJECT_DIFFICULTIES.includes(source.difficulty) ? source.difficulty : '',
+        origin: PROJECT_ORIGINS.includes(source.origin) ? source.origin : '',
+        description: text(source.description),
+        video: text(source.video)
+    };
+}
+
+/**
  * Creates a new blank or initialized Studio Creator draft object.
  *
  * @param {string} [name=''] - Project name.
@@ -316,11 +351,15 @@ export function normalizeZipPath(rawPath) {
  * @param {object} [options.appearance] - Canonical appearance (see appearanceModel.js);
  *   each asset is a catalog path string, an uploaded File, or null.
  * @param {object[]} [options.animations] - Custom light animations (see customAnimationModel.js).
+ * @param {object} [options.metadata] - Catalog metadata (artist, title, creator, difficulty,
+ *   origin, description, video); missing artist/title derive from `name`.
  * @returns {object} Draft object with changeCount and savedChangeCount tracking.
  */
-export function createDraft(name = '', pages = null, { targetDevice, appearance, animations } = {}) {
+export function createDraft(name = '', pages = null, { targetDevice, appearance, animations, metadata = {} } = {}) {
+    const projectName = typeof name === 'string' ? name.trim() : '';
     return {
-        name: typeof name === 'string' ? name.trim() : '',
+        name: projectName,
+        ...normalizeProjectMetadata({ ...metadata, name: projectName }),
         targetDevice: normalizeTargetDevice(targetDevice),
         changeCount: 0,
         savedChangeCount: 0,
@@ -356,7 +395,7 @@ export function isDraftDirty(draft) {
  * @param {Map<string, Blob|File>|Record<string, Blob|File>} fileMap
  * @returns {{getFile: (path: string) => (File|Blob|null), missingAssets: string[]}}
  */
-function createArchiveLookup(fileMap) {
+export function createArchiveLookup(fileMap) {
     const inputMap = fileMap instanceof Map ? fileMap : new Map(Object.entries(fileMap || {}));
     const missingAssets = [];
     const samplesRelative = (norm) => {
@@ -385,6 +424,30 @@ function createArchiveLookup(fileMap) {
     };
 
     return { getFile, missingAssets };
+}
+
+/**
+ * Lists the assets a manifest declares that are absent from its archive,
+ * without building an editor draft. Used by the performance player, which only
+ * needs the manifest and the files.
+ * @param {object} projectData - Project configuration object.
+ * @param {Map<string, Blob|File>|Record<string, Blob|File>} fileMap
+ * @returns {string[]} Declared paths missing from the archive.
+ */
+export function findMissingAssets(projectData, fileMap = new Map()) {
+    const { getFile, missingAssets } = createArchiveLookup(fileMap);
+
+    (projectData.pages || []).forEach(page => {
+        readPagePads(page).forEach(steps => {
+            steps.forEach(({ soundUrl }) => {
+                if (soundUrl) getFile(soundUrl);
+            });
+        });
+    });
+
+    // Resolve the same appearance fields the draft builder resolves.
+    normalizeAppearance(projectData, path => (isAppAssetPath(path) ? path : getFile(path)));
+    return missingAssets;
 }
 
 /**
@@ -421,7 +484,8 @@ export function buildDraftFromProject(projectData, fileMap = new Map()) {
     const draft = createDraft(projectData.name, draftPages, {
         targetDevice: projectData.targetDevice,
         appearance: normalizeAppearance(projectData, path => (isAppAssetPath(path) ? path : getFile(path))),
-        animations: projectData.animations
+        animations: projectData.animations,
+        metadata: projectData
     });
     draft.missingAssets = missingAssets;
     return draft;
@@ -481,7 +545,7 @@ function getSamplePath(sample, pageIndex, padIndex, stepIndex, stepCount) {
 /**
  * Converts a draft into a project file plus the list of files to package.
  * @param {object} draft
- * @returns {{id: string, folderName: string, configFileName: string, files: Array<{path: string, file: Blob}>, project: object}}
+ * @returns {{id: string, folderName: string, files: Array<{path: string, file: Blob}>, project: object}}
  */
 export function buildProjectExport(draft) {
     const name = typeof draft?.name === 'string' ? draft.name.trim() : '';
@@ -511,7 +575,13 @@ export function buildProjectExport(draft) {
     });
 
     const id = createProjectId(name);
-    const project = { id, name, targetDevice: normalizeTargetDevice(draft?.targetDevice), pages };
+    const metadata = normalizeProjectMetadata({ ...draft, name });
+    const project = { id, name };
+    ['artist', 'title', 'creator', 'difficulty', 'origin', 'description', 'video'].forEach(field => {
+        if (metadata[field]) project[field] = metadata[field];
+    });
+    project.targetDevice = normalizeTargetDevice(draft?.targetDevice);
+    project.pages = pages;
     exportAppearance(draft.appearance || createDefaultAppearance(), project, files);
     if (draft.animations?.length > 0) {
         project.animations = normalizeCustomAnimations(draft.animations);
@@ -525,7 +595,6 @@ export function buildProjectExport(draft) {
     return {
         id,
         folderName: id,
-        configFileName: `${id}.json`,
         files,
         project
     };

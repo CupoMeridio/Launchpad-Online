@@ -4,6 +4,14 @@
   "coverImage": "",
   "iconImage": "icon.jpg",
   "backgroundMedia": "",
+  "artist": "Krewella",
+  "title": "Alive (Cash Cash x Kalkutta Remix)",
+  "creator": "Launchpad PWA",
+  "difficulty": "easy",
+  "origin": "ableton",
+  "targetDevice": "legacy",
+  "description": "Il remix di Cash Cash e Kalkutta del brano delle Krewella, adattato per Launchpad.",
+  "video": "",
   "pages": [
     {
       "name": "Page 1",

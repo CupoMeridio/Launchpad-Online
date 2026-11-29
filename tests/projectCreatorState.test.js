@@ -25,6 +25,56 @@ test('ProjectCreatorSession lifecycle: open, state initialization, and close', (
     assert.equal(session.getActivePadIndex(), null);
 });
 
+test('opening and closing a session resets every editor mode', () => {
+    const session = new ProjectCreatorSession();
+    session.open();
+    session.setActiveLightCategory('fade');
+    session.setCreatorView('animations');
+    session.setStudioSubMode('live');
+
+    session.open();
+    assert.equal(session.getActiveLightCategory(), 'all', 'opening starts from a clean session');
+    assert.equal(session.getActiveCreatorView(), 'pads');
+    assert.equal(session.getStudioSubMode(), 'edit');
+
+    session.setActiveLightCategory('fade');
+    session.setCreatorView('animations');
+    session.close();
+    assert.equal(session.getActiveLightCategory(), 'all', 'closing clears the light category too');
+    assert.equal(session.getActiveCreatorView(), 'pads');
+    assert.equal(session.getActivePadIndex(), null);
+});
+
+test('setting a value to what it already is does not dirty the draft or notify', () => {
+    const session = new ProjectCreatorSession();
+    session.open();
+    const notifications = recordChanges(session);
+    const appearance = session.getDraft().appearance;
+
+    assert.equal(session.setAppearanceAsset('skin', appearance.skin), true);
+    assert.equal(session.setAppearanceAsset('skin', null), true);
+    assert.equal(session.setStudioSubMode('edit'), true);
+    assert.equal(session.setActiveLightCategory('all'), true);
+    assert.equal(session.updateVisualizer({ mode: appearance.visualizer.mode }), true);
+    assert.equal(session.setLayout({ rotation: appearance.rotation, size: appearance.size }), true);
+
+    assert.deepEqual(notifications, []);
+    assert.equal(session.isDirty(), false);
+});
+
+test('removing a page before the active one keeps the same page selected', () => {
+    const session = new ProjectCreatorSession();
+    session.open();
+    session.addPage();
+    session.addPage();
+    const activePage = session.getCurrentPage();
+
+    assert.equal(session.removePage(0), true);
+
+    assert.equal(session.getActivePageIndex(), 1);
+    assert.equal(session.getCurrentPage(), activePage, 'selection follows the page, not the old index');
+});
+
 test('ProjectCreatorSession navigation: page bounds and pad bounds', () => {
     const session = new ProjectCreatorSession();
     session.open();
@@ -261,6 +311,30 @@ test('session metadata and appearance edits are validated and notified', () => {
         { type: 'theme', aspect: 'skin' },
         { type: 'theme', aspect: 'visualizer', keys: ['mode', 'color1'] },
         { type: 'theme', aspect: 'layout' }
+    ]);
+});
+
+test('catalog metadata setters validate choices and notify', () => {
+    const session = new ProjectCreatorSession();
+    session.open();
+    const notifications = recordChanges(session);
+
+    assert.equal(session.setArtist('M4SONIC'), true);
+    assert.equal(session.setTitle('Weapon'), true);
+    assert.equal(session.setCreator('Launchpad PWA'), true);
+    assert.equal(session.setDescription('Vocal and rhythmic samples.'), true);
+    assert.equal(session.setVideo('https://youtu.be/abcdefghijk'), true);
+    assert.equal(session.setDifficulty('hard'), true);
+    assert.equal(session.setDifficulty('nonsense'), true);
+    assert.equal(session.getDraft().difficulty, '', 'unknown difficulty clears the field');
+    assert.equal(session.setOrigin('original'), true);
+    assert.equal(session.setOrigin('unknown'), true);
+    assert.equal(session.getDraft().origin, '', 'unknown origin clears the field');
+    assert.equal(session.setArtist(42), false, 'non-string values are ignored');
+
+    assert.deepEqual(notifications.flat().map(change => change.field), [
+        'artist', 'title', 'creator', 'description', 'video',
+        'difficulty', 'difficulty', 'origin', 'origin'
     ]);
 });
 

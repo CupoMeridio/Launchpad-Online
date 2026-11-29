@@ -128,10 +128,6 @@
     gap: 8px;
 }
 
-.inspector-section[hidden] {
-    display: none;
-}
-
 .inspector-section label {
     color: var(--text-label);
     font-size: 12px;
@@ -140,7 +136,9 @@
 .inspector-section input[type="text"],
 .inspector-section input[type="number"],
 .inspector-section input[type="search"],
-.inspector-section select {
+.inspector-section input[type="url"],
+.inspector-section select,
+.inspector-section textarea {
     width: 100%;
     min-width: 0;
     min-height: 34px;
@@ -156,10 +154,25 @@
 .inspector-section input[type="text"]:focus,
 .inspector-section input[type="number"]:focus,
 .inspector-section input[type="search"]:focus,
-.inspector-section select:focus {
+.inspector-section input[type="url"]:focus,
+.inspector-section select:focus,
+.inspector-section textarea:focus {
     outline: none;
     border-color: var(--accent-blue);
     background: var(--surface-raised);
+}
+
+.inspector-subheading {
+    margin: 8px 0 0;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.inspector-section textarea {
+    resize: vertical;
 }
 
 .creator-target-warning {
@@ -209,7 +222,7 @@
     cursor: pointer;
     font-size: 12px;
     font-weight: 500;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .inspector-action,
@@ -223,7 +236,7 @@
     cursor: pointer;
     font-size: 12px;
     font-weight: 500;
-    transition: all 0.2s ease;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
 .creator-page-tab.selected {
@@ -310,7 +323,7 @@
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .creator-step-pill:hover {
@@ -393,7 +406,7 @@
     border-radius: var(--radius-sm);
     cursor: pointer;
     font-size: 11px;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .creator-light-category:hover {
@@ -683,7 +696,7 @@
     border: none;
     border-radius: var(--radius-xs);
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .studio-submode-btn:hover {
@@ -733,7 +746,7 @@
     border: none;
     border-radius: var(--radius-xs);
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, color 0.15s ease;
     text-align: center;
 }
 
@@ -892,7 +905,7 @@
     border-radius: var(--radius-pill);
     cursor: pointer;
     box-shadow: 0 0 10px var(--accent-blue-glow);
-    transition: all 0.2s ease;
+    transition: background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .studio-exit-live-btn:hover {

@@ -80,3 +80,11 @@ test('every js module is listed in the service worker app shell', () => {
     const missing = modules.map(rel).filter(name => !swJs.includes(`js/${name}\``));
     assert.deepEqual(missing, []);
 });
+
+test('every stylesheet and locale is listed in the service worker app shell', () => {
+    const swJs = readFileSync(path.join(workspaceRoot, 'service-worker.js'), 'utf8');
+    const cssFiles = readdirSync(path.join(workspaceRoot, 'css')).filter(name => name.endsWith('.css')).map(name => `css/${name}`);
+    const localeFiles = readdirSync(path.join(workspaceRoot, 'locales')).filter(name => name.endsWith('.json')).map(name => `locales/${name}`);
+    const missing = [...cssFiles, ...localeFiles].filter(name => !swJs.includes(`${name}\``));
+    assert.deepEqual(missing, []);
+});

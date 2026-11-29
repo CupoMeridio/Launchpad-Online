@@ -25,7 +25,6 @@ test('creates a project with schema-compatible pages and stable sample paths', (
     const result = buildProjectExport({ name: 'Città Test', pages: [firstPage, createProjectPage(2)] });
 
     assert.equal(result.folderName, 'citta-test');
-    assert.equal(result.configFileName, 'citta-test.json');
     assert.equal(result.project.id, 'citta-test');
     assert.equal(result.project.targetDevice, 'universal');
     assert.equal(Object.hasOwn(result.project, 'bpm'), false);
@@ -353,7 +352,7 @@ test('import -> export is lossless and idempotent for steps, lights, timing and 
     durations[9] = [1.5];
 
     const project = {
-        id: 'roundtrip', name: 'Roundtrip', targetDevice: 'rgb',
+        id: 'roundtrip', name: 'Roundtrip', title: 'Roundtrip', targetDevice: 'rgb',
         pages: [{ name: 'Intro', sounds, lights, lightSyncToSound: sync, lightDurations: durations }],
         coverImage: 'cover.png',
         backgroundMedia: 'background.mp4',
@@ -376,6 +375,59 @@ test('import -> export is lossless and idempotent for steps, lights, timing and 
     const secondExport = buildProjectExport(buildDraftFromProject(firstExport.project, secondArchive));
     assert.deepEqual(secondExport.project, firstExport.project, 'a second round trip changes nothing');
     assert.deepEqual(secondExport.files.map(f => f.path), firstExport.files.map(f => f.path));
+});
+
+test('catalog metadata is exported, re-imported and derives missing artist/title', () => {
+    const draft = createDraft('M4SONIC - Weapon', [createProjectPage(1)], {
+        targetDevice: 'legacy',
+        metadata: {
+            artist: 'M4SONIC',
+            title: 'Weapon',
+            creator: 'Launchpad PWA',
+            difficulty: 'easy',
+            origin: 'ableton',
+            description: 'Vocal and rhythmic samples.',
+            video: 'https://youtu.be/abcdefghijk'
+        }
+    });
+
+    const { project } = buildProjectExport(draft);
+    assert.deepEqual(
+        {
+            artist: project.artist,
+            title: project.title,
+            creator: project.creator,
+            difficulty: project.difficulty,
+            origin: project.origin,
+            targetDevice: project.targetDevice,
+            description: project.description,
+            video: project.video
+        },
+        {
+            artist: 'M4SONIC',
+            title: 'Weapon',
+            creator: 'Launchpad PWA',
+            difficulty: 'easy',
+            origin: 'ableton',
+            targetDevice: 'legacy',
+            description: 'Vocal and rhythmic samples.',
+            video: 'https://youtu.be/abcdefghijk'
+        }
+    );
+
+    const imported = buildDraftFromProject(project, new Map());
+    assert.equal(imported.artist, 'M4SONIC');
+    assert.equal(imported.title, 'Weapon');
+    assert.equal(imported.creator, 'Launchpad PWA');
+    assert.equal(imported.difficulty, 'easy');
+    assert.equal(imported.origin, 'ableton');
+    assert.equal(imported.description, 'Vocal and rhythmic samples.');
+    assert.equal(imported.video, 'https://youtu.be/abcdefghijk');
+
+    const derived = buildProjectExport(createDraft('Plain Name', [createProjectPage(1)])).project;
+    assert.equal(derived.artist, undefined);
+    assert.equal(derived.title, 'Plain Name');
+    assert.equal(Object.hasOwn(derived, 'difficulty'), false, 'unset metadata is not written');
 });
 
 test('catalog assets are exported as canonical app paths and survive a zip round trip', async () => {

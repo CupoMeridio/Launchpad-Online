@@ -53,6 +53,11 @@ export function createElement(tagName = 'div', { id = '', className = '', datase
             element.children.push(child);
             return child;
         },
+        append(...children) {
+            children.forEach(child => element.appendChild(child));
+        },
+        focus() {},
+        blur() {},
         remove() {
             const parent = element.parentElement;
             if (!parent) return;
