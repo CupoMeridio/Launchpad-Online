@@ -94,6 +94,13 @@ const badgeOf = (card, kind) => badgesOf(card).find(badge => badge.dataset[kind]
 const chips = () => filters().children.flatMap(group => group.children[1].children);
 const chipFor = value => chips().find(chip => chip.dataset.value === value);
 const visibleIds = () => cards().filter(card => !card.hidden).map(card => card.dataset.projectId);
+const sortSelect = () => elements.get('project-browser-sort');
+const cardOrder = () => cards().map(card => card.dataset.projectId);
+
+function setSort(value) {
+    sortSelect().value = value;
+    sortSelect().dispatch('change');
+}
 
 function resetFilters() {
     chips().filter(chip => chip.dataset.value === '').forEach(chip => chip.dispatch('click'));
@@ -207,6 +214,67 @@ test('difficulty, origin and device filters combine', () => {
 
     chips().filter(chip => chip.dataset.value === '').forEach(chip => chip.dispatch('click'));
     assert.deepEqual(visibleIds(), ['faded', 'weapon', 'original', 'unknown-device']);
+});
+
+test('the catalog order is the default and the sort preset reorders the cards', () => {
+    assert.equal(sortSelect().value, 'catalog');
+    assert.deepEqual(cardOrder(), ['faded', 'weapon', 'original', 'unknown-device']);
+
+    setSort('title');
+    // Titles: Faded, Weapon, Original Idea, Circles.
+    assert.deepEqual(cardOrder(), ['unknown-device', 'faded', 'original', 'weapon']);
+
+    setSort('bogus');
+    assert.deepEqual(cardOrder(), ['faded', 'weapon', 'original', 'unknown-device'], 'unknown presets fall back');
+});
+
+test('artist and difficulty presets use the title as the tie-breaker', () => {
+    setSort('artist');
+    // Artists: Alan Walker, M4SONIC, none, KDrew.
+    assert.deepEqual(cardOrder(), ['original', 'faded', 'unknown-device', 'weapon']);
+
+    setSort('difficulty');
+    // Easy, medium, then the two hard ones by title (Circles, Faded).
+    assert.deepEqual(cardOrder(), ['weapon', 'original', 'unknown-device', 'faded']);
+});
+
+test('the creator preset orders by author, then title', () => {
+    addProject({ ...PROJECTS[1], id: 'zed-cover', name: 'Zed - Cover', artist: 'Zed', title: 'Cover', creator: 'Zed', video: '' });
+    setSort('creator');
+    // Creators: none (Circles, Original Idea), Launchpad PWA (Faded, Weapon), Zed.
+    assert.deepEqual(cardOrder(), ['unknown-device', 'original', 'faded', 'weapon', 'zed-cover']);
+});
+
+test('sorting and filtering combine', () => {
+    setSort('difficulty');
+    chipFor('hard').dispatch('click');
+    assert.deepEqual(visibleIds(), ['unknown-device', 'faded']);
+    assert.deepEqual(cardOrder(), ['weapon', 'original', 'unknown-device', 'faded'], 'hidden cards keep their sorted position');
+
+    chipFor('easy').dispatch('click');
+    setSort('title');
+    assert.deepEqual(visibleIds(), ['weapon']);
+});
+
+test('re-applying the current sort does not move the cards in the DOM', () => {
+    const container = results();
+    const append = container.appendChild;
+    let moves = 0;
+    container.appendChild = child => {
+        moves += 1;
+        return append(child);
+    };
+
+    try {
+        setSort('title');
+        assert.ok(moves > 0, 'sorting moves the cards');
+
+        moves = 0;
+        setSort('title');
+        assert.equal(moves, 0, 'an unchanged order must not reload an open video');
+    } finally {
+        container.appendChild = append;
+    }
 });
 
 test('expanding a card embeds the tutorial and collapses the previous one', () => {

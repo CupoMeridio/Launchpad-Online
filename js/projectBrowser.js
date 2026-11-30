@@ -3,7 +3,8 @@
  *
  * Searchable project picker shown as a modal dialog. Projects are classified
  * by difficulty (easy/medium/hard) and origin (Ableton conversion vs. original
- * app project); each dimension has its own filter row. Cards start collapsed;
+ * app project); each dimension has its own filter row, and a sort menu offers
+ * title, artist, creator and difficulty presets. Cards start collapsed;
  * expanding one reveals the reference YouTube tutorial and the project
  * description, plus the button that actually loads the project.
  *
@@ -35,6 +36,7 @@ const state = {
     activeDifficulty: '',
     activeOrigin: '',
     activeDevice: '',
+    sort: 'catalog',
     query: '',
     onSelect: null,
     onImportProject: null,
@@ -66,6 +68,16 @@ const DEVICE_OPTIONS = [
     { value: 'rgb', i18n: 'projectBrowser.device.rgb', fallback: 'MK3 / Pro' }
 ];
 
+// `catalog` keeps the order the projects are listed in, which mixes built-in
+// and imported projects; the other presets are multi-criteria sorts.
+const SORT_OPTIONS = [
+    { value: 'catalog', i18n: 'projectBrowser.sort.catalog', fallback: 'Catalog order' },
+    { value: 'title', i18n: 'projectBrowser.sort.title', fallback: 'Title A–Z' },
+    { value: 'artist', i18n: 'projectBrowser.sort.artist', fallback: 'Artist, then title' },
+    { value: 'creator', i18n: 'projectBrowser.sort.creator', fallback: 'Creator, then title' },
+    { value: 'difficulty', i18n: 'projectBrowser.sort.difficulty', fallback: 'Difficulty, then title' }
+];
+
 function createElement(tag, className, text) {
     const element = document.createElement(tag);
     if (className) element.className = className;
@@ -85,12 +97,72 @@ function projectDifficulty(project) {
     return PROJECT_DIFFICULTIES.includes(project.difficulty) ? project.difficulty : '';
 }
 
+function projectCreator(project) {
+    return project.creator || '';
+}
+
 function projectOrigin(project) {
     return PROJECT_ORIGINS.includes(project.origin) ? project.origin : '';
 }
 
 function projectTargetDevice(project) {
     return project.targetDevice ? normalizeTargetDevice(project.targetDevice) : '';
+}
+
+function compareText(collator, field, a, b) {
+    return collator.compare(field(a), field(b));
+}
+
+/**
+ * Shared tie-breaker: title first, then artist, so projects that share the
+ * leading criterion still get a predictable order.
+ * @param {Intl.Collator} collator
+ * @param {object} a
+ * @param {object} b
+ * @returns {number}
+ */
+function compareTitleThenArtist(collator, a, b) {
+    return compareText(collator, projectTitle, a, b)
+        || compareText(collator, projectArtist, a, b);
+}
+
+// PROJECT_DIFFICULTIES is declared from easiest to hardest, so its index is the
+// sort rank; values outside the schema sort after all known ones.
+function difficultyRank(project) {
+    const index = PROJECT_DIFFICULTIES.indexOf(projectDifficulty(project));
+    return index === -1 ? PROJECT_DIFFICULTIES.length : index;
+}
+
+/**
+ * Orders a copy of the project list according to the selected preset, using the
+ * UI language for the text comparisons (numbers compare naturally, so "MK2"
+ * comes before "MK3"). Unknown difficulties sort last; an unrecognized preset
+ * leaves the catalog order untouched.
+ * @param {object[]} projects
+ * @returns {object[]}
+ */
+function sortProjects(projects) {
+    if (state.sort === 'catalog') return projects;
+
+    const collator = new Intl.Collator(globalThis.document?.documentElement?.lang || undefined, {
+        sensitivity: 'base',
+        numeric: true
+    });
+
+    return [...projects].sort((a, b) => {
+        if (state.sort === 'title') return compareTitleThenArtist(collator, a, b);
+        if (state.sort === 'artist') {
+            return compareText(collator, projectArtist, a, b)
+                || compareText(collator, projectTitle, a, b);
+        }
+        if (state.sort === 'creator') {
+            return compareText(collator, projectCreator, a, b) || compareTitleThenArtist(collator, a, b);
+        }
+        if (state.sort === 'difficulty') {
+            return difficultyRank(a) - difficultyRank(b) || compareTitleThenArtist(collator, a, b);
+        }
+        return 0;
+    });
 }
 
 function projectInitials(project) {
@@ -527,6 +599,27 @@ function buildFilters() {
     );
 }
 
+function buildSortControl() {
+    const select = document.getElementById('project-browser-sort');
+    if (!select) return;
+
+    select.replaceChildren();
+    SORT_OPTIONS.forEach(option => {
+        const item = createElement('option', '', option.fallback);
+        item.value = option.value;
+        item.setAttribute('data-i18n', option.i18n);
+        select.appendChild(item);
+    });
+    select.value = state.sort;
+
+    // The select only offers the presets above; sortProjects falls back to the
+    // catalog order if its value is ever something else.
+    select.addEventListener('change', () => {
+        state.sort = select.value;
+        applyFilters();
+    });
+}
+
 function buildCards() {
     const container = document.getElementById('project-browser-results');
     if (!container) return;
@@ -621,6 +714,24 @@ async function handleProjectZipFile(file) {
     }
 }
 
+/**
+ * Moves the cards into the sorted order, touching the DOM only when the order
+ * actually changed: moving an expanded card would reload its tutorial video.
+ */
+function reorderCards() {
+    const container = document.getElementById('project-browser-results');
+    if (!container) return;
+
+    const ordered = sortProjects(state.projects)
+        .map(project => state.cards.get(project.id)?.card)
+        .filter(Boolean);
+    const current = container.children;
+    if (current.length === ordered.length && ordered.every((card, index) => current[index] === card)) return;
+
+    // appendChild moves an existing node instead of duplicating it.
+    ordered.forEach(card => container.appendChild(card));
+}
+
 function applyFilters() {
     let visible = 0;
     state.cards.forEach(entry => {
@@ -628,6 +739,7 @@ function applyFilters() {
         entry.card.hidden = !matches;
         if (matches) visible += 1;
     });
+    reorderCards();
     const empty = document.getElementById('project-browser-empty');
     if (empty) empty.hidden = visible !== 0;
 }
@@ -699,12 +811,14 @@ export function initializeProjectBrowser(projects, {
 } = {}) {
     // Copy the catalog: runtime imports must never mutate the shared array.
     state.projects = Array.isArray(projects) ? [...projects] : [];
+    state.sort = 'catalog';
     state.onSelect = typeof onSelect === 'function' ? onSelect : null;
     state.onImportProject = typeof onImportProject === 'function' ? onImportProject : null;
     state.isProjectLoading = typeof isProjectLoading === 'function' ? isProjectLoading : null;
     state.onRemoveImported = typeof onRemoveImported === 'function' ? onRemoveImported : null;
     state.onClearImported = typeof onClearImported === 'function' ? onClearImported : null;
     buildFilters();
+    buildSortControl();
     buildCards();
     bindControls();
     applyFilters();

@@ -49,6 +49,11 @@ export function createElement(tagName = 'div', { id = '', className = '', datase
         getAttribute: name => (attributes.has(name) ? attributes.get(name) : null),
         removeAttribute: name => attributes.delete(name),
         appendChild(child) {
+            // Like the DOM, appending a node already in a tree moves it.
+            if (child.parentElement) {
+                const previous = child.parentElement;
+                previous.children = previous.children.filter(node => node !== child);
+            }
             child.parentElement = element;
             element.children.push(child);
             return child;

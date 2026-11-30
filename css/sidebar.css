@@ -564,7 +564,8 @@
     gap: 6px;
 }
 
-.project-browser-filter {
+.project-browser-filter,
+.project-browser-sort {
     padding: 6px 12px;
     border: 1px solid var(--border-dark);
     border-radius: var(--radius-pill);
@@ -572,13 +573,26 @@
     color: var(--text-secondary);
     font-size: 12px;
     cursor: pointer;
-    white-space: nowrap;
     transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
-.project-browser-filter:hover {
+.project-browser-filter {
+    white-space: nowrap;
+}
+
+.project-browser-sort {
+    min-width: 210px;
+    outline: none;
+}
+
+.project-browser-filter:hover,
+.project-browser-sort:hover {
     background: var(--surface-active);
     color: var(--text-bright);
+}
+
+.project-browser-sort:focus {
+    border-color: var(--accent-blue);
 }
 
 .project-browser-filter.active {
