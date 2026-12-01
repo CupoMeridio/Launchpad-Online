@@ -95,7 +95,7 @@ export function normalizeAppearance(source = {}, resolvePath = identity) {
     const layout = normalizeLayout(source);
     return {
         background: resolveAsset(source.backgroundMedia, resolvePath),
-        skin: resolveAsset(source.coverImage, resolvePath),
+        skin: resolveAsset(source.skinImage, resolvePath),
         icon: resolveAsset(source.iconImage, resolvePath),
         visualizer: normalizeVisualizer(source),
         rotation: layout.rotation,

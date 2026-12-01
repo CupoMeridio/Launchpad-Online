@@ -201,6 +201,7 @@ export function buildPlayableViewProject(projectData, fileMap = new Map()) {
                 : pad))
         }));
         project.coverImage = toObjectUrl(project.coverImage);
+        project.skinImage = toObjectUrl(project.skinImage);
         project.iconImage = toObjectUrl(project.iconImage);
         project.backgroundMedia = toObjectUrl(project.backgroundMedia);
 

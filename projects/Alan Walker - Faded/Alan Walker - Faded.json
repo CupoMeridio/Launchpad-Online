@@ -1,17 +1,17 @@
 {
   "id": "alan-walker-faded",
   "name": "Alan Walker - Faded",
-  "coverImage": "",
-  "iconImage": "",
+  "coverImage": "https://static-1.ivoox.com/audios/7/0/5/3/5851505773507_XXL.jpg",
+  "iconImage": "https://yt3.googleusercontent.com/ytc/AIdro_n628O_NBnZVVXYtseFOnLooxkLj1jIpLNb4pj0GWFCxrI=s160-c-k-c0x00ffffff-no-rj",
   "backgroundMedia": "",
   "artist": "Alan Walker",
   "title": "Faded",
-  "creator": "Launchpad PWA",
-  "difficulty": "hard",
+  "creator": "Otarygen",
+  "difficulty": "easy",
   "origin": "ableton",
   "targetDevice": "universal",
-  "description": "L'adattamento per Launchpad del successo melodico di Alan Walker.",
-  "video": "",
+  "description": "Launchpad project by Otarygen, with the video performed by Orphynex. Perhaps the community's quintessential project for taking the first steps into how the Launchpad works and getting comfortable with the device. Designed for legacy Launchpads, it works on every model.",
+  "video": "https://www.youtube.com/watch?v=7VIJmT0XSdA",
   "pages": [
     {
       "name": "Page 1",

@@ -116,6 +116,7 @@ test('built-in projects pass validation and reference existing assets', (t) => {
         const assets = [
             ...project.pages.flatMap(page => page.sounds.flat()),
             project.coverImage,
+            project.skinImage,
             project.iconImage,
             project.backgroundMedia
         ];

@@ -101,6 +101,7 @@ const PROJECT_FIELDS = {
     description: ofType('string'),
     video: ofType('string'),
     coverImage: ofType('string'),
+    skinImage: ofType('string'),
     iconImage: ofType('string'),
     backgroundMedia: ofType('string'),
     visualizer: plainObject,

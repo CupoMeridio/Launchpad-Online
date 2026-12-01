@@ -36,7 +36,7 @@ function debug(...args) {
 //   runtime survive a deploy instead of being fetched again by every user.
 // CUSTOMIZATION: When you make changes to App Shell files, bump SHELL_VERSION.
 // The vulnerable media cache is separate and must NOT be versioned.
-const SHELL_VERSION = '2026-11-30-0252';
+const SHELL_VERSION = '2026-12-01-0110';
 const SHELL_CACHE = `launchpad-shell-${SHELL_VERSION}`;
 const MEDIA_CACHE = 'launchpad-media-v1';
 // Caches written by older versions of this worker.

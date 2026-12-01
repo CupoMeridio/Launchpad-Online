@@ -45,6 +45,13 @@ function findProjectConfig(folderPath) {
     return path.join(folderPath, preferred);
 }
 
+function resolveAssetRef(configPath, ref) {
+    const value = typeof ref === 'string' ? ref.trim() : '';
+    if (!value || value.startsWith('http') || value.startsWith('/') || value.startsWith('assets/')) return value;
+    const base = path.relative(ROOT, path.dirname(configPath)).split(path.sep).join('/');
+    return base ? `${base}/${value}` : value;
+}
+
 function projectEntry(configPath, project) {
     const name = typeof project.name === 'string' ? project.name.trim() : '';
     const metadata = normalizeProjectMetadata(project);
@@ -59,6 +66,8 @@ function projectEntry(configPath, project) {
         targetDevice: TARGET_DEVICES.includes(project.targetDevice) ? project.targetDevice : 'universal',
         description: metadata.description,
         video: metadata.video,
+        coverImage: resolveAssetRef(configPath, project.coverImage),
+        iconImage: resolveAssetRef(configPath, project.iconImage),
         configPath: path.relative(ROOT, configPath).split(path.sep).join('/')
     };
 }

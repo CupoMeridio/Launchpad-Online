@@ -230,13 +230,13 @@ test('buildProjectExport exports theme properties and packages custom media file
     assert.equal(result.project.visualizer.gradientDirection, 'horizontal');
     assert.equal(result.project.launchpadRotation, 90);
     assert.equal(result.project.launchpadSize, 125);
-    assert.equal(result.project.coverImage, 'cover.png');
+    assert.equal(result.project.skinImage, 'skin.png');
     assert.equal(result.project.iconImage, 'icon.png');
     assert.equal(result.project.backgroundMedia, 'background.mp4');
     assert.equal(Object.hasOwn(result.project, 'backgroundVideo'), false);
 
     const filePaths = result.files.map(f => f.path);
-    assert.ok(filePaths.includes('cover.png'));
+    assert.ok(filePaths.includes('skin.png'));
     assert.ok(filePaths.includes('icon.png'));
     assert.ok(filePaths.includes('background.mp4'));
     assert.equal(validateProject(result.project).isValid, true);
@@ -277,7 +277,7 @@ test('projectZip roundtrips theme properties and custom media files', async () =
     assert.equal(importResult.draft.appearance.rotation, 45);
     assert.equal(importResult.draft.appearance.size, 110);
     assert.ok(importResult.draft.appearance.skin);
-    assert.equal(importResult.draft.appearance.skin.name, 'cover.png');
+    assert.equal(importResult.draft.appearance.skin.name, 'skin.png');
     assert.ok(importResult.draft.appearance.background);
     assert.equal(importResult.draft.appearance.background.name, 'background.mp4');
 });
@@ -354,7 +354,7 @@ test('import -> export is lossless and idempotent for steps, lights, timing and 
     const project = {
         id: 'roundtrip', name: 'Roundtrip', title: 'Roundtrip', targetDevice: 'rgb',
         pages: [{ name: 'Intro', sounds, lights, lightSyncToSound: sync, lightDurations: durations }],
-        coverImage: 'cover.png',
+        skinImage: 'skin.png',
         backgroundMedia: 'background.mp4',
         visualizer: { mode: 'both', color1: '#112233', color2: '#445566', gradient: true, gradientDirection: 'horizontal' },
         launchpadRotation: 90
@@ -362,7 +362,7 @@ test('import -> export is lossless and idempotent for steps, lights, timing and 
     const archive = new Map([
         ['samples/page-1/pad-01_step-01.wav', sample('a.wav')],
         ['samples/page-1/pad-01_step-02.wav', sample('b.wav')],
-        ['cover.png', sample('cover.png')],
+        ['skin.png', sample('skin.png')],
         ['background.mp4', sample('background.mp4')]
     ]);
 
@@ -440,7 +440,7 @@ test('catalog assets are exported as canonical app paths and survive a zip round
 
     const exported = buildProjectExport(draft);
     assert.equal(exported.project.backgroundMedia, 'assets/videos/Neon Tunnel.webm');
-    assert.equal(exported.project.coverImage, 'assets/images/launchpad covers/black_bg_blue_squares_tl.png');
+    assert.equal(exported.project.skinImage, 'assets/images/launchpad covers/black_bg_blue_squares_tl.png');
     assert.deepEqual(exported.files, [], 'app assets are not packaged');
 
     const { blob } = await exportProjectToZip(draft, JSZip);

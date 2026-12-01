@@ -18,7 +18,7 @@
  * composition root owns persistence.
  */
 
-import { refreshTranslations, translate } from './i18n.js';
+import { getTranslation, refreshTranslations, translate } from './i18n.js';
 import { normalizeTargetDevice, PROJECT_DIFFICULTIES, PROJECT_ORIGINS } from './constants.js';
 import { closeDialog, confirmDialog, openDialog } from './dialog.js';
 import { splitProjectName } from './projectCreatorModel.js';
@@ -99,6 +99,28 @@ function projectDifficulty(project) {
 
 function projectCreator(project) {
     return project.creator || '';
+}
+
+/**
+ * Translation key for a built-in project's description. Imported projects keep
+ * the description from their own archive, so they deliberately have no key.
+ * @param {object} project
+ * @returns {string|null}
+ */
+function projectDescriptionKey(project) {
+    return project.imported ? null : `projectBrowser.projectDescription.${project.id}`;
+}
+
+/**
+ * Description in the current UI language, falling back to the English one stored
+ * in the project file when the locale does not translate it.
+ * @param {object} project
+ * @returns {string}
+ */
+function projectDescription(project) {
+    const key = projectDescriptionKey(project);
+    const text = key ? getTranslation(key) : '';
+    return text && text !== key ? text : (project.description || '');
 }
 
 function projectOrigin(project) {
@@ -264,7 +286,19 @@ function buildCard(project) {
     summary.type = 'button';
     summary.setAttribute('aria-expanded', 'false');
 
-    const thumb = createElement('span', 'project-card-thumb', projectInitials(project));
+    const thumb = createElement('span', 'project-card-thumb');
+    const cover = typeof project.coverImage === 'string' ? project.coverImage.trim() : '';
+    if (cover) {
+        const image = document.createElement('img');
+        image.className = 'project-card-thumb-image';
+        image.src = cover;
+        image.alt = '';
+        image.loading = 'lazy';
+        image.decoding = 'async';
+        thumb.appendChild(image);
+    } else {
+        thumb.textContent = projectInitials(project);
+    }
     thumb.setAttribute('aria-hidden', 'true');
 
     const heading = createElement('span', 'project-card-heading');
@@ -299,8 +333,14 @@ function buildCard(project) {
     }
     if (hasDetailBadges) info.appendChild(detailBadges);
 
-    if (project.description) {
-        info.appendChild(createElement('p', 'project-card-description', project.description));
+    const description = projectDescription(project);
+    if (description) {
+        const paragraph = createElement('p', 'project-card-description', description);
+        const descriptionKey = projectDescriptionKey(project);
+        // The key lets applyTranslations() swap the text on a language change;
+        // an imported project has none, so its own description is never touched.
+        if (descriptionKey) paragraph.setAttribute('data-i18n', descriptionKey);
+        info.appendChild(paragraph);
     }
 
     const selectButton = createElement('button', 'project-select-btn', 'Select project');
@@ -640,7 +680,7 @@ function projectMatches(project) {
         projectTitle(project),
         projectArtist(project),
         project.creator,
-        project.description
+        projectDescription(project)
     ].filter(Boolean).join(' ').toLowerCase();
     return haystack.includes(query);
 }

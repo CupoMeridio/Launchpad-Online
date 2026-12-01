@@ -495,7 +495,7 @@ export function buildDraftFromProject(projectData, fileMap = new Map()) {
  * Where each packaged appearance asset is written, and the project field that references it.
  */
 const APPEARANCE_ASSET_EXPORTS = [
-    { key: 'skin', field: 'coverImage', baseName: 'cover', defaultExtension: 'png' },
+    { key: 'skin', field: 'skinImage', baseName: 'skin', defaultExtension: 'png' },
     { key: 'icon', field: 'iconImage', baseName: 'icon', defaultExtension: 'png' },
     { key: 'background', field: 'backgroundMedia', baseName: 'background', defaultExtension: 'mp4' }
 ];

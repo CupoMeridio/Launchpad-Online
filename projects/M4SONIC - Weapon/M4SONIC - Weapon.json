@@ -1,17 +1,17 @@
 {
   "id": "m4sonic-weapon",
   "name": "M4SONIC - Weapon",
-  "coverImage": "",
-  "iconImage": "",
+  "coverImage": "https://cdn-images.dzcdn.net/images/cover/a4689476275dbb123ba7c4bf9a56c6c2/1900x1900-000000-80-0-0.jpg",
+  "iconImage": "https://yt3.ggpht.com/ytc/AIdro_nOLAcsHZBEco8JOxJnJYMrWqlIKm1i15z7oGMv-tLJIA=s160-c-k-c0x00ffffff-no-rj",
   "backgroundMedia": "",
   "artist": "M4SONIC",
   "title": "Weapon",
-  "creator": "Launchpad PWA",
-  "difficulty": "easy",
+  "creator": "Launchpad Pro",
+  "difficulty": "hard",
   "origin": "ableton",
   "targetDevice": "universal",
-  "description": "Il progetto di M4SONIC con campioni vocali e ritmici, adattato per Launchpad.",
-  "video": "",
+  "description": "Ableton conversion by Launchpad Pro, itself a remake of M4SONIC's original \"Weapon\", whose download was paid. Both versions are now hard to find online: this PWA conversion is one of the few ways to play it. Designed for legacy Launchpads, it works on every model.",
+  "video": "https://www.youtube.com/watch?v=AmtMX-CgPZk",
   "pages": [
     {
       "name": "Page 1",

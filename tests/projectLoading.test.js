@@ -35,7 +35,7 @@ test('normalizeProjectData produces 64 pads of PadSteps per page with timing and
     const rawProject = {
         id: 'test-project',
         name: 'Test Project',
-        coverImage: 'cover.jpg',
+        skinImage: 'cover.jpg',
         iconImage: 'icon.png',
         backgroundMedia: 'assets/videos/bg.webm',
         visualizer: {

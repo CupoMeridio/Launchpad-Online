@@ -1,17 +1,17 @@
 {
   "id": "krewella-alive-cash-cash-x-kalkutta-remix",
   "name": "Krewella - Alive (Cash Cash x Kalkutta Remix)",
-  "coverImage": "",
+  "coverImage": "icon.jpg",
   "iconImage": "icon.jpg",
   "backgroundMedia": "",
   "artist": "Krewella",
   "title": "Alive (Cash Cash x Kalkutta Remix)",
-  "creator": "Launchpad PWA",
+  "creator": "Ripable",
   "difficulty": "easy",
   "origin": "ableton",
   "targetDevice": "legacy",
-  "description": "Il remix di Cash Cash e Kalkutta del brano delle Krewella, adattato per Launchpad.",
-  "video": "",
+  "description": "Launchpad project by Ripable, with the video performed by Nochel. This is also a very simple project, ideal for taking the first steps with the Launchpad and getting comfortable with the device. The author's original video is no longer available online, and the original Ableton project download hasn't disappeared, but it is still hard to find: in this PWA it is ready to be played by anyone.",
+  "video": "https://www.youtube.com/watch?v=aCGFxc_zMU4",
   "pages": [
     {
       "name": "Page 1",

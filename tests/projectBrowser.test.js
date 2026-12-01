@@ -89,6 +89,7 @@ const summaryOf = card => card.children[0];
 const detailOf = card => card.children[1];
 const videoOf = card => detailOf(card).children[0];
 const infoOf = card => detailOf(card).children[1];
+const descriptionOf = card => infoOf(card).children.find(child => child.classList.contains('project-card-description'));
 const badgesOf = card => summaryOf(card).children[2].children;
 const badgeOf = (card, kind) => badgesOf(card).find(badge => badge.dataset[kind] !== undefined);
 const chips = () => filters().children.flatMap(group => group.children[1].children);
@@ -172,6 +173,17 @@ test('renders a collapsed card per project with difficulty, origin and device ba
 
 test('normalizes an unrecognized target device to universal', () => {
     assert.equal(badgeOf(cardFor('unknown-device'), 'device').dataset.device, 'universal');
+});
+
+test('built-in descriptions carry a translation key; imported ones keep their own text', () => {
+    const builtIn = descriptionOf(cardFor('faded'));
+    assert.equal(builtIn.getAttribute('data-i18n'), 'projectBrowser.projectDescription.faded');
+    assert.equal(builtIn.textContent, 'Melodic anthem');
+
+    addProject({ ...PROJECTS[0], id: 'my-faded', imported: true, description: 'My own description' });
+    const imported = descriptionOf(cardFor('my-faded'));
+    assert.equal(imported.getAttribute('data-i18n'), null, 'imported descriptions are never translated');
+    assert.equal(imported.textContent, 'My own description');
 });
 
 test('search matches title, artist and description', () => {

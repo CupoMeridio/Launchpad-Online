@@ -59,7 +59,7 @@ test('packaged samples and appearance assets become object URLs, bundled assets 
             name: 'Main',
             sounds: [['samples/page-1/pad-1.wav'], ['samples/page-1/pad-1.wav'], []]
         }],
-        coverImage: 'samples/cover.png',
+        skinImage: 'samples/cover.png',
         iconImage: '',
         backgroundMedia: 'assets/videos/Neon Tunnel.webm',
         animations: []
@@ -70,13 +70,13 @@ test('packaged samples and appearance assets become object URLs, bundled assets 
     assert.match(project.pages[0].sounds[0][0], /^blob:test-/);
     assert.equal(project.pages[0].sounds[1][0], project.pages[0].sounds[0][0], 'a shared sample gets a single object URL');
     assert.deepEqual(project.pages[0].sounds[2], [], 'empty pads stay empty');
-    assert.match(project.coverImage, /^blob:test-/);
+    assert.match(project.skinImage, /^blob:test-/);
     assert.equal(project.iconImage, '', 'empty assets stay empty');
     assert.equal(project.backgroundMedia, 'assets/videos/Neon Tunnel.webm', 'bundled assets keep their path');
-    assert.deepEqual(objectUrls, [project.pages[0].sounds[0][0], project.coverImage]);
+    assert.deepEqual(objectUrls, [project.pages[0].sounds[0][0], project.skinImage]);
 
     assert.equal(projectData.pages[0].sounds[0][0], 'samples/page-1/pad-1.wav', 'the source manifest is not mutated');
-    assert.equal(projectData.coverImage, 'samples/cover.png');
+    assert.equal(projectData.skinImage, 'samples/cover.png');
 });
 
 test('an asset missing from the archive keeps its declared path', () => {
@@ -93,7 +93,7 @@ test('an asset missing from the archive keeps its declared path', () => {
 });
 
 test('an exported archive contains a single project.json manifest', async () => {
-    const draft = buildDraftFromProject(projectManifest({ coverImage: 'samples/cover.png' }));
+    const draft = buildDraftFromProject(projectManifest({ skinImage: 'samples/cover.png' }));
     const { blob } = await exportProjectToZip(draft, JSZip);
 
     const zip = await JSZip.loadAsync(blob);
@@ -112,7 +112,7 @@ test('readProjectArchive only accepts project.json, not the first .json it finds
 });
 
 test('readProjectArchive reads manifest and files without building a Creator draft', async () => {
-    const archive = await zipFile(projectManifest({ coverImage: 'samples/cover.png' }), {
+    const archive = await zipFile(projectManifest({ skinImage: 'samples/cover.png' }), {
         'samples/page-1/pad-1.wav': 'RIFF',
         'samples/cover.png': 'PNG'
     });
@@ -126,7 +126,7 @@ test('readProjectArchive reads manifest and files without building a Creator dra
 });
 
 test('readProjectArchive reports declared assets missing from the archive', async () => {
-    const archive = await zipFile(projectManifest({ coverImage: 'samples/cover.png' }), {
+    const archive = await zipFile(projectManifest({ skinImage: 'samples/cover.png' }), {
         'samples/page-1/pad-1.wav': 'RIFF'
     });
 
@@ -159,7 +159,7 @@ test('a failure while creating object URLs releases the ones already created', (
         id: 'custom',
         name: 'Custom',
         pages: [{ sounds: [['samples/page-1/pad-1.wav']] }],
-        coverImage: 'samples/cover.png'
+        skinImage: 'samples/cover.png'
     };
 
     assert.throws(() => buildPlayableViewProject(projectData, archive()), /boom/);
