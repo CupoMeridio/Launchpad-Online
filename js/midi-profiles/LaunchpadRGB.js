@@ -14,6 +14,7 @@
  */
 
 import { DeviceProfile } from './DeviceProfile.js';
+import { LEFT_BUTTONS_X } from '../constants.js';
 import { detectModel } from './modelDetection.js';
 import { debug, logger } from '../logger.js';
 
@@ -118,6 +119,10 @@ export class LaunchpadRGB extends DeviceProfile {
             for (let cc = startCc; cc <= startCc + 7; cc++) {
                 batch.push(0xB0, cc, 0x00);
             }
+            // Pro MK3 left column: CC 80 (top) to 10 (bottom)
+            if (this.hasLeftColumn()) {
+                for (let cc = 10; cc <= 80; cc += 10) batch.push(0xB0, cc, 0x00);
+            }
             this.midiOut.send(new Uint8Array(batch));
         } catch (_) {}
     }
@@ -139,7 +144,7 @@ export class LaunchpadRGB extends DeviceProfile {
             return this.parseNote(data1, status === 0x90 && data2 > 0);
         }
         if (status === 0xB0) {
-            return this.parseTopRowControl(data1, data2 > 0);
+            return this.parseLeftColumnControl(data1, data2 > 0) ?? this.parseTopRowControl(data1, data2 > 0);
         }
         return null;
     }
@@ -180,6 +185,7 @@ export class LaunchpadRGB extends DeviceProfile {
      * @returns {number[]}
      */
     buildColorMessage(x, y, colorCode) {
+        if (x === LEFT_BUTTONS_X) return this.buildLeftColumnMessage(y, colorCode);
         if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x > 8 || y < 0 || y > 8) {
             return null;
         }
@@ -196,6 +202,37 @@ export class LaunchpadRGB extends DeviceProfile {
         // Grid pad -> Note ((8 - y) * 10) + (x + 1)
         const note = ((8 - y) * 10) + (x + 1);
         return [0x90, note, colorCode];
+    }
+
+    /**
+     * Pro MK3 left column: CC 80 (top, Up arrow) to 10 (bottom); no such buttons elsewhere.
+     * @param {number} cc
+     * @param {boolean} pressed
+     * @returns {{ x: number, y: number, pressed: boolean }|null}
+     */
+    parseLeftColumnControl(cc, pressed) {
+        if (!this.hasLeftColumn() || cc < 10 || cc > 80 || cc % 10 !== 0) return null;
+        return { x: LEFT_BUTTONS_X, y: 8 - cc / 10, pressed };
+    }
+
+    /**
+     * Pro MK3 left column -> CC 80 (top) to 10 (bottom); no such buttons elsewhere.
+     * @param {number} y
+     * @param {number} colorCode
+     * @returns {number[]|null}
+     */
+    buildLeftColumnMessage(y, colorCode) {
+        if (!this.hasLeftColumn() || !Number.isInteger(y) || y < 0 || y > 7) return null;
+        return [0xB0, (8 - y) * 10, colorCode];
+    }
+
+    /**
+     * Only the Launchpad Pro MK3 has a lit left column (Up, Down, Clear...) that
+     * reports its presses in Programmer mode.
+     * @returns {boolean}
+     */
+    hasLeftColumn() {
+        return !!(this.isPro && this.isMk3);
     }
 
     /**

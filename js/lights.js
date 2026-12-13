@@ -11,6 +11,9 @@ import {
     activeAnimations, 
     flushPhysicalColors 
 } from './animationEngine.js';
+import { getLpColor, setPhysicalColor } from './physicalInterface.js';
+import { setWebColor } from './webInterface.js';
+import { LAUNCHPAD_COLS, LAUNCHPAD_ROWS } from './constants.js';
 
 import { 
     animations, 
@@ -75,6 +78,25 @@ export function stopAnimationLoop() {
         animationFrameId = null;
         isLoopRunning = false;
     }
+}
+
+/**
+ * Stops every light at once ("stop all"): pending and running animations and
+ * fades are dropped, and the 8x8 grid is turned off on screen and on the
+ * Launchpad. Side and top buttons keep their own lights.
+ */
+export function stopAllLights() {
+    scheduler.clear();
+    activeAnimations.clear();
+    fader.clear();
+    const off = getLpColor('off');
+    for (let y = 0; y < LAUNCHPAD_ROWS; y++) {
+        for (let x = 0; x < LAUNCHPAD_COLS; x++) {
+            setWebColor('off', [x, y]);
+            setPhysicalColor(off, [x, y]); // no Launchpad: does nothing
+        }
+    }
+    flushPhysicalColors();
 }
 
 /**

@@ -746,6 +746,43 @@
     box-shadow: inset 3px 0 0 var(--accent-blue);
 }
 
+/*
+  Highlighted with the Launchpad arrows: a side-menu control (js/sidebarNavigator.js)
+  or a project card (the loaded project keeps .selected). Drawn inside the element,
+  so the scrolling sections and the results list cannot clip it.
+*/
+.sidebar .launchpad-focus,
+.project-card.launchpad-focus {
+    outline: 2px dashed var(--accent-blue);
+    outline-offset: -2px;
+    /* the section scrolls a little past it, so the frame (and glow) stay in view */
+    scroll-margin-block: 16px;
+}
+
+/*
+  A checkbox is framed together with its text: its label trims long text with
+  overflow: hidden, which would clip a frame drawn around the small box alone.
+*/
+.sidebar input[type="checkbox"].launchpad-focus {
+    outline: none;
+}
+
+.sidebar label:has(> input.launchpad-focus) {
+    outline: 2px dashed var(--accent-blue);
+    outline-offset: 3px; /* clear of the box; the row is away from the section edges */
+}
+
+/* A slider is thin and away from the edges: framed around it, not inside */
+.sidebar input[type="range"].launchpad-focus {
+    outline-offset: 4px;
+}
+
+/* Slider being edited from the Launchpad: Up / Down change its value */
+.sidebar .launchpad-editing {
+    outline-style: solid;
+    box-shadow: 0 0 8px var(--accent-blue);
+}
+
 .project-card.expanded {
     border-color: var(--border-hover);
     background: var(--bg-input);

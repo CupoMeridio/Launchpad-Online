@@ -8,11 +8,19 @@
  */
 
 /**
+ * @param {HTMLDialogElement|null} dialog
+ * @returns {boolean} Whether the dialog is open (native, or through the fallback attribute).
+ */
+export function isDialogOpen(dialog) {
+    return Boolean(dialog && (dialog.open || dialog.getAttribute('open') !== null));
+}
+
+/**
  * Opens a dialog as a modal. Does nothing if it is already open.
  * @param {HTMLDialogElement|null} dialog
  */
 export function openDialog(dialog) {
-    if (!dialog || dialog.open) return;
+    if (!dialog || isDialogOpen(dialog)) return;
     if (typeof dialog.showModal === 'function') {
         dialog.showModal();
     } else {
@@ -21,15 +29,18 @@ export function openDialog(dialog) {
 }
 
 /**
- * Closes a dialog, using the native close() when available.
+ * Closes a dialog, using the native close() when available. Either way the
+ * dialog gets its 'close' event (the fallback sends it like the browser would),
+ * so a component can keep all its closing cleanup in one 'close' listener.
  * @param {HTMLDialogElement|null} dialog
  */
 export function closeDialog(dialog) {
     if (!dialog) return;
     if (typeof dialog.close === 'function') {
         dialog.close();
-    } else {
+    } else if (isDialogOpen(dialog)) {
         dialog.removeAttribute('open');
+        dialog.dispatchEvent?.(new Event('close'));
     }
 }
 

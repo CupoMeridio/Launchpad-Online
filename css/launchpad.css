@@ -665,6 +665,25 @@
 }
 
 /*
+  Top-row arrows (js/topRowControls.js), lit green like the hardware LEDs while
+  the project browser or the side menu is open (Pro MK3: also Up / Down in the
+  left column). Stop, menu and restart stay unlit.
+*/
+.Launchpad .grid-item-menu.top-action-arrow,
+.Launchpad .grid-item-pro-left.top-action-arrow {
+  background-color: #43a047;
+  box-shadow: 0 0 8px #43a047;
+}
+
+/* Labels printed on the lit arrows (MK3, Pro, Pro MK3) stay readable on green. */
+.Launchpad .grid-item-menu.top-action-arrow,
+.Launchpad .grid-item-menu.top-action-arrow *,
+.Launchpad .grid-item-pro-left.top-action-arrow,
+.Launchpad .grid-item-pro-left.top-action-arrow * {
+  color: #1a1a1a;
+}
+
+/*
   AUDIO UNLOCK OVERLAY
   - Style for the screen that appears at the beginning to request user interaction.
   - Covers the entire viewport.

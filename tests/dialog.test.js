@@ -13,6 +13,17 @@ test('falls back to the open attribute when showModal/close are unavailable', ()
     assert.equal(dialog.getAttribute('open'), null);
 });
 
+test('the fallback close sends the close event, like the native one, and only if the dialog was open', () => {
+    const dialog = createElement('dialog');
+    let closeEvents = 0;
+    dialog.addEventListener('close', () => { closeEvents += 1; });
+    closeDialog(dialog);
+    assert.equal(closeEvents, 0, 'already closed: nothing to report');
+    openDialog(dialog);
+    closeDialog(dialog);
+    assert.equal(closeEvents, 1);
+});
+
 test('uses the native API when available and does not reopen an open dialog', () => {
     let opened = 0;
     let closed = 0;

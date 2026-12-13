@@ -110,6 +110,16 @@ export function createElement(tagName = 'div', { id = '', className = '', datase
             }
             return event;
         },
+        /** Dispatches a ready-made event (e.g. new Event('change', { bubbles: true })). */
+        dispatchEvent(event) {
+            for (let node = element; node; node = event.bubbles ? node.parentElement : null) {
+                node.fire(event.type, event);
+            }
+            return true;
+        },
+        click() {
+            element.dispatch('click');
+        },
         fire(type, event) {
             // Like the DOM, `this` inside a listener is the element it was added to.
             listeners.get(type)?.forEach(handler => handler.call(element, event));
@@ -153,16 +163,16 @@ export function createLaunchpad() {
     const pageButtons = Array.from({ length: 8 }, (_, page) =>
         launchpad.appendChild(createElement('div', { className: 'grid-item-menu', dataset: { page: String(page) } }))
     );
-    // The top row (arrows, Session, User 1, User 2, Mixer) has no function, so no data attribute.
-    const topButtons = Array.from({ length: 8 }, () =>
-        launchpad.appendChild(createElement('div', { className: 'grid-item-menu' }))
+    // The top row: a1 (leftmost) to a8, as on every rendered Launchpad model.
+    const topButtons = Array.from({ length: 8 }, (_, index) =>
+        launchpad.appendChild(createElement('div', { id: `a${index + 1}`, className: 'grid-item-menu' }))
     );
     return { launchpad, pads, pageButtons, topButtons };
 }
 
 /**
  * Installs `document`, `window` and related globals.
- * @returns {{ elements: Map<string, object>, windowEvents: object[], launchpad: ReturnType<typeof createLaunchpad> }}
+ * @returns {{ elements: Map<string, object>, windowEvents: object[], launchpad: ReturnType<typeof createLaunchpad>, layout: object, sidebar: object }}
  */
 export function installBrowserStubs() {
     const elements = new Map();
@@ -170,6 +180,10 @@ export function installBrowserStubs() {
     const windowListeners = new Map();
     const launchpad = createLaunchpad();
     elements.set('Launchpad', launchpad.launchpad);
+    // The page layout and its side menu (js/sidebarNavigator.js finds them by class).
+    const layout = createElement('div', { className: 'layout' });
+    const sidebar = layout.appendChild(createElement('div', { className: 'sidebar' }));
+    launchpad.topButtons.forEach(button => elements.set(button.id, button));
 
     const getElementById = (id) => {
         if (!elements.has(id)) elements.set(id, createElement('div', { id }));
@@ -204,7 +218,7 @@ export function installBrowserStubs() {
         createDocumentFragment: () => createElement('fragment'),
         querySelector(selector) {
             if (selector.startsWith('#')) return getElementById(selector.slice(1));
-            return null;
+            return [layout, sidebar].find(element => element.closest(selector) === element) ?? null;
         },
         querySelectorAll(selector) {
             if (selector === '.grid-item') return launchpad.pads;
@@ -222,7 +236,7 @@ export function installBrowserStubs() {
     globalThis.cancelAnimationFrame = () => {};
     globalThis.CSS = { escape: value => String(value) };
 
-    return { elements, windowEvents, launchpad };
+    return { elements, windowEvents, launchpad, layout, sidebar };
 }
 
 /** Logger sink that records instead of printing. */

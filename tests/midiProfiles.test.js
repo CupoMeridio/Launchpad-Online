@@ -229,3 +229,30 @@ test('DeviceProfile.readStatusBytes extracts status and data bytes with boundary
         data2: 0x00
     });
 });
+
+test('LaunchpadRGB reads and lights the Pro MK3 left column (CC 80 at the top to CC 10), and only there', async () => {
+    const sent = [];
+    const proMk3 = new LaunchpadRGB({ send: bytes => sent.push(Array.from(bytes)) }, null, 'Launchpad Pro MK3');
+    assert.deepEqual(proMk3.parseMessage([0xB0, 80, 127]), { x: -1, y: 0, pressed: true }, 'Up');
+    assert.deepEqual(proMk3.parseMessage([0xB0, 70, 0]), { x: -1, y: 1, pressed: false }, 'Down released');
+    assert.deepEqual(proMk3.parseMessage([0xB0, 10, 127]), { x: -1, y: 7, pressed: true }, 'bottom of the column');
+    assert.equal(proMk3.parseMessage([0xB0, 75, 127]), null, 'not a left-column CC');
+    assert.deepEqual(proMk3.parseMessage([0xB0, 91, 127]), { x: 0, y: 8, pressed: true }, 'the top row is unchanged');
+    assert.deepEqual(proMk3.buildColorMessage(-1, 0, 21), [0xB0, 80, 21]);
+    assert.deepEqual(proMk3.buildColorMessage(-1, 1, 21), [0xB0, 70, 21]);
+    assert.equal(proMk3.buildColorMessage(-1, 8, 21), null);
+
+    proMk3.clear();
+    const cleared = sent.at(-1);
+    for (let cc = 10; cc <= 80; cc += 10) {
+        assert.ok(cleared.some((byte, i) => i % 3 === 0 && byte === 0xB0 && cleared[i + 1] === cc && cleared[i + 2] === 0), `CC ${cc} cleared`);
+    }
+
+    for (const name of ['Launchpad X', 'Launchpad Mini MK3', 'Launchpad Pro', 'Launchpad MK2']) {
+        const other = new LaunchpadRGB(null, null, name);
+        assert.equal(other.parseMessage([0xB0, 80, 127]), null, `${name} has no left-column arrows`);
+        assert.equal(other.buildColorMessage(-1, 0, 21), null, `${name} lights nothing at x = -1`);
+    }
+    const legacy = new LaunchpadLegacy(null, null, 'Launchpad S');
+    assert.equal(legacy.buildColorMessage(-1, 0, 48), null, 'nor do legacy models');
+});

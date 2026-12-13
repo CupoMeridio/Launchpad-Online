@@ -21,6 +21,7 @@ import { restoreProjectAppearance } from '../project.js';
 import { setCustomAnimations } from '../customAnimations.js';
 import { closeDialog, confirmDialog, openDialog } from '../dialog.js';
 import { creatorSession } from '../projectCreatorState.js';
+import { setSidebarOpen } from '../sidebarNavigator.js';
 import { getPadElement, updatePageButtonHighlight } from '../webInterface.js';
 import { bindMetadataFields, listen, setProps } from './dom.js';
 import {
@@ -280,10 +281,7 @@ export function openCreator() {
 
     setPadSource(creatorPadSource);
 
-    const layout = document.querySelector('.layout');
-    if (layout) {
-        layout.classList.remove('sidebar-open');
-    }
+    setSidebarOpen(false);
 
     // Fresh session: the 'draft' change renders the whole editor.
     creatorSession.open();

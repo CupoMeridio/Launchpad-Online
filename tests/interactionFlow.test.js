@@ -5,9 +5,9 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { installBrowserStubs, createRecordingSink } from './helpers/browserStubs.js';
+import { installBrowserStubs, createElement, createRecordingSink } from './helpers/browserStubs.js';
 
-const { windowEvents, launchpad } = installBrowserStubs();
+const { launchpad } = installBrowserStubs();
 
 const { setLogSink } = await import('../js/logger.js');
 const logSink = createRecordingSink();
@@ -144,24 +144,38 @@ test('pages cannot change while a project is loading', () => {
     commitProject(getActiveProject());
 });
 
-test('the top row (arrows, Session, User 1, User 2, Mixer) has no function', (t) => {
-    loadTestProject([{ sounds: emptyPads() }, { sounds: emptyPads() }]);
+test('top-row buttons on screen forward their position to the top-row functions', (t) => {
+    loadTestProject([{ sounds: emptyPads() }]);
     const played = recordPlayback(t);
-    const { sent } = connectLegacyLaunchpad(t);
-    sent.length = 0;
-    windowEvents.length = 0;
-    const page = getCurrentPage();
+    const pressed = [];
+    interaction.setTopRowHandlers({ press: index => pressed.push(index), sync: () => {} });
+    t.after(() => interaction.setTopRowHandlers(null));
 
     launchpad.topButtons.forEach(button => {
         button.dispatch('mousedown');
         button.dispatch('mouseup');
     });
+    assert.deepEqual(pressed, [0, 1, 2, 3, 4, 5, 6, 7], 'one call per press, left to right');
+    assert.deepEqual(played, [], 'no pad plays');
 
-    assert.equal(getCurrentPage(), page, 'no page change');
-    assert.deepEqual(played, [], 'nothing plays');
-    assert.deepEqual(messagesOf(sent), [], 'nothing reaches the Launchpad: no reset, no layout change, no light');
-    assert.deepEqual(windowEvents.map(event => event.type), [], 'no event is dispatched');
-    assert.equal(launchpad.topButtons.some(button => button.classList.contains('selected')), false);
+    interaction.setTopRowHandlers(null);
+    launchpad.topButtons[4].dispatch('mousedown');
+    assert.equal(pressed.length, 8, 'without registered functions a press does nothing');
+});
+
+test('left-column buttons on screen (Pro MK3: l1 = Up, l2 = Down) forward their row', (t) => {
+    const left = [1, 2].map(n => launchpad.launchpad.appendChild(createElement('div', { id: `l${n}`, className: 'grid-item-pro-aux grid-item-pro-left' })));
+    const label = left[1].appendChild(createElement('span', { className: 'pro-btn-text' }));
+    t.after(() => left.forEach(button => button.remove()));
+    const rows = [];
+    const presses = [];
+    interaction.setTopRowHandlers({ press: index => presses.push(index), pressLeft: row => rows.push(row), sync: () => {} });
+    t.after(() => interaction.setTopRowHandlers(null));
+
+    left[0].dispatch('mousedown');
+    label.dispatch('mousedown'); // a click on the printed label counts too
+    assert.deepEqual(rows, [0, 1]);
+    assert.deepEqual(presses, [], 'not a top-row press');
 });
 
 test('a registered pad source replaces the project for presses and paging', (t) => {

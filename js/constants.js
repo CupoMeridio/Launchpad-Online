@@ -23,10 +23,12 @@ export const LAUNCHPAD_PADS = LAUNCHPAD_COLS * LAUNCHPAD_ROWS; // 64
 /**
  * Coordinate constants for special button rows/columns
  * - Scene buttons (page selection) are at x=8, y=0-7
- * - Automap buttons (mode selection) are at y=8, x=0-7
+ * - Top-row (Automap) buttons are at y=8, x=0-7
+ * - Left-column buttons (Launchpad Pro MK3 only) are at x=-1, y=0-7
  */
 export const SCENE_BUTTONS_X = 8;
 export const AUTOMAP_BUTTONS_Y = 8;
+export const LEFT_BUTTONS_X = -1;
 
 /**
  * Total number of scene/page buttons (one per row)

@@ -33,7 +33,8 @@ import { bindStaticUIEvents } from './ui.js';
 import { initializePersonalizeLaunchpadMenu } from './launchpadAppearance.js';
 import { getTranslation, initializeLanguageControls } from './i18n.js';
 import { showNotification } from './notifications.js';
-import { initInteraction } from './interaction.js';
+import { initInteraction, setTopRowHandlers } from './interaction.js';
+import { handleLeftColumnPress, handleTopRowPress, syncTopRowLights } from './topRowControls.js';
 import { stopAnimationLoop, startAnimationLoop } from './lights.js';
 import { setVisualizer } from './visualizerManager.js';
 import { registerListener, removeListener } from './eventCleanup.js';
@@ -60,6 +61,10 @@ function initCoreUi() {
         }
     });
     initLaunchpadView();
+    setTopRowHandlers({ press: handleTopRowPress, pressLeft: handleLeftColumnPress, sync: syncTopRowLights });
+    registerListener(window, 'project-browser-change', syncTopRowLights);
+    registerListener(window, 'sidebar-change', syncTopRowLights);
+    syncTopRowLights();
     initializeBackgroundControls();
 
     document.getElementById('toggle-project-creator')?.addEventListener('click', async () => {

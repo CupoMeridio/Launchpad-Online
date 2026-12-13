@@ -10,7 +10,7 @@ import test, { beforeEach } from 'node:test';
 import JSZip from 'jszip';
 import { installBrowserStubs } from './helpers/browserStubs.js';
 
-const { elements } = installBrowserStubs();
+const { elements, windowEvents } = installBrowserStubs();
 
 const {
     initializeProjectBrowser,
@@ -18,7 +18,10 @@ const {
     openProjectBrowser,
     closeProjectBrowser,
     addProject,
-    removeProject
+    removeProject,
+    isProjectBrowserOpen,
+    moveProjectBrowserSelection,
+    openProjectBrowserSelection
 } = await import('../js/projectBrowser.js');
 const { markProjectButtonSelected } = await import('../js/project.js');
 
@@ -97,6 +100,8 @@ const chipFor = value => chips().find(chip => chip.dataset.value === value);
 const visibleIds = () => cards().filter(card => !card.hidden).map(card => card.dataset.projectId);
 const sortSelect = () => elements.get('project-browser-sort');
 const cardOrder = () => cards().map(card => card.dataset.projectId);
+/** Cards picked with the Launchpad arrows. */
+const launchpadFocus = () => cards().filter(card => card.classList.contains('launchpad-focus')).map(card => card.dataset.projectId);
 
 function setSort(value) {
     sortSelect().value = value;
@@ -593,4 +598,65 @@ test('importing is refused with a message while a project is loading', () => {
     } finally {
         restoreTimers();
     }
+});
+
+test('the Launchpad arrows walk the visible cards in screen order and load the picked one', () => {
+    closeProjectBrowser(); // earlier tests may leave it open
+    assert.equal(moveProjectBrowserSelection(1), false, 'closed: nothing to walk');
+    openProjectBrowser();
+    assert.equal(isProjectBrowserOpen(), true);
+    const order = visibleIds();
+
+    moveProjectBrowserSelection(1);
+    assert.deepEqual(launchpadFocus(), [order[0]], 'the first press picks the first card');
+    moveProjectBrowserSelection(1);
+    assert.deepEqual(launchpadFocus(), [order[1]]);
+    moveProjectBrowserSelection(-1);
+    moveProjectBrowserSelection(-1);
+    assert.deepEqual(launchpadFocus(), [order[0]], 'it stops at the first card');
+
+    assert.equal(openProjectBrowserSelection(), true);
+    assert.deepEqual(selected.map(entry => entry.project.id), [order[0]], 'loaded like its Select button');
+    assert.equal(isProjectBrowserOpen(), false, 'the browser closes');
+    assert.deepEqual(launchpadFocus(), [], 'closing clears the pick');
+});
+
+test('the first arrow press starts from the loaded project and never lands on a hidden card', () => {
+    closeProjectBrowser(); // earlier tests may leave it open
+    markProjectButtonSelected(cardFor('original'));
+    openProjectBrowser();
+    moveProjectBrowserSelection(1);
+    assert.deepEqual(launchpadFocus(), ['original'], 'starts from the loaded project');
+    closeProjectBrowser();
+
+    chipFor('hard').dispatch('click');
+    openProjectBrowser();
+    for (let press = 0; press < 5; press++) {
+        moveProjectBrowserSelection(1);
+        assert.ok(visibleIds().includes(launchpadFocus()[0]), 'only visible cards are picked');
+    }
+    closeProjectBrowser();
+});
+
+test('nothing is loaded without a pick, and Escape clears the pick like the close button', () => {
+    closeProjectBrowser(); // earlier tests may leave it open
+    openProjectBrowser();
+    assert.equal(openProjectBrowserSelection(), false);
+    assert.equal(isProjectBrowserOpen(), true, 'the browser stays open');
+
+    moveProjectBrowserSelection(1);
+    windowEvents.length = 0;
+    dialog().removeAttribute('open'); // Escape: the native dialog closes by itself...
+    dialog().dispatch('close'); // ...and fires 'close'
+    assert.deepEqual(launchpadFocus(), []);
+    assert.deepEqual(windowEvents.filter(event => event.type === 'project-browser-change').map(event => event.detail),
+        [{ open: false }], 'the top row is told the browser closed');
+});
+
+test('opening the browser is announced to the rest of the app', () => {
+    closeProjectBrowser(); // earlier tests may leave it open
+    windowEvents.length = 0;
+    openProjectBrowser();
+    assert.deepEqual(windowEvents.filter(event => event.type === 'project-browser-change').map(event => event.detail), [{ open: true }]);
+    closeProjectBrowser();
 });

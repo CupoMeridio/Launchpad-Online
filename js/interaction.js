@@ -58,9 +58,50 @@ const pressedPads = new Set();
  * Resets pad step round-robin counters (e.g. on project load).
  */
 export function resetPadStepCounters() {
-    padStepCounters.clear();
+    restartPadSequences();
     activePressAnimations.clear();
     pressedPads.clear();
+}
+
+/**
+ * Puts every multi-step pad back on its first step (the "restart sequences"
+ * button). Pads being held keep their press state, so their release still
+ * turns their light off.
+ */
+export function restartPadSequences() {
+    padStepCounters.clear();
+}
+
+/** Functions of the top-row buttons (see topRowControls.js), registered by app.js. */
+let topRowHandlers = null;
+
+/**
+ * @param {{press: function(number): *, pressLeft?: function(number): *, sync: function(): void}|null} handlers
+ */
+export function setTopRowHandlers(handlers) {
+    topRowHandlers = handlers;
+}
+
+/**
+ * A top-row button was pressed, on screen or on the Launchpad.
+ * @param {number} index - 0 (leftmost) to 7.
+ */
+export function pressTopRowButton(index) {
+    topRowHandlers?.press(index);
+}
+
+/**
+ * A left-column button was pressed (only the Pro MK3 has one, with Up / Down
+ * at the top), on screen or on the Launchpad.
+ * @param {number} row - 0 (top) to 7.
+ */
+export function pressLeftColumnButton(row) {
+    topRowHandlers?.pressLeft?.(row);
+}
+
+/** Re-applies the top-row lights (after a re-render or a reconnection). */
+export function syncTopRowButtons() {
+    topRowHandlers?.sync();
 }
 
 /**
@@ -230,7 +271,7 @@ export function initInteraction() {
             e.preventDefault(); // Prevent default behavior for touch events
         }
 
-        const target = e.target.closest('.grid-item, .grid-item-menu');
+        const target = e.target.closest('.grid-item, .grid-item-menu, .grid-item-pro-left');
         if (!target) return;
 
         if (target.dataset.index !== undefined) {
@@ -238,8 +279,12 @@ export function initInteraction() {
             triggerPad(dragPadIndex);
         } else if (target.dataset.page !== undefined) {
             changeSoundSet(parseInt(target.dataset.page, 10));
+        } else {
+            // Top row a1 (leftmost) to a8, on every model; left column l1 (top) to l8, Pro MK3 only.
+            const [, row, number] = /^([al])([1-8])$/.exec(target.id || '') ?? [];
+            if (row === 'a') pressTopRowButton(Number(number) - 1);
+            if (row === 'l') pressLeftColumnButton(Number(number) - 1);
         }
-        // The top row (arrows, Session, User 1, User 2, Mixer) has no function.
     };
 
     // Handle Release (mouseup, touchend, touchcancel)
@@ -270,6 +315,7 @@ export function initInteraction() {
     initPadDrag(launchpad);
 
     registerListener(window, 'launchpad-view-changed', () => {
+        syncTopRowButtons();
         if (currentPadSource) return;
         syncPerformancePageButtons();
     });

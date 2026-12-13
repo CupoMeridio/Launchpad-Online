@@ -20,7 +20,7 @@
 
 import { getTranslation, refreshTranslations, translate } from './i18n.js';
 import { normalizeTargetDevice, PROJECT_DIFFICULTIES, PROJECT_ORIGINS } from './constants.js';
-import { closeDialog, confirmDialog, openDialog } from './dialog.js';
+import { closeDialog, confirmDialog, isDialogOpen, openDialog } from './dialog.js';
 import { splitProjectName } from './projectCreatorModel.js';
 import { showNotification } from './notifications.js';
 import { revokeObjectUrls } from './projectZip.js';
@@ -47,6 +47,9 @@ const state = {
 
 // Invalidates an in-flight storage estimate when the project list changes.
 let storageEstimateSequence = 0;
+
+/** Project picked with the Launchpad arrows while the browser is open (null: none). */
+let launchpadFocusId = null;
 
 const DIFFICULTY_OPTIONS = [
     { value: '', i18n: 'projectBrowser.filterAll', fallback: 'All' },
@@ -346,10 +349,7 @@ function buildCard(project) {
     const selectButton = createElement('button', 'project-select-btn', 'Select project');
     selectButton.type = 'button';
     selectButton.setAttribute('data-i18n', 'projectBrowser.select');
-    selectButton.addEventListener('click', () => {
-        closeProjectBrowser();
-        if (state.onSelect) state.onSelect(project, card);
-    });
+    selectButton.addEventListener('click', () => selectProject(project, card));
     info.appendChild(selectButton);
 
     if (project.imported) {
@@ -823,7 +823,8 @@ function bindControls() {
         dialog.addEventListener('click', (event) => {
             if (event.target === dialog) closeProjectBrowser();
         });
-        dialog.addEventListener('close', collapseAll);
+        // Every way of closing (button, Escape, backdrop, a selection) ends here.
+        dialog.addEventListener('close', handleBrowserClosed);
     }
 }
 
@@ -866,6 +867,11 @@ export function initializeProjectBrowser(projects, {
     refreshTranslations();
 }
 
+/** Tells the rest of the app (e.g. the Launchpad top row) that the browser opened or closed. */
+function notifyBrowserChange(open) {
+    window.dispatchEvent(new CustomEvent('project-browser-change', { detail: { open } }));
+}
+
 /**
  * Opens the project browser dialog.
  */
@@ -873,6 +879,14 @@ export function openProjectBrowser() {
     updateStorageBar();
     openDialog(document.getElementById('project-browser'));
     document.getElementById('project-browser-search')?.focus();
+    notifyBrowserChange(true);
+}
+
+/** Cleanup after the browser closed, whatever closed it (its 'close' event). */
+function handleBrowserClosed() {
+    collapseAll();
+    setLaunchpadFocus(null);
+    notifyBrowserChange(false);
 }
 
 /**
@@ -880,7 +894,66 @@ export function openProjectBrowser() {
  */
 export function closeProjectBrowser() {
     closeDialog(document.getElementById('project-browser'));
-    collapseAll();
+}
+
+/** @returns {boolean} True while the project browser dialog is open. */
+export function isProjectBrowserOpen() {
+    return isDialogOpen(document.getElementById('project-browser'));
+}
+
+/** Closes the browser and loads the project (its "Select project" button, or Right on the Launchpad). */
+function selectProject(project, card) {
+    closeProjectBrowser();
+    if (state.onSelect) state.onSelect(project, card);
+}
+
+/** The cards on screen, in their displayed order (filters and sorting applied). */
+function visibleEntries() {
+    const byCard = new Map([...state.cards.values()].map(entry => [entry.card, entry]));
+    const results = document.getElementById('project-browser-results');
+    return [...(results?.children ?? [])].map(card => byCard.get(card)).filter(entry => entry && !entry.card.hidden);
+}
+
+function setLaunchpadFocus(entry) {
+    launchpadFocusId = entry ? entry.project.id : null;
+    state.cards.forEach(other => other.card.classList.toggle('launchpad-focus', other === entry));
+    if (entry) {
+        entry.card.scrollIntoView?.({ block: 'nearest' });
+        entry.summary.focus?.({ preventScroll: true });
+    }
+}
+
+/**
+ * Moves the Launchpad selection to the previous (-1) or next (+1) visible card.
+ * The first move starts from the loaded project, or from the first card.
+ * @param {number} delta
+ * @returns {boolean} False when the browser is closed or shows no project.
+ */
+export function moveProjectBrowserSelection(delta) {
+    if (!isProjectBrowserOpen()) return false;
+    const entries = visibleEntries();
+    if (entries.length === 0) return false;
+    let index = entries.findIndex(entry => entry.project.id === launchpadFocusId);
+    if (index < 0) {
+        const loaded = entries.findIndex(entry => entry.card.classList.contains('selected'));
+        index = loaded >= 0 ? loaded : (delta > 0 ? 0 : entries.length - 1);
+    } else {
+        index = Math.min(entries.length - 1, Math.max(0, index + delta));
+    }
+    setLaunchpadFocus(entries[index]);
+    return true;
+}
+
+/**
+ * Loads the project picked with the Launchpad arrows, exactly like its
+ * "Select project" button: the browser closes, then the project loads.
+ * @returns {boolean} False when the browser is closed or nothing is picked.
+ */
+export function openProjectBrowserSelection() {
+    const entry = launchpadFocusId ? state.cards.get(launchpadFocusId) : null;
+    if (!isProjectBrowserOpen() || !entry || entry.card.hidden) return false;
+    selectProject(entry.project, entry.card);
+    return true;
 }
 
 /**

@@ -136,6 +136,8 @@ Launchpad-Online/
 │   ├── background.js       # Background media controller (videos & images)
 │   ├── settings.js         # Centralized application settings & safe persistence
 │   ├── staticCatalog.js    # Built-in catalog (projects, videos, skins) loader
+│   ├── sidebarNavigator.js # Side menu driven by the Launchpad arrows (highlight, act, back)
+│   ├── topRowControls.js   # Launchpad top row: stop all, menu, restart sequences, arrows
 │   ├── launchpadAppearance.js # Launchpad skin, stickers, icon, rotation/size (preference vs project override)
 │   ├── ui.js               # UI shell: sidebar, menus, tabs, accent colour, resizable panels
 │   ├── visualizer-controls.js # Visualizer UI controls

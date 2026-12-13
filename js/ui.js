@@ -24,14 +24,7 @@ import {
     setPanelWidthSetting
 } from './settings.js';
 import { bindLaunchpadAppearanceControls } from './launchpadAppearance.js';
-
-/**
- * Shows or hides the sidebar.
- */
-function toggleSidebar() {
-    const layout = document.querySelector('.layout');
-    layout.classList.toggle('sidebar-open');
-}
+import { toggleSidebar } from './sidebarNavigator.js';
 
 /**
  * Opens or closes a dropdown menu in the sidebar.

@@ -264,7 +264,7 @@ export function buildProMk3Html() {
     // Rows 2..9: Left button + 8 central pads + Right scene button
     for (let r = 0; r < 8; r++) {
         const leftItem = PRO_MK3_LEFT_BUTTONS[r];
-        html += `      <div class="grid-item-pro-aux grid-item-pro-left pro-squircle-btn" title="${buttonTitle(leftItem)}">${renderMk3ButtonContent(leftItem)}</div>\n`;
+        html += `      <div id="l${r + 1}" class="grid-item-pro-aux grid-item-pro-left pro-squircle-btn" title="${buttonTitle(leftItem)}">${renderMk3ButtonContent(leftItem)}</div>\n`;
 
         // 8 central pads
         html += renderPadRow(r);

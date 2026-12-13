@@ -12,11 +12,11 @@ import { detectModel } from './midi-profiles/modelDetection.js';
 import { getTranslation } from './i18n.js';
 import { showNotification } from './notifications.js';
 import { setDeviceProfile } from './physicalInterface.js';
-import { triggerPad, releasePad, changeSoundSet } from './interaction.js';
+import { triggerPad, releasePad, changeSoundSet, pressTopRowButton, pressLeftColumnButton, syncTopRowButtons } from './interaction.js';
 import { getCurrentPage, isProjectReady, waitForProjectReady } from './projectState.js';
 import { registerListener } from './eventCleanup.js';
 import { onVisibilityChange } from './visibilityManager.js';
-import { SCENE_BUTTONS_X, LAUNCHPAD_COLS, LAUNCHPAD_ROWS } from './constants.js';
+import { SCENE_BUTTONS_X, AUTOMAP_BUTTONS_Y, LEFT_BUTTONS_X, LAUNCHPAD_COLS, LAUNCHPAD_ROWS } from './constants.js';
 import { setDetectedHardwareModel } from './launchpadView.js';
 import { debug, logger } from './logger.js';
 
@@ -102,8 +102,11 @@ function setupLaunchpadEvents() {
 
         const { x, y, pressed } = parsed;
 
-        // Side buttons (Scene / Pages) have x=SCENE_BUTTONS_X
-        if (x === SCENE_BUTTONS_X && y < LAUNCHPAD_ROWS) {
+        // Left column (Pro MK3 only): checked first, its x is negative.
+        if (x === LEFT_BUTTONS_X) {
+            if (pressed) pressLeftColumnButton(y);
+        } else if (x === SCENE_BUTTONS_X && y < LAUNCHPAD_ROWS) {
+            // Side buttons (Scene / Pages)
             if (pressed) {
                 changeSoundSet(y);
             }
@@ -115,8 +118,10 @@ function setupLaunchpadEvents() {
             } else {
                 releasePad(padIndex);
             }
+        } else if (y === AUTOMAP_BUTTONS_Y && x < LAUNCHPAD_COLS) {
+            // Top row: one fixed function per button (see topRowControls.js).
+            if (pressed) pressTopRowButton(x);
         }
-        // The top row (arrows, Session, User 1, User 2, Mixer) has no function.
     };
 }
 
@@ -202,6 +207,9 @@ async function connectToLaunchpad() {
             debug(`[MIDI] Syncing to page ${page}`);
             changeSoundSet(page, true);
         }
+
+        // The connection cleared the LEDs: light the top-row buttons that have a function.
+        syncTopRowButtons();
 
     } catch (error) {
         logger.error("[MIDI] Connection error:", error);

@@ -21,6 +21,15 @@ class AnimationScheduler {
         this.pool = [];  
     }
 
+    /** Drops every pending task (e.g. "stop all"). */
+    clear() {
+        this.tasks.forEach(task => {
+            task.callback = null;
+            this.pool.push(task);
+        });
+        this.tasks.length = 0;
+    }
+
     schedule(callback, delay) {
         // reuse an object from the pool if available, else create new
         const task = this.pool.pop() || { callback: null, triggerTime: 0 };
@@ -197,6 +206,11 @@ class FadeSystem {
         setWebColor('off', state.p);
         setPhysicalColor(state.off, state.p);
         this._recycle(key, state);
+    }
+
+    /** Drops every running fade (e.g. "stop all"); the caller turns the LEDs off. */
+    clear() {
+        [...this.activeFades.entries()].forEach(([key, state]) => this._recycle(key, state));
     }
 
     _recycle(key, state) {
