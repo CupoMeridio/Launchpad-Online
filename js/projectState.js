@@ -6,7 +6,7 @@
  *   and replaced atomically by `commitProject`, so readers can never observe
  *   sounds from one project and lights from another;
  * - whether it can be played right now (loading status);
- * - the current sound page and Launchpad mode.
+ * - the current sound page.
  *
  * Loading status:
  *
@@ -37,9 +37,6 @@ let loadingState = LOADING_STATES.IDLE;
 
 /** @type {number|null} Null until the first page selection, so the first change is logged. */
 let currentPage = null;
-
-/** @type {number|null} Null until the first mode selection, so the first change is logged. */
-let currentMode = null;
 
 /** Pending waitForProjectReady() calls, settled on the next outcome. */
 const waiters = new Set();
@@ -130,7 +127,7 @@ export function waitForProjectReady(timeout = 30000) {
 }
 
 // ----------------------------------------------------------------------------
-// Page and mode
+// Page
 // ----------------------------------------------------------------------------
 
 /** @returns {number|null} */
@@ -143,16 +140,6 @@ export function setCurrentPage(pageIndex) {
     currentPage = pageIndex;
 }
 
-/** @returns {number|null} */
-export function getCurrentMode() {
-    return currentMode;
-}
-
-/** @param {number} modeIndex */
-export function setCurrentMode(modeIndex) {
-    currentMode = modeIndex;
-}
-
 /**
  * Clears all state and cancels pending waits. Intended for tests.
  */
@@ -160,6 +147,5 @@ export function resetProjectState() {
     activeProject = null;
     loadingState = LOADING_STATES.IDLE;
     currentPage = null;
-    currentMode = null;
     settleWaiters(false);
 }

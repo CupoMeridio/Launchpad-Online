@@ -33,15 +33,6 @@ export const AUTOMAP_BUTTONS_Y = 8;
  */
 export const TOTAL_PAGES = LAUNCHPAD_ROWS; // 8
 
-/**
- * Total number of automap/mode buttons (one per column)
- * - 0-3: Navigation (Up, Down, Left, Right)
- * - 4-7: Modes (Session, User 1, User 2, Mixer)
- */
-export const TOTAL_AUTOMAP_BUTTONS = 8;
-export const FIRST_MODE_INDEX = 4;
-export const TOTAL_MODES = 4; // 4-7 are official modes
-export const DEFAULT_MODE_INDEX = 5; // User 1, set on the first user interaction
 
 /**
  * Maximum number of multisample steps per pad in sequential round-robin mode.

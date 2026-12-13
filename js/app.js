@@ -29,11 +29,11 @@ import {
 } from './importedProjects.js';
 import { initializeSingleInstanceGuard } from './singleInstance.js';
 import { getActiveProject } from './projectState.js';
-import { initializeModeMenu, bindStaticUIEvents } from './ui.js';
+import { bindStaticUIEvents } from './ui.js';
 import { initializePersonalizeLaunchpadMenu } from './launchpadAppearance.js';
 import { getTranslation, initializeLanguageControls } from './i18n.js';
 import { showNotification } from './notifications.js';
-import { initInteraction, changeMode } from './interaction.js';
+import { initInteraction } from './interaction.js';
 import { stopAnimationLoop, startAnimationLoop } from './lights.js';
 import { setVisualizer } from './visualizerManager.js';
 import { registerListener, removeListener } from './eventCleanup.js';
@@ -41,7 +41,6 @@ import { initVisibilityManager, onVisibilityChange } from './visibilityManager.j
 import { initLaunchpadView } from './launchpadView.js';
 import { loadStaticCatalog } from './staticCatalog.js';
 import { loadProjectCreator } from './creatorLoader.js';
-import { DEFAULT_MODE_INDEX } from './constants.js';
 import { debug, logger } from './logger.js';
 import { isDebugSettingEnabled } from './settings.js';
 
@@ -211,7 +210,6 @@ async function initCatalogMenus() {
             });
 
         initializePersonalizeLaunchpadMenu(catalog.skins);
-        initializeModeMenu(changeMode);
         return catalog;
     } catch (error) {
         logger.error('[App] Unable to load static data for menus:', error);
@@ -300,7 +298,6 @@ function initFirstInteractionUnlock(catalogPromise) {
         if (audioUnlocked || unlockInProgress) return;
         unlockInProgress = true;
 
-        changeMode(DEFAULT_MODE_INDEX);
         const progressText = overlay?.querySelector('p');
         if (progressText) {
             progressText.textContent = getTranslation('overlay.loading').replace('{progress}', '0');

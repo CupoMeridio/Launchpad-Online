@@ -14,13 +14,13 @@ const logSink = createRecordingSink();
 setLogSink(logSink);
 
 const interaction = await import('../js/interaction.js');
-const { commitProject, getActiveProject, setCurrentPage, getCurrentPage, getCurrentMode, resetProjectState, beginLoadingProject } = await import('../js/projectState.js');
+const { commitProject, getActiveProject, setCurrentPage, getCurrentPage, resetProjectState, beginLoadingProject } = await import('../js/projectState.js');
 const { normalizeProjectData } = await import('../js/projectModel.js');
 const { audioEngine } = await import('../js/audio.js');
 const { animations } = await import('../js/lights.js');
 const { setDeviceProfile } = await import('../js/physicalInterface.js');
 const { ProfileRegistry } = await import('../js/midi-profiles/ProfileRegistry.js');
-const { ERROR_SHAKE_DURATION_MS, SCENE_BUTTONS_X, AUTOMAP_BUTTONS_Y } = await import('../js/constants.js');
+const { ERROR_SHAKE_DURATION_MS, SCENE_BUTTONS_X } = await import('../js/constants.js');
 
 interaction.initInteraction();
 
@@ -144,31 +144,24 @@ test('pages cannot change while a project is loading', () => {
     commitProject(getActiveProject());
 });
 
-test('mode buttons set the mode, sync the hardware layout and light the physical button', (t) => {
-    loadTestProject([{ sounds: emptyPads() }]);
-    const { sent, messageFor } = connectLegacyLaunchpad(t);
+test('the top row (arrows, Session, User 1, User 2, Mixer) has no function', (t) => {
+    loadTestProject([{ sounds: emptyPads() }, { sounds: emptyPads() }]);
+    const played = recordPlayback(t);
+    const { sent } = connectLegacyLaunchpad(t);
+    sent.length = 0;
     windowEvents.length = 0;
+    const page = getCurrentPage();
 
-    launchpad.modeButtons[6].dispatch('mousedown');
+    launchpad.topButtons.forEach(button => {
+        button.dispatch('mousedown');
+        button.dispatch('mouseup');
+    });
 
-    assert.equal(getCurrentMode(), 6);
-    const layoutEvent = windowEvents.find(e => e.type === 'midi:setHardwareLayout');
-    assert.deepEqual(layoutEvent?.detail, { mode: 6 });
-    assert.equal(launchpad.modeButtons[6].classList.contains('selected'), true);
-    assert.deepEqual(
-        messagesOf(sent).find(m => m[1] === messageFor(6, AUTOMAP_BUTTONS_Y, 'orange')[1]),
-        messageFor(6, AUTOMAP_BUTTONS_Y, 'orange')
-    );
-});
-
-test('navigation buttons (modes 0-3) are ignored with a warning', () => {
-    loadTestProject([{ sounds: emptyPads() }]);
-    interaction.changeMode(5);
-    logSink.entries.length = 0;
-
-    interaction.changeMode(2);
-    assert.equal(getCurrentMode(), 5);
-    assert.ok(logSink.entries.some(([level, message]) => level === 'warn' && /not an official mode/.test(message)));
+    assert.equal(getCurrentPage(), page, 'no page change');
+    assert.deepEqual(played, [], 'nothing plays');
+    assert.deepEqual(messagesOf(sent), [], 'nothing reaches the Launchpad: no reset, no layout change, no light');
+    assert.deepEqual(windowEvents.map(event => event.type), [], 'no event is dispatched');
+    assert.equal(launchpad.topButtons.some(button => button.classList.contains('selected')), false);
 });
 
 test('a registered pad source replaces the project for presses and paging', (t) => {

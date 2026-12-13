@@ -1,20 +1,16 @@
 import { audioEngine } from './audio.js';
-import { getActiveProject, getCurrentPage, setCurrentPage, getCurrentMode, setCurrentMode, isProjectReady } from './projectState.js';
+import { getActiveProject, getCurrentPage, setCurrentPage, isProjectReady } from './projectState.js';
 import { triggerAnimation, releaseAnimation, resolveStepLightDuration } from './lights.js';
 import { setPhysicalColor, getLpColor, flushPhysicalColors } from './physicalInterface.js';
-import { getPadElement, updatePageButtonHighlight, updateModeButtonHighlight } from './webInterface.js';
+import { getPadElement, updatePageButtonHighlight } from './webInterface.js';
 import { registerListener } from './eventCleanup.js';
 import { debug, logger } from './logger.js';
 import { createPadStep } from './projectModel.js';
-import { 
-    LAUNCHPAD_COLS, 
-    SCENE_BUTTONS_X, 
-    AUTOMAP_BUTTONS_Y, 
-    ERROR_SHAKE_DURATION_MS, 
-    TOTAL_PAGES, 
-    TOTAL_MODES, 
-    FIRST_MODE_INDEX, 
-    TOTAL_AUTOMAP_BUTTONS
+import {
+    LAUNCHPAD_COLS,
+    SCENE_BUTTONS_X,
+    ERROR_SHAKE_DURATION_MS,
+    TOTAL_PAGES
 } from './constants.js';
 
 /** @typedef {import('./projectModel.js').PadStep} PadStep */
@@ -242,9 +238,8 @@ export function initInteraction() {
             triggerPad(dragPadIndex);
         } else if (target.dataset.page !== undefined) {
             changeSoundSet(parseInt(target.dataset.page, 10));
-        } else if (target.dataset.mode !== undefined) {
-            changeMode(parseInt(target.dataset.mode, 10));
         }
+        // The top row (arrows, Session, User 1, User 2, Mixer) has no function.
     };
 
     // Handle Release (mouseup, touchend, touchcancel)
@@ -277,7 +272,6 @@ export function initInteraction() {
     registerListener(window, 'launchpad-view-changed', () => {
         if (currentPadSource) return;
         syncPerformancePageButtons();
-        syncPerformanceModeButtons();
     });
 
     debug("[Interaction] Interaction listeners initialized");
@@ -301,11 +295,6 @@ function lightPhysicalButtonRow(coordinates, activeIndex) {
 
 // Page buttons are the scene buttons on the right side (x = SCENE_BUTTONS_X).
 const PAGE_BUTTON_COORDINATES = Array.from({ length: TOTAL_PAGES }, (_, i) => [SCENE_BUTTONS_X, i]);
-// Mode buttons are the official modes (4-7) on the top automap row.
-const MODE_BUTTON_COORDINATES = Array.from(
-    { length: TOTAL_AUTOMAP_BUTTONS - FIRST_MODE_INDEX },
-    (_, i) => [FIRST_MODE_INDEX + i, AUTOMAP_BUTTONS_Y]
-);
 
 /**
  * Updates the lights for the page buttons on the physical Launchpad.
@@ -376,60 +365,5 @@ export function changeSoundSet(index, updateVisuals = true) {
                 shakeTimeoutId = null;
             }, ERROR_SHAKE_DURATION_MS);
         }
-    }
-}
-
-/**
- * Updates the lights for the mode buttons on the physical Launchpad.
- * @param {number} activeIndex - The index of the currently active mode (4-7).
- */
-function updatePhysicalModeLights(activeIndex) {
-    lightPhysicalButtonRow(MODE_BUTTON_COORDINATES, activeIndex - FIRST_MODE_INDEX);
-}
-
-/**
- * Synchronizes the visual state and physical lights of Launchpad mode buttons
- * with the active mode.
- * @param {number} modeIndex
- */
-export function syncPerformanceModeButtons(modeIndex = getCurrentMode()) {
-    if (modeIndex === null || modeIndex === undefined) return;
-    updateModeButtonHighlight(modeIndex);
-    updatePhysicalModeLights(modeIndex);
-}
-
-/**
- * Changes the current Launchpad mode.
- * 
- * IMPORTANT: Modes are HARDWARE-DEPENDENT and FIXED
- * The Launchpad hardware has 8 automap buttons (0-7).
- * Official modes are 4-7: Session, User 1, User 2, Mixer.
- * Navigation buttons 0-3 are currently ignored.
- * 
- * @param {number} index - The index of the mode to set (4-7).
- * @param {boolean} updateVisuals - Whether to update the visual state (default: true).
- */
-export function changeMode(index, updateVisuals = true) {
-    // Only allow official modes (4-7)
-    if (index < FIRST_MODE_INDEX || index >= FIRST_MODE_INDEX + TOTAL_MODES) {
-        logger.warn(`[Interaction] Mode index ${index} is not an official mode (4-7). Ignoring.`);
-        return;
-    }
-
-    const modeChanged = (index !== getCurrentMode());
-
-    setCurrentMode(index);
-    if (modeChanged) {
-        debug(`Mode changed: ${index}`);
-    }
-
-    // Always dispatch event to ensure hardware layout is synced with current state
-    // even if the internal mode didn't change (e.g. on MIDI reconnection)
-    window.dispatchEvent(new CustomEvent('midi:setHardwareLayout', { 
-        detail: { mode: index } 
-    }));
-
-    if (updateVisuals) {
-        syncPerformanceModeButtons(index);
     }
 }

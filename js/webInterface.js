@@ -178,15 +178,3 @@ export function updatePageButtonHighlight(pageIndex) {
         btn.classList.toggle('selected', i === pageIndex);
     });
 }
-
-/**
- * Updates the visual selection state of the mode buttons on the Launchpad.
- * @param {number} modeIndex
- */
-export function updateModeButtonHighlight(modeIndex) {
-    const modeButtons = document.querySelectorAll('#Launchpad .grid-item-menu[data-mode]');
-    modeButtons.forEach((btn) => {
-        const btnMode = parseInt(btn.dataset.mode, 10);
-        btn.classList.toggle('selected', btnMode === modeIndex);
-    });
-}

@@ -27,8 +27,8 @@ const { setLogSink } = await import('../js/logger.js');
 setLogSink(createRecordingSink());
 
 const { initMidi } = await import('../js/midi.js');
-const { initInteraction, resetPadStepCounters, changeMode } = await import('../js/interaction.js');
-const { commitProject, setCurrentPage, getCurrentPage, getCurrentMode } = await import('../js/projectState.js');
+const { initInteraction, resetPadStepCounters } = await import('../js/interaction.js');
+const { commitProject, setCurrentPage, getCurrentPage } = await import('../js/projectState.js');
 const { normalizeProjectData } = await import('../js/projectModel.js');
 const { audioEngine } = await import('../js/audio.js');
 const { getActiveDeviceProfile } = await import('../js/physicalInterface.js');
@@ -43,7 +43,6 @@ commitProject(runtime);
 setCurrentPage(0);
 resetPadStepCounters();
 initInteraction();
-changeMode(5);
 
 const played = [];
 audioEngine.playBuffer = (buffer, key) => {
@@ -56,11 +55,15 @@ const notifications = () => (elements.get('notification-container')?.children ||
 
 await initMidi();
 
-test('the Launchpad connects, gets a legacy profile and the current mode layout', () => {
+test('the Launchpad connects, gets a legacy profile and the X-Y layout only', () => {
     assert.equal(getActiveDeviceProfile()?.type, 'legacy');
     assert.equal(typeof input.onmidimessage, 'function', 'incoming messages are handled');
     assert.ok(notifications().includes('midi.status.connected'));
-    assert.ok(sentToDevice.some(msg => msg[0] === 0xB0 && msg[1] === 0x00 && msg[2] === 0x01), 'User 1 layout (mode 5) is sent');
+    // CC 0: 0 = reset (all LEDs off), 1 = X-Y layout, 2 = drum layout. The connection
+    // clears the LEDs left from before, then selects the X-Y layout the app decodes.
+    const layoutMessages = sentToDevice.filter(msg => msg[0] === 0xB0 && msg[1] === 0x00).map(msg => msg[2]);
+    assert.equal(layoutMessages.at(-1), 0x01, 'the connection ends in the X-Y layout');
+    assert.equal(layoutMessages.includes(0x02), false, 'never the drum layout, whose notes the app would misread');
 });
 
 test('grid notes play and release the matching pad', () => {
@@ -87,14 +90,17 @@ test('scene buttons change the page on press only', () => {
     receive(0x90, 0, 0);
 });
 
-test('top-row buttons change the mode and switch the hardware layout', () => {
+test('top-row buttons are ignored: no reset, no layout change, no light', () => {
     sentToDevice.length = 0;
-    receive(0xB0, 104 + 6, 127);
-    assert.equal(getCurrentMode(), 6);
-    assert.ok(sentToDevice.some(msg => msg[0] === 0xB0 && msg[1] === 0x00 && msg[2] === 0x02), 'User 2 layout is sent');
-
-    receive(0xB0, 104 + 1, 127);
-    assert.equal(getCurrentMode(), 6, 'navigation buttons are ignored');
+    played.length = 0;
+    const page = getCurrentPage();
+    for (let cc = 104; cc <= 111; cc++) {
+        receive(0xB0, cc, 127);
+        receive(0xB0, cc, 0);
+    }
+    assert.deepEqual(sentToDevice, [], 'nothing is sent to the Launchpad');
+    assert.deepEqual(played, [], 'nothing plays');
+    assert.equal(getCurrentPage(), page, 'the page is unchanged');
 });
 
 test('unplugging the Launchpad disconnects it and stops routing', () => {

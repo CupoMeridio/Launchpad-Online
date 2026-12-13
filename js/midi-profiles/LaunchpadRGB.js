@@ -205,12 +205,4 @@ export class LaunchpadRGB extends DeviceProfile {
     resolveColorBase(colorName) {
         return this.colorPalette[colorName] || this.colorPalette['white'];
     }
-
-    /**
-     * RGB layout switching / page confirmation.
-     * @param {number} _modeIndex
-     */
-    setLayout(_modeIndex) {
-        // Modern Launchpads remain in Programmer Mode for full custom illumination
-    }
 }

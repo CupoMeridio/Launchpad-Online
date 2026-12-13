@@ -37,13 +37,13 @@ export class LaunchpadLegacy extends DeviceProfile {
     }
 
     /**
-     * Reset and select session layout (layout 1).
+     * Selects the X-Y layout (CC 0 = 1), the note numbering parseMessage() and
+     * the LED messages use. The layout never changes afterwards.
      */
     async initialize() {
         await super.initialize();
         if (this.midiOut) {
             try {
-                // Set default layout 1 (session / normal)
                 this.midiOut.send([0xB0, 0x00, 0x01]);
             } catch (_) {}
         }
@@ -113,21 +113,5 @@ export class LaunchpadLegacy extends DeviceProfile {
     resolveColorBase(colorName) {
         const resolvedName = this.colorPalette[colorName] ? colorName : (this.colorFallbacks[colorName] || 'amber');
         return this.colorPalette[resolvedName] || this.colorPalette['off'];
-    }
-
-    /**
-     * Switches hardware internal layout (e.g. User 1 vs Session).
-     * @param {number} modeIndex
-     */
-    setLayout(modeIndex) {
-        if (!this.midiOut) return;
-        let layoutCode = 0x01;
-        if (modeIndex === 4 || modeIndex === 7) layoutCode = 0x00;
-        else if (modeIndex === 5) layoutCode = 0x01;
-        else if (modeIndex === 6) layoutCode = 0x02;
-
-        try {
-            this.midiOut.send([0xB0, 0x00, layoutCode]);
-        } catch (_) {}
     }
 }

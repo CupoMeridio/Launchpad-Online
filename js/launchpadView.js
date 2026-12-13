@@ -122,10 +122,10 @@ export function buildClassicHtml() {
       <div id="a2" class="grid-item-menu"></div>
       <div id="a3" class="grid-item-menu"></div>
       <div id="a4" class="grid-item-menu"></div>
-      <div id="a5" class="grid-item-menu" data-mode="4"></div>
-      <div id="a6" class="grid-item-menu" data-mode="5"></div>
-      <div id="a7" class="grid-item-menu" data-mode="6"></div>
-      <div id="a8" class="grid-item-menu" data-mode="7"></div>
+      <div id="a5" class="grid-item-menu"></div>
+      <div id="a6" class="grid-item-menu"></div>
+      <div id="a7" class="grid-item-menu"></div>
+      <div id="a8" class="grid-item-menu"></div>
 `;
 
     for (let r = 0; r < 8; r++) {

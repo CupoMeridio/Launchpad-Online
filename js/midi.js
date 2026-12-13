@@ -12,11 +12,11 @@ import { detectModel } from './midi-profiles/modelDetection.js';
 import { getTranslation } from './i18n.js';
 import { showNotification } from './notifications.js';
 import { setDeviceProfile } from './physicalInterface.js';
-import { triggerPad, releasePad, changeSoundSet, changeMode } from './interaction.js';
-import { getCurrentPage, getCurrentMode, isProjectReady, waitForProjectReady } from './projectState.js';
-import { registerListener, removeListener } from './eventCleanup.js';
+import { triggerPad, releasePad, changeSoundSet } from './interaction.js';
+import { getCurrentPage, isProjectReady, waitForProjectReady } from './projectState.js';
+import { registerListener } from './eventCleanup.js';
 import { onVisibilityChange } from './visibilityManager.js';
-import { SCENE_BUTTONS_X, AUTOMAP_BUTTONS_Y, LAUNCHPAD_COLS, LAUNCHPAD_ROWS } from './constants.js';
+import { SCENE_BUTTONS_X, LAUNCHPAD_COLS, LAUNCHPAD_ROWS } from './constants.js';
 import { setDetectedHardwareModel } from './launchpadView.js';
 import { debug, logger } from './logger.js';
 
@@ -38,7 +38,6 @@ const MIDI_STATE = {
 let midiState = MIDI_STATE.UNINITIALIZED;
 let initializingPromise = null; // Guard for concurrent initMidi calls
 let visibilityUnsubscribe = null; // Store visibility change unsubscribe function
-let hardwareLayoutListener = null; // Store hardware layout listener reference for cleanup
 let reinitTimer = null; // Pending visibility-triggered reinitialization timer
 
 /**
@@ -116,32 +115,9 @@ function setupLaunchpadEvents() {
             } else {
                 releasePad(padIndex);
             }
-        } else if (y === AUTOMAP_BUTTONS_Y && x < LAUNCHPAD_COLS) {
-            // Top Automap / Mode buttons
-            if (pressed) {
-                changeMode(x);
-            }
         }
+        // The top row (arrows, Session, User 1, User 2, Mixer) has no function.
     };
-}
-
-/**
- * Handles layout changes for controllers supporting hardware layout switching (e.g. User 1 mode).
- * @param {CustomEvent} event
- */
-function handleHardwareLayoutChange(event) {
-    const modeIndex = event?.detail?.mode;
-    if (modeIndex === undefined || modeIndex === null) return;
-    if (!activeProfile) return;
-
-    if (typeof activeProfile.setLayout === 'function') {
-        try {
-            activeProfile.setLayout(modeIndex);
-            debug(`[MIDI] Hardware layout switched for mode ${modeIndex}`);
-        } catch (e) {
-            logger.warn("[MIDI] Failed to change hardware layout:", e);
-        }
-    }
 }
 
 /**
@@ -209,13 +185,6 @@ async function connectToLaunchpad() {
 
         // Set up pad event handlers
         setupLaunchpadEvents();
-
-        // Always sync the current mode and hardware layout immediately
-        const mode = getCurrentMode();
-        if (mode !== null) {
-            debug(`[MIDI] Initial hardware layout sync to mode ${mode}`);
-            changeMode(mode, true);
-        }
 
         // Refresh physical lights for the current page
         debug("[MIDI] Syncing project lights for connected Launchpad...");
@@ -296,13 +265,6 @@ export async function initMidi() {
 
             // Perform an initial scan for the Launchpad
             await connectToLaunchpad();
-
-            // Clean up previous hardware layout listener if exists
-            if (hardwareLayoutListener) {
-                removeListener(window, 'midi:setHardwareLayout', hardwareLayoutListener);
-            }
-            hardwareLayoutListener = handleHardwareLayoutChange;
-            registerListener(window, 'midi:setHardwareLayout', hardwareLayoutListener);
 
             // Clean up previous visibility callback before registering a new one
             if (visibilityUnsubscribe) {

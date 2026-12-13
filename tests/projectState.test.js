@@ -17,18 +17,15 @@ test('projectState commits a project as a single object and resets cleanly', () 
     state.resetProjectState();
     assert.equal(state.getActiveProject(), null);
     assert.equal(state.getCurrentPage(), null);
-    assert.equal(state.getCurrentMode(), null);
     assert.equal(state.isProjectReady(), false);
 
     const project = runtimeProject('A');
     state.commitProject(project);
     state.setCurrentPage(0);
-    state.setCurrentMode(5);
 
     assert.equal(state.getActiveProject(), project);
     assert.equal(state.isProjectReady(), true, 'a committed project is ready to play');
     assert.equal(state.getCurrentPage(), 0);
-    assert.equal(state.getCurrentMode(), 5);
 
     state.resetProjectState();
     assert.equal(state.getActiveProject(), null);

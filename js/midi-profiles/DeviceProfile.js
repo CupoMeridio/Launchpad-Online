@@ -107,10 +107,4 @@ export class DeviceProfile {
         }
         return base;
     }
-
-    /**
-     * Switches hardware internal layout (e.g. User 1 vs Session) if supported.
-     * @param {number} modeIndex - Mode index (e.g. 4-7).
-     */
-    setLayout(_modeIndex) {}
 }

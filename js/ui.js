@@ -435,33 +435,3 @@ export function bindStaticUIEvents({ onResetProjectAppearance } = {}) {
         if (input) input.value = DEFAULT_VISUALIZER_COLOR;
     });
 }
-
-/**
- * Initializes the menu for selecting the Launchpad mode.
- * Only the 4 official modes (4-7) are displayed.
- * @param {function(number): void} onSelectMode - Called with the selected mode index.
- */
-export function initializeModeMenu(onSelectMode) {
-    const menu = document.getElementById('mode-menu');
-    if (!menu) return;
-
-    const modes = [
-        { index: 4, name: 'Session', i18n: 'launchpad.mode.session' },
-        { index: 5, name: 'User 1', i18n: 'launchpad.mode.user1' },
-        { index: 6, name: 'User 2', i18n: 'launchpad.mode.user2' },
-        { index: 7, name: 'Mixer', i18n: 'launchpad.mode.mixer' }
-    ];
-
-    modes.forEach(mode => {
-        const button = document.createElement('button');
-        button.className = 'menu-option';
-        button.setAttribute('data-mode', mode.index);
-        button.setAttribute('data-i18n', mode.i18n);
-        button.textContent = mode.name;
-        button.onclick = () => {
-            if (button.classList.contains('selected')) return;
-            onSelectMode(mode.index);
-        };
-        menu.appendChild(button);
-    });
-}

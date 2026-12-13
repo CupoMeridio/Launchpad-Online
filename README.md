@@ -128,7 +128,7 @@ Launchpad-Online/
 │   ├── physicalInterface.js # Physical Launchpad mapping & batching
 │   ├── project.js          # Project and page management
 │   ├── projectModel.js     # Pure project normalization and path resolution
-│   ├── projectState.js     # Runtime state: active project (atomic commit), loading status, page, mode
+│   ├── projectState.js     # Runtime state: active project (atomic commit), loading status, page
 │   ├── projectCreatorModel.js # Creator data model & validation
 │   ├── projectCreatorState.js # Creator session state & business logic
 │   ├── projectZip.js       # Standalone project .zip import/export

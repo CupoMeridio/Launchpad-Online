@@ -143,7 +143,7 @@ export function createElement(tagName = 'div', { id = '', className = '', datase
 
 /**
  * Builds a Launchpad: a container with 64 pads (`.grid-item[data-index]`),
- * 8 page buttons and the mode buttons, wired as children so events bubble.
+ * 8 page buttons and the 8 top-row buttons, wired as children so events bubble.
  */
 export function createLaunchpad() {
     const launchpad = createElement('div', { id: 'Launchpad' });
@@ -153,10 +153,11 @@ export function createLaunchpad() {
     const pageButtons = Array.from({ length: 8 }, (_, page) =>
         launchpad.appendChild(createElement('div', { className: 'grid-item-menu', dataset: { page: String(page) } }))
     );
-    const modeButtons = Array.from({ length: 8 }, (_, mode) =>
-        launchpad.appendChild(createElement('div', { className: 'grid-item-menu', dataset: { mode: String(mode) } }))
+    // The top row (arrows, Session, User 1, User 2, Mixer) has no function, so no data attribute.
+    const topButtons = Array.from({ length: 8 }, () =>
+        launchpad.appendChild(createElement('div', { className: 'grid-item-menu' }))
     );
-    return { launchpad, pads, pageButtons, modeButtons };
+    return { launchpad, pads, pageButtons, topButtons };
 }
 
 /**
@@ -208,7 +209,6 @@ export function installBrowserStubs() {
         querySelectorAll(selector) {
             if (selector === '.grid-item') return launchpad.pads;
             if (selector.includes('[data-page]')) return launchpad.pageButtons;
-            if (selector.includes('[data-mode]')) return launchpad.modeButtons;
             return [];
         }
     };

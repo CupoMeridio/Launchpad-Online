@@ -14,7 +14,6 @@ import {
     getPadStepCursor,
     resetPadStepCounters,
     setPadSource,
-    syncPerformanceModeButtons,
     syncPerformancePageButtons,
     updatePhysicalPageLights
 } from '../interaction.js';
@@ -259,7 +258,6 @@ function forceCloseCreator() {
 
     // Restore performance page visuals, physical lights and original appearance
     syncPerformancePageButtons();
-    syncPerformanceModeButtons();
     applyCreatorViewUi();
     applyStudioModeUi();
 
