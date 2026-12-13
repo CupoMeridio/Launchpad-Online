@@ -63,9 +63,10 @@
       Check if the browser supports required APIs and warn the user if not.
     -->
   <script>
-    // Check for the Web Audio API, including Safari's prefixed constructor,
-    // which the rest of the app already accepts.
-    if (typeof (window.AudioContext || window.webkitAudioContext) === 'undefined') {
+    // Check for the Web Audio API exactly as js/audio.js does (AudioContext only).
+    // The app targets Chromium browsers: Web MIDI, needed for the hardware
+    // Launchpad, is not available in Safari (see README).
+    if (typeof window.AudioContext === 'undefined') {
       document.addEventListener('DOMContentLoaded', function() {
         const overlay = document.getElementById('audio-unlock-overlay');
         if (!overlay) return;
@@ -73,7 +74,7 @@
           <div style="text-align: center; padding: 20px;">
             <h3 data-i18n="compat.title">Browser not supported</h3>
             <p data-i18n="compat.message">Your browser does not support the Web Audio API required by this app.</p>
-            <p><strong data-i18n="compat.supported">Supported browsers:</strong> Chrome, Firefox, Edge, Safari</p>
+            <p><strong data-i18n="compat.supported">Supported browsers:</strong> Chrome, Edge, Opera</p>
             <p data-i18n="compat.hint">Please use one of these browsers to open Launchpad Online.</p>
           </div>
         `;

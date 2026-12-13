@@ -70,7 +70,7 @@ class AudioEngine {
 
         // Check browser support
         if (!isWebAudioSupported()) {
-            const errorMsg = "Web Audio API is not supported in this browser. Please use Chrome, Firefox, Edge, or Safari.";
+            const errorMsg = "Web Audio API is not supported in this browser. Please use Chrome, Edge or Opera.";
             this.initError = errorMsg;
             logger.error("[AUDIO]", errorMsg);
             throw new Error(errorMsg);

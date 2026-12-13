@@ -10,13 +10,18 @@
  * so the catalog and an exported project always derive artist/title and drop
  * unknown difficulty/origin values the same way.
  *
+ * It also keeps scripts/media-manifest.json up to date, and stops if a media
+ * file was changed in place: see scripts/mediaManifest.mjs.
+ *
  * Run with: npm run catalog
+ *           npm run catalog -- --accept-media-changes   (media changed before any deploy)
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { normalizeProjectMetadata } from '../js/projectCreatorModel.js';
+import { updateMediaManifest } from './mediaManifest.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PROJECTS_DIR = path.join(ROOT, 'projects');
@@ -111,7 +116,29 @@ function buildCatalog() {
     };
 }
 
+/** Updates scripts/media-manifest.json; refuses media changed in place (see mediaManifest.mjs). */
+function updateMedia(acceptChanges) {
+    try {
+        const media = updateMediaManifest(ROOT, { acceptChanges });
+        if (media.written) {
+            const accepted = media.changed.length ? `, ${media.changed.length} changed (accepted)` : '';
+            console.log(`Media manifest (${media.mediaCache}): ${media.added.length} added, `
+                + `${media.removed.length} removed${accepted}`);
+        }
+        return true;
+    } catch (error) {
+        if (!error.changedMedia) throw error;
+        console.error(error.message);
+        return false;
+    }
+}
+
 function main() {
+    // Media first: nothing is written when a published file was changed in place.
+    if (!updateMedia(process.argv.includes('--accept-media-changes'))) {
+        process.exitCode = 1;
+        return;
+    }
     const catalog = buildCatalog();
     fs.writeFileSync(CATALOG_PATH, `${JSON.stringify(catalog, null, 2)}\n`);
     console.log(`Wrote ${catalog.projects.length} projects to ${path.relative(ROOT, CATALOG_PATH)}`);

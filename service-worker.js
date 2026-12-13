@@ -35,12 +35,18 @@ function debug(...args) {
 // - the media cache is stable, so the heavy samples and videos downloaded at
 //   runtime survive a deploy instead of being fetched again by every user.
 // CUSTOMIZATION: When you make changes to App Shell files, bump SHELL_VERSION.
-// The vulnerable media cache is separate and must NOT be versioned.
-const SHELL_VERSION = '2026-12-01-0110';
+// The media cache holds hundreds of MB the users already downloaded: do NOT
+// change MEDIA_CACHE on a deploy. A media file changed under the same path is
+// never re-downloaded (cache-first, query string ignored): give it a new name
+// instead; `npm run catalog` and the tests enforce this (scripts/mediaManifest.mjs).
+// Change MEDIA_CACHE only to make every user download all media again.
+const SHELL_VERSION = '2026-12-13-0119';
 const SHELL_CACHE = `launchpad-shell-${SHELL_VERSION}`;
 const MEDIA_CACHE = 'launchpad-media-v1';
-// Caches written by older versions of this worker.
-const LEGACY_CACHE_PREFIXES = ['launchpad-pwa-cache-', 'launchpad-shell-'];
+// Every cache this app has ever created starts with one of these prefixes:
+// on activation, those that are not current are deleted (see 'activate').
+const OWN_CACHE_PREFIXES = ['launchpad-pwa-cache-', 'launchpad-shell-', 'launchpad-media-'];
+const CURRENT_CACHES = [SHELL_CACHE, MEDIA_CACHE];
 
 // Get the base path dynamically to support both local dev and GitHub Pages
 const basePath = self.registration.scope.replace(self.location.origin, '');
@@ -167,11 +173,12 @@ self.addEventListener('activate', event => {
         caches.keys().then(cacheNames => {
             return Promise.all(
                 cacheNames.map(cacheName => {
-                    // Only delete older App Shell caches of this PWA. The media
-                    // cache is stable and must survive a deploy; caches belonging
-                    // to other PWAs on the same origin are left alone.
-                    const isLegacyShell = LEGACY_CACHE_PREFIXES.some(prefix => cacheName.startsWith(prefix));
-                    if (isLegacyShell && cacheName !== SHELL_CACHE) {
+                    // Delete this app's superseded caches: older App Shells and, if
+                    // MEDIA_CACHE ever changes, the previous media cache (hundreds of
+                    // MB). The current media cache survives a deploy; caches of other
+                    // PWAs on the same origin are left alone.
+                    const isOwnCache = OWN_CACHE_PREFIXES.some(prefix => cacheName.startsWith(prefix));
+                    if (isOwnCache && !CURRENT_CACHES.includes(cacheName)) {
                         debug('Service Worker: Removing old cache', cacheName);
                         return caches.delete(cacheName);
                     }
@@ -212,16 +219,60 @@ function parseRangeHeader(header, totalSize) {
     return { start, end: Math.min(end, totalSize - 1) };
 }
 
+/** A media file's cache key: lookups ignore the query string (e.g. `?t=` cache-busting). */
+const mediaKey = url => url.split('?')[0];
+
+/** Paths served from the media cache (see STRATEGY 2 below). */
+const isMediaPath = pathname => pathname.includes('/projects/') || pathname.includes('/assets/');
+
+/** Background downloads in flight, by media key: concurrent Range requests share one. */
+const mediaDownloads = new Map();
+
 /**
- * Answers a media `Range` request from the cache with a real 206 response.
- * Safari is strict about partial responses, so returning the cached full 200
- * body is not enough. Uncached media goes straight to the network.
- * @param {Request} request
+ * Stores a whole media file in the media cache, downloading it once. A <video>
+ * only ever asks for ranges, and a partial (206) response cannot be cached, so
+ * without this a background video played online would never play offline.
+ * @param {string} url
+ * @returns {Promise<void>} Settles when the copy is stored (or the download failed).
+ */
+function cacheWholeMedia(url) {
+    const key = mediaKey(url);
+    if (!mediaDownloads.has(key)) {
+        const download = fetch(key)
+            .then(response => {
+                if (response.ok && response.status === 200) {
+                    return caches.open(MEDIA_CACHE).then(cache => cache.put(key, response));
+                }
+                return undefined;
+            })
+            .catch(error => debug('Service Worker: background media download failed', key, error))
+            .finally(() => mediaDownloads.delete(key));
+        mediaDownloads.set(key, download);
+    }
+    return mediaDownloads.get(key);
+}
+
+/**
+ * Answers a media `Range` request from the cache with a real 206 response: the
+ * standard answer to a request for part of a file (Chromium would also accept
+ * the full 200 body, stricter players would not). Uncached media is streamed
+ * from the network, so playback starts at once, while the app's own media file
+ * is cached whole for the next plays and offline.
+ * @param {FetchEvent} event
  * @returns {Promise<Response>}
  */
-async function respondToRange(request) {
+async function respondToRange(event) {
+    const { request } = event;
     const cached = await caches.match(request, { ignoreSearch: true });
-    if (!cached) return fetch(request);
+    if (!cached) {
+        const streamed = fetch(request);
+        const url = new URL(request.url);
+        // Only this app's files: a video from another site is never copied into the media cache.
+        if (url.origin === self.location.origin && isMediaPath(url.pathname)) {
+            event.waitUntil(cacheWholeMedia(request.url));
+        }
+        return streamed;
+    }
 
     const body = await cached.arrayBuffer();
     const range = parseRangeHeader(request.headers.get('range'), body.byteLength);
@@ -272,7 +323,7 @@ self.addEventListener('fetch', event => {
 
     // Range requests (video/audio seeking) need a proper 206, not a full 200.
     if (request.headers && request.headers.get('range')) {
-        event.respondWith(respondToRange(request));
+        event.respondWith(respondToRange(event));
         return;
     }
 
@@ -328,8 +379,11 @@ self.addEventListener('fetch', event => {
                 return fetch(request).then(networkResponse => {
                     // Do not cache partial responses (206) or error responses.
                     if (networkResponse && networkResponse.ok && networkResponse.status !== 206) {
+                        // Copy it now: once returned, the page reads the body and a
+                        // later clone() fails, so nothing would ever be cached.
+                        const copy = networkResponse.clone();
                         event.waitUntil(
-                            caches.open(MEDIA_CACHE).then(cache => cache.put(request, networkResponse.clone()))
+                            caches.open(MEDIA_CACHE).then(cache => cache.put(request, copy))
                         );
                     }
                     return networkResponse;
@@ -344,8 +398,9 @@ self.addEventListener('fetch', event => {
         caches.match(request).then(cachedResponse => {
             return cachedResponse || fetch(request).then(networkResponse => {
                 if (networkResponse && networkResponse.ok) {
+                    const copy = networkResponse.clone(); // before the page reads the body
                     event.waitUntil(
-                        caches.open(SHELL_CACHE).then(cache => cache.put(request, networkResponse.clone()))
+                        caches.open(SHELL_CACHE).then(cache => cache.put(request, copy))
                     );
                 }
                 return networkResponse;
