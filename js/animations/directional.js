@@ -8,7 +8,7 @@ import { activeAnimations } from '../animationEngine.js';
 import { PrecomputedAnimation } from '../animationClasses.js';
 
 // Rain: single-line sweeps in 4 cardinal directions from the pressed pad
-const RAIN_VECTORS = {
+export const RAIN_VECTORS = {
     rain_down:  [0, 1],
     rain_up:    [0, -1],
     rain_left:  [-1, 0],

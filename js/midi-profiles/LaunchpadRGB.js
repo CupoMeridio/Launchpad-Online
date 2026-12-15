@@ -15,47 +15,37 @@
 
 import { DeviceProfile } from './DeviceProfile.js';
 import { LEFT_BUTTONS_X } from '../constants.js';
-import { detectModel } from './modelDetection.js';
 import { debug, logger } from '../logger.js';
 
 export class LaunchpadRGB extends DeviceProfile {
     /**
      * @param {MIDIOutput|null} outputPort
      * @param {MIDIInput|null} inputPort
-     * @param {string} [name]
-     * @param {object|null} [modelInfo]
+     * @param {string} name
+     * @param {import('./modelDetection.js').LaunchpadModel} model - Detected from the port name.
      */
-    constructor(outputPort, inputPort, name = 'Launchpad RGB (Mk2/Pro/X/Mini Mk3)', modelInfo = null) {
-        super(outputPort, inputPort, name, 'rgb');
-
-        const info = modelInfo || detectModel(name);
-        this.productId = info.productId;
-        this.isPro = info.isPro;
-        this.isMk3 = info.isMk3;
+    constructor(outputPort, inputPort, name, model) {
+        super(outputPort, inputPort, name, 'rgb', model.modelType);
+        this.productId = model.productId;
+        this.isPro = model.isPro;
+        this.isMk3 = model.isMk3;
+        // Top-row (Automap) buttons: CC 91-98 on Pro, Mini Mk3 and X, 104-111 on Mk2.
+        this.topRowFirstCc = this.isPro || this.isMk3 ? 91 : 104;
 
         // Novation standard 127-color RGB velocity palette
         this.colorPalette = {
-            'off': { code: 0, full: { code: 0 }, medium: { code: 0 }, low: { code: 0 } },
-            'red': { code: 5, full: { code: 5 }, medium: { code: 6 }, low: { code: 7 } },
-            'green': { code: 21, full: { code: 21 }, medium: { code: 22 }, low: { code: 23 } },
-            'amber': { code: 11, full: { code: 11 }, medium: { code: 10 }, low: { code: 9 } },
-            'yellow': { code: 13, full: { code: 13 }, medium: { code: 14 }, low: { code: 15 } },
-            'orange': { code: 9, full: { code: 9 }, medium: { code: 10 }, low: { code: 11 } },
-            'blue': { code: 45, full: { code: 45 }, medium: { code: 46 }, low: { code: 47 } },
-            'cyan': { code: 37, full: { code: 37 }, medium: { code: 38 }, low: { code: 39 } },
-            'purple': { code: 53, full: { code: 53 }, medium: { code: 54 }, low: { code: 55 } },
-            'pink': { code: 95, full: { code: 95 }, medium: { code: 94 }, low: { code: 93 } },
-            'white': { code: 3, full: { code: 3 }, medium: { code: 2 }, low: { code: 1 } }
+            'off': { full: 0, medium: 0, low: 0 },
+            'red': { full: 5, medium: 6, low: 7 },
+            'green': { full: 21, medium: 22, low: 23 },
+            'amber': { full: 11, medium: 10, low: 9 },
+            'yellow': { full: 13, medium: 14, low: 15 },
+            'orange': { full: 9, medium: 10, low: 11 },
+            'blue': { full: 45, medium: 46, low: 47 },
+            'cyan': { full: 37, medium: 38, low: 39 },
+            'purple': { full: 53, medium: 54, low: 55 },
+            'pink': { full: 95, medium: 94, low: 93 },
+            'white': { full: 3, medium: 2, low: 1 }
         };
-    }
-
-    /**
-     * Detect Novation Product ID for Programmer Mode SysEx commands.
-     * @param {string} portName
-     * @returns {number|null}
-     */
-    detectProductId(portName) {
-        return detectModel(portName).productId;
     }
 
     /**
@@ -113,10 +103,8 @@ export class LaunchpadRGB extends DeviceProfile {
                     batch.push(0x90, row * 10 + col, 0x00);
                 }
             }
-            // Clear top CCs: 91-98 on modern Programmer mode (Pro, Mini Mk3, X) or 104-111 on Mk2
-            const useCc91 = this.isPro || this.isMk3;
-            const startCc = useCc91 ? 91 : 104;
-            for (let cc = startCc; cc <= startCc + 7; cc++) {
+            // Clear the top-row CCs
+            for (let cc = this.topRowFirstCc; cc <= this.topRowFirstCc + 7; cc++) {
                 batch.push(0xB0, cc, 0x00);
             }
             // Pro MK3 left column: CC 80 (top) to 10 (bottom)
@@ -165,15 +153,13 @@ export class LaunchpadRGB extends DeviceProfile {
     }
 
     /**
-     * Top-row (Automap) buttons are CC 91-98 on Pro, Mini Mk3 and X, and
-     * CC 104-111 on Mk2 in Session mode.
+     * Top-row (Automap) buttons, from `topRowFirstCc`.
      * @param {number} cc
      * @param {boolean} pressed
      * @returns {{ x: number, y: number, pressed: boolean }|null}
      */
     parseTopRowControl(cc, pressed) {
-        const firstCc = (this.isPro || this.isMk3) ? 91 : 104;
-        const x = cc - firstCc;
+        const x = cc - this.topRowFirstCc;
         return x >= 0 && x < 8 ? { x, y: 8, pressed } : null;
     }
 
@@ -190,9 +176,8 @@ export class LaunchpadRGB extends DeviceProfile {
             return null;
         }
         if (y >= 8) {
-            // Automap button (top row) -> CC (91-98 on Pro / Mk3 / X, 104-111 on Mk2)
-            const cc = (this.isPro || this.isMk3 ? 91 : 104) + x;
-            return [0xB0, cc, colorCode];
+            // Automap button (top row) -> CC
+            return [0xB0, this.topRowFirstCc + x, colorCode];
         }
         if (x === 8) {
             // Scene button (column 8) -> Note ((8 - y) * 10) + 9
@@ -236,7 +221,7 @@ export class LaunchpadRGB extends DeviceProfile {
     }
 
     /**
-     * Resolves color descriptor with full RGB support.
+     * Brightness levels of a colour (white when unknown).
      * @param {string} colorName
      */
     resolveColorBase(colorName) {

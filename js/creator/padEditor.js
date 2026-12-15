@@ -126,7 +126,7 @@ export function updateTargetDeviceWarnings() {
     const draft = creatorSession.getDraft();
     if (!warningEl || !draft) return;
     const messages = [];
-    const { rgbLightCount } = checkDraftDeviceConsistency(draft);
+    const rgbLightCount = checkDraftDeviceConsistency(draft);
     if (rgbLightCount > 0) {
         messages.push(translate('creator.warning.legacyWithRgb', { count: rgbLightCount }));
     }

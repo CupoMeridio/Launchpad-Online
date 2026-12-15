@@ -7,7 +7,7 @@ globalThis.document = { visibilityState: 'visible', addEventListener() {}, getEl
 const { audioEngine } = await import('../js/audio.js');
 const { AUDIO_LOAD_CONCURRENCY } = await import('../js/constants.js');
 
-test('loadBuffers loads each URL once, with bounded concurrency, and reports progress', async () => {
+test('loadBuffers loads every URL with bounded concurrency and reports progress', async () => {
     const requested = [];
     let inFlight = 0;
     let maxInFlight = 0;
@@ -25,7 +25,6 @@ test('loadBuffers loads each URL once, with bounded concurrency, and reports pro
 
     const urls = [
         ...Array.from({ length: 20 }, (_, i) => `s${i}.wav`),
-        's1.wav', 's2.wav', // duplicates
         'broken.wav'
     ];
     const progress = [];
@@ -33,7 +32,7 @@ test('loadBuffers loads each URL once, with bounded concurrency, and reports pro
     try {
         const result = await audioEngine.loadBuffers(urls, (loaded, total) => progress.push([loaded, total]));
 
-        assert.equal(requested.length, 21, 'each distinct URL is requested exactly once');
+        assert.equal(requested.length, 21, 'each URL is requested once');
         assert.ok(maxInFlight <= AUDIO_LOAD_CONCURRENCY, `at most ${AUDIO_LOAD_CONCURRENCY} loads in flight (saw ${maxInFlight})`);
         assert.equal(result.size, 20, 'failed URLs are absent from the result');
         assert.deepEqual(result.get('s3.wav'), { url: 's3.wav' });

@@ -167,6 +167,14 @@ test('the pad ring shows the most visible colour of a custom animation', async (
     assert.equal(launchpad.pads[50].style['--creator-led-color'], webColorMap.blue.baseColor, 'blue (4 pads); the old "middle colour in drawing order" rule gave green');
 });
 
+test('theme edits preview on the Launchpad while the Studio is open', () => {
+    const { style } = globalThis.document.getElementById('Launchpad');
+    creatorSession.setLayout({ rotation: 30, size: 80 });
+    assert.equal(style.transform, 'rotate(30deg) scale(0.8)');
+    creatorSession.setLayout({ rotation: 45 });
+    assert.equal(style.transform, 'rotate(45deg) scale(0.8)', 'only the edited aspect changes');
+});
+
 // Runs last: it closes the Studio.
 test('closing with unsaved changes asks first; leaving ends the Studio mode on the layout', () => {
     assert.equal(layout.dataset.studio, creatorSession.getStudioSubMode());

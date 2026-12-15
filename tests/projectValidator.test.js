@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { validateProject, checkProjectDeviceConsistency } from '../js/projectValidator.js';
+import { validateProject } from '../js/projectValidator.js';
 import { MAX_PAD_STEPS } from '../js/constants.js';
 
 const workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -191,7 +191,7 @@ test('validates visualizer configuration options', () => {
 
     project.visualizer = { mode: 123 };
     errors = validateProject(project).errors.join('\n');
-    assert.match(errors, /Visualizer field "mode" must be a string/);
+    assert.match(errors, /Visualizer field "mode" must be one of/);
 });
 
 test('validates launchpad layout configuration options (rotation and size)', () => {
@@ -283,19 +283,6 @@ test('validates optional catalog metadata fields', () => {
     assert.match(errors, /"description" must be a string/);
 });
 
-test('checkProjectDeviceConsistency counts RGB animations on legacy projects', () => {
-    const project = createValidProject();
-    project.targetDevice = 'universal';
-    project.pages[0].lights[0] = ['fade_blue'];
-    assert.deepEqual(checkProjectDeviceConsistency(project), { rgbLightCount: 0 });
-
-    project.targetDevice = 'legacy';
-    assert.deepEqual(checkProjectDeviceConsistency(project), { rgbLightCount: 1 });
-
-    project.pages[0].lights[0] = ['fade_red'];
-    assert.deepEqual(checkProjectDeviceConsistency(project), { rgbLightCount: 0 });
-});
-
 function withCustomAnimation(animation = {}) {
     const project = createValidProject();
     project.animations = [{
@@ -331,6 +318,11 @@ test('custom animations: malformed fields are reported precisely', () => {
     assert.match(errors, /Frame 1, pad "2,2": level must be one of: full, medium, low/);
     assert.match(errors, /Animation 1, Frame 2: "pads" must be an object/);
 
+    for (const duration of ['100', null, Number.NaN, Infinity]) {
+        const frames = [{ duration, pads: {} }];
+        assert.match(validateProject(withCustomAnimation({ frames })).errors.join('\n'), /Frame 1: duration must be between/, String(duration));
+    }
+
     const empty = withCustomAnimation({ frames: [] });
     assert.match(validateProject(empty).errors.join('\n'), /must have between 1 and 256 frames/);
 
@@ -346,12 +338,4 @@ test('custom animations: duplicate ids and dangling references are errors', () =
     const errors = validateProject(project).errors.join('\n');
     assert.match(errors, /Animation 2: duplicate id "intro"/);
     assert.match(errors, /Page 1, Light 6, Step 0: custom animation "missing" is not defined/);
-});
-
-test('custom animations with RGB-only colours count for legacy targets', () => {
-    const project = withCustomAnimation({ frames: [{ duration: 100, pads: { '0,0': { color: 'blue', level: 'full' } } }] });
-    project.targetDevice = 'legacy';
-    assert.deepEqual(checkProjectDeviceConsistency(project), { rgbLightCount: 1 });
-    project.targetDevice = 'rgb';
-    assert.deepEqual(checkProjectDeviceConsistency(project), { rgbLightCount: 0 });
 });

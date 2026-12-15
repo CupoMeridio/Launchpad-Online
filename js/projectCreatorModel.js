@@ -7,13 +7,15 @@ import {
     DEFAULT_TARGET_DEVICE,
     PROJECT_DIFFICULTIES,
     PROJECT_ORIGINS,
+    ANIMATION_COLOR_TIERS,
     normalizeTargetDevice,
+    getColorFromAnimationName,
     isAppAssetPath
 } from './constants.js';
-import { validateProject, countRgbOnlyLights } from './projectValidator.js';
+import { validateProject } from './projectValidator.js';
 import { normalizeAppearance, normalizeVisualizer, createDefaultAppearance, isFileAsset } from './appearanceModel.js';
 import { createPadStep, readPagePads, writePagePads } from './projectModel.js';
-import { normalizeCustomAnimations } from './customAnimationModel.js';
+import { normalizeCustomAnimations, parseCustomLightName, usesRgbOnlyColors } from './customAnimationModel.js';
 
 /**
  * Drops the color variants a target device cannot display.
@@ -45,6 +47,10 @@ export function resolveLightColors(anim = {}) {
     if (anim.sequence) return anim.sequence === 'red_to_green' ? ['red', 'green'] : ['green', 'red'];
     return anim.color ? [anim.color] : [];
 }
+
+/** Where a variant sits in its group: the two colour sequences, then the palette order. */
+const SEQUENCE_ORDER = { red_to_green: 0, green_to_red: 1 };
+const variantOrder = variant => SEQUENCE_ORDER[variant.sequence] ?? ANIMATION_COLORS.indexOf(variant.color) + 2;
 
 export function buildAnimationCatalog(animationRegistry, targetDevice = DEFAULT_TARGET_DEVICE) {
     const groups = new Map();
@@ -78,13 +84,7 @@ export function buildAnimationCatalog(animationRegistry, targetDevice = DEFAULT_
         .map(group => ({
             ...group,
             label: group.id.split('_').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(' '),
-            variants: group.variants.sort((first, second) => {
-                const firstOrder = first.sequence === 'red_to_green' ? 0 : first.sequence === 'green_to_red'
-                    ? 1 : ANIMATION_COLORS.indexOf(first.color) + 2;
-                const secondOrder = second.sequence === 'red_to_green' ? 0 : second.sequence === 'green_to_red'
-                    ? 1 : ANIMATION_COLORS.indexOf(second.color) + 2;
-                return firstOrder - secondOrder;
-            })
+            variants: group.variants.sort((first, second) => variantOrder(first) - variantOrder(second))
         }))
         .sort((first, second) => first.label.localeCompare(second.label));
 }
@@ -121,25 +121,23 @@ export function createProjectPage(pageNumber) {
 /**
  * Returns a pad's mutable step list. `padSteps` is the single source of truth:
  * the legacy page-level mirrors (samples, lights, ...) are derived only when
- * exporting, so there is nothing to reconcile here.
- * @param {object} page
+ * exporting, so there is nothing to reconcile here. Every draft page holds all
+ * its pads with at least one step (createProjectPage, buildDraftFromProject).
+ * @param {object|null} page
  * @param {number} padIndex
- * @returns {Array<object>}
+ * @returns {Array<object>} Empty for a missing page or pad.
  */
 export function getPadSteps(page, padIndex) {
-    if (!page) return [];
-    if (!page.padSteps) {
-        page.padSteps = Array.from({ length: LAUNCHPAD_PADS }, () => [createDraftStep()]);
-    }
-    if (!page.padSteps[padIndex] || page.padSteps[padIndex].length === 0) {
-        page.padSteps[padIndex] = [createDraftStep()];
-    }
-    return page.padSteps[padIndex];
+    return page?.padSteps?.[padIndex] ?? [];
 }
 
+/**
+ * Appends an empty step to a pad.
+ * @returns {number} The new step's index, or -1 if the pad already has MAX_PAD_STEPS.
+ */
 export function addPadStep(page, padIndex) {
     const steps = getPadSteps(page, padIndex);
-    if (steps.length >= MAX_PAD_STEPS) return steps.length - 1;
+    if (steps.length >= MAX_PAD_STEPS) return -1;
     steps.push(createDraftStep());
     return steps.length - 1;
 }
@@ -149,34 +147,30 @@ export function removePadStep(page, padIndex, stepIndex) {
     if (steps.length <= 1) return false;
     if (stepIndex < 0 || stepIndex >= steps.length) return false;
     const [removedStep] = steps.splice(stepIndex, 1);
-    if (removedStep) {
-        removedStep.sampleToken = (removedStep.sampleToken || 0) + 1;
-    }
+    removedStep.sampleToken++; // A sample still decoding for it is discarded
     return true;
 }
 
-export async function assignPadStepSample(page, padIndex, stepIndex, file, decoder = null) {
-    if (!page || typeof padIndex !== 'number' || padIndex < 0 || padIndex >= LAUNCHPAD_PADS || !file) {
-        return 'failed';
-    }
-    const steps = getPadSteps(page, padIndex);
-    if (stepIndex < 0 || stepIndex >= steps.length) {
-        return 'failed';
-    }
-
-    const targetStep = steps[stepIndex];
-    if (!targetStep.sampleToken) {
-        targetStep.sampleToken = 0;
-    }
+/**
+ * Decodes `file` and assigns it to a pad step. A later assignment or removal
+ * of that step's sample, or the removal of the step, supersedes this one.
+ * @param {object} page
+ * @param {number} padIndex
+ * @param {number} stepIndex
+ * @param {File|Blob} file
+ * @param {function(File|Blob): Promise<AudioBuffer>} decoder
+ * @returns {Promise<'assigned'|'failed'|'superseded'>}
+ */
+export async function assignPadStepSample(page, padIndex, stepIndex, file, decoder) {
+    const targetStep = getPadSteps(page, padIndex)[stepIndex];
+    if (!targetStep) return 'failed';
     const token = ++targetStep.sampleToken;
 
     let buffer = null;
-    if (typeof decoder === 'function') {
-        try {
-            buffer = await decoder(file);
-        } catch (_) {
-            buffer = null;
-        }
+    try {
+        buffer = await decoder(file);
+    } catch (_) {
+        // Undecodable: reported as 'failed' below
     }
 
     const currentSteps = getPadSteps(page, padIndex);
@@ -195,16 +189,11 @@ export async function assignPadStepSample(page, padIndex, stepIndex, file, decod
 }
 
 export function removePadStepSample(page, padIndex, stepIndex = 0) {
-    if (!page || typeof padIndex !== 'number' || padIndex < 0 || padIndex >= LAUNCHPAD_PADS) return;
-    const steps = getPadSteps(page, padIndex);
-    if (stepIndex >= 0 && stepIndex < steps.length) {
-        const step = steps[stepIndex];
-        if (step) {
-            step.sampleToken = (step.sampleToken || 0) + 1;
-            step.sample = null;
-            step.buffer = null;
-        }
-    }
+    const step = getPadSteps(page, padIndex)[stepIndex];
+    if (!step) return;
+    step.sampleToken++; // A sample still decoding for it is discarded
+    step.sample = null;
+    step.buffer = null;
 }
 
 /**
@@ -248,41 +237,37 @@ export function setPadStepLightDuration(page, padIndex, stepIndex, duration) {
 }
 
 /**
- * Decodes `file` and assigns it to a pad step, guarding against the editor
- * swapping drafts while the decode is in flight. Deliberately free of DOM and
- * UI concerns so the guard is testable without touching the creator module.
- *
- * @param {object} options
- * @param {object} options.targetDraft - Draft captured when the decode started.
- * @param {object} options.page - Page (owned by `targetDraft`) that holds the pad.
- * @param {number} options.padIndex
- * @param {number} options.stepIndex
- * @param {File|Blob} options.file
- * @param {Function|null} options.decoder - Async (file) => AudioBuffer.
- * @param {Function} options.getActiveDraft - Returns the currently active draft.
- * @returns {Promise<'assigned'|'failed'|'superseded'|'stale'>} 'stale' when the
- *   active draft changed, so the caller must not re-render or mark it modified.
+ * Counts lights that need an RGB device: built-in lights with an RGB-only
+ * colour, and custom animations whose frames use one.
+ * @param {Iterable<string|null|undefined>} lightNames
+ * @param {object[]} [customAnimations] - The project's custom animations.
+ * @returns {number}
  */
-export async function assignSampleGuarded({ targetDraft, page, padIndex, stepIndex, file, decoder, getActiveDraft }) {
-    if (!file || !page) return 'failed';
-    const result = await assignPadStepSample(page, padIndex, stepIndex, file, decoder);
-    if (getActiveDraft() !== targetDraft) return 'stale';
-    return result;
+function countRgbOnlyLights(lightNames, customAnimations = []) {
+    const rgbCustomIds = new Set(customAnimations.filter(usesRgbOnlyColors).map(animation => animation.id));
+    let count = 0;
+    for (const light of lightNames) {
+        if (typeof light !== 'string' || !light) continue;
+        const customId = parseCustomLightName(light);
+        const color = customId === null ? getColorFromAnimationName(light) : null;
+        if (customId !== null ? rgbCustomIds.has(customId) : (color && ANIMATION_COLOR_TIERS[color] === 'rgb')) count++;
+    }
+    return count;
 }
 
 /**
- * Counts RGB-only lights in a draft that targets legacy hardware (see
- * checkProjectDeviceConsistency for the project-file equivalent).
+ * Counts RGB-only lights in a draft that targets legacy hardware. Not an
+ * error: those pads fall back to bicolor LEDs, and the editor warns about it.
  * @param {object|null} draft
- * @returns {{ rgbLightCount: number }}
+ * @returns {number} How many RGB-only lights (0 unless the target is legacy).
  */
 export function checkDraftDeviceConsistency(draft) {
-    if (!draft || normalizeTargetDevice(draft.targetDevice) !== 'legacy') return { rgbLightCount: 0 };
+    if (!draft || normalizeTargetDevice(draft.targetDevice) !== 'legacy') return 0;
     const lightNames = draft.pages.flatMap(page => (page.padSteps || []).flat().map(step => step.light));
-    return { rgbLightCount: countRgbOnlyLights(lightNames, draft.animations || []) };
+    return countRgbOnlyLights(lightNames, draft.animations || []);
 }
 
-export function createProjectId(name) {
+function createProjectId(name) {
     const id = name
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
@@ -382,11 +367,7 @@ export function createDraft(name = '', pages = null, { targetDevice, appearance,
  * @returns {boolean} True if the draft contains unsaved modifications.
  */
 export function isDraftDirty(draft) {
-    if (!draft) return false;
-    if (typeof draft.changeCount === 'number' && typeof draft.savedChangeCount === 'number') {
-        return draft.changeCount !== draft.savedChangeCount;
-    }
-    return false;
+    return Boolean(draft) && draft.changeCount !== draft.savedChangeCount;
 }
 
 /**
@@ -545,7 +526,7 @@ function getSamplePath(sample, pageIndex, padIndex, stepIndex, stepCount) {
 /**
  * Converts a draft into a project file plus the list of files to package.
  * @param {object} draft
- * @returns {{id: string, folderName: string, files: Array<{path: string, file: Blob}>, project: object}}
+ * @returns {{id: string, files: Array<{path: string, file: Blob}>, project: object}}
  */
 export function buildProjectExport(draft) {
     const name = typeof draft?.name === 'string' ? draft.name.trim() : '';
@@ -594,7 +575,6 @@ export function buildProjectExport(draft) {
 
     return {
         id,
-        folderName: id,
         files,
         project
     };

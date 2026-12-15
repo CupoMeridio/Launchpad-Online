@@ -90,7 +90,7 @@ export const LAUNCHPAD_SIZE_MAX = 140; // 140% of original
 
 export const AUDIO_EXTENSIONS = ['.wav', '.mp3', '.ogg', '.flac', '.m4a', '.aac', '.webm'];
 export const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg', '.avif'];
-const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mov', '.m4v', '.ogv', '.mkv'];
+export const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mov', '.m4v', '.ogv', '.mkv'];
 
 /** Backgrounds and icons accept both images and videos. */
 export const MEDIA_EXTENSIONS = [...IMAGE_EXTENSIONS, ...VIDEO_EXTENSIONS];
@@ -157,6 +157,38 @@ export function hasFileExtension(fileName, extensions) {
     if (typeof fileName !== 'string' || fileName.length === 0) return false;
     const lower = fileName.split('?')[0].split('#')[0].toLowerCase();
     return extensions.some(ext => lower.endsWith(ext));
+}
+
+/**
+ * Name of the file a media reference points to. A blob URL has no extension:
+ * the file name travels in its fragment instead (`blob:…#background.png`,
+ * see projectZip.buildPlayableViewProject), which loading the blob ignores.
+ * @param {string} reference - Path or URL.
+ * @returns {string}
+ */
+export function getMediaFileName(reference) {
+    const [path, fragment = ''] = reference.split('#');
+    return path.startsWith('blob:') ? decodeURIComponent(fragment) : path;
+}
+
+/**
+ * Whether a background or icon is an image or a video: from the MIME type of a
+ * file or data URL when it has one, otherwise from the file name (files read
+ * from a .zip have no type) or the path.
+ * @param {File|Blob|string|null} media
+ * @returns {'image'|'video'|null} Null when it cannot be told.
+ */
+export function getMediaKind(media) {
+    if (!media) return null;
+    const type = typeof media === 'string'
+        ? (media.match(/^data:([^;,]*)/)?.[1] ?? '')
+        : (typeof media.type === 'string' ? media.type : '');
+    if (type.startsWith('image/')) return 'image';
+    if (type.startsWith('video/')) return 'video';
+    const name = typeof media === 'string' ? getMediaFileName(media) : media.name;
+    if (hasFileExtension(name, IMAGE_EXTENSIONS)) return 'image';
+    if (hasFileExtension(name, VIDEO_EXTENSIONS)) return 'video';
+    return null;
 }
 
 // ============================================================================

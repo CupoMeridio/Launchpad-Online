@@ -73,7 +73,9 @@ test('packaged samples and appearance assets become object URLs, bundled assets 
     assert.match(project.skinImage, /^blob:test-/);
     assert.equal(project.iconImage, '', 'empty assets stay empty');
     assert.equal(project.backgroundMedia, 'assets/videos/Neon Tunnel.webm', 'bundled assets keep their path');
-    assert.deepEqual(objectUrls, [project.pages[0].sounds[0][0], project.skinImage]);
+    const [skinUrl, fileName] = project.skinImage.split('#');
+    assert.equal(fileName, 'cover.png', 'the file name rides in the fragment: a blob URL has no extension');
+    assert.deepEqual(objectUrls, [project.pages[0].sounds[0][0], skinUrl], 'the bare URLs are the ones to revoke');
 
     assert.equal(projectData.pages[0].sounds[0][0], 'samples/page-1/pad-1.wav', 'the source manifest is not mutated');
     assert.equal(projectData.skinImage, 'samples/cover.png');

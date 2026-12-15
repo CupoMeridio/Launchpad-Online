@@ -17,6 +17,7 @@ import {
     LAUNCHPAD_SIZE_MIN,
     LAUNCHPAD_SIZE_MAX,
     CATALOG_SKINS_PATH,
+    getMediaKind,
     toCatalogName
 } from './constants.js';
 import {
@@ -27,7 +28,13 @@ import {
 } from './settings.js';
 import { logger } from './logger.js';
 
-let currentSkinUrl = null;
+/**
+ * Blob URLs created here for uploaded files. Only these are revoked: a blob URL
+ * received as a string (e.g. an imported project's assets) belongs to whoever
+ * created it, which may apply it again later.
+ */
+let ownedSkinUrl = null;
+let ownedIconUrl = null;
 
 const isInlineUrl = url => url.startsWith('blob:') || url.startsWith('data:');
 
@@ -47,26 +54,24 @@ function highlightSkinMenuOption(imageFile) {
 }
 
 /**
- * URL to load for a skin: a blob URL for an uploaded file, the bundled covers
- * folder for a bare catalog name, otherwise the path/URL itself.
+ * URL to load for a skin: a blob URL for an uploaded file (owned by this
+ * module), the bundled covers folder for a bare catalog name, otherwise the
+ * path/URL itself.
  * @param {File|Blob|string} imageFile
  * @returns {string}
  */
 function resolveSkinUrl(imageFile) {
-    if (typeof imageFile === 'object') return URL.createObjectURL(imageFile);
+    if (typeof imageFile === 'object') {
+        ownedSkinUrl = URL.createObjectURL(imageFile);
+        return ownedSkinUrl;
+    }
     return imageFile.includes('/') || isInlineUrl(imageFile) ? imageFile : `${CATALOG_SKINS_PATH}${imageFile}`;
 }
 
-/**
- * Records the skin URL in use, releasing the previous blob URL if it changed.
- * @param {string|null} url
- */
-function replaceCurrentSkinUrl(url) {
-    const previous = currentSkinUrl;
-    currentSkinUrl = url;
-    if (previous && previous.startsWith('blob:') && previous !== url) {
-        URL.revokeObjectURL(previous);
-    }
+/** Releases the blob URL of the previous uploaded skin, if any. */
+function releaseOwnedSkinUrl() {
+    if (ownedSkinUrl) URL.revokeObjectURL(ownedSkinUrl);
+    ownedSkinUrl = null;
 }
 
 /**
@@ -77,19 +82,18 @@ function replaceCurrentSkinUrl(url) {
  * @returns {Promise<void>}
  */
 function loadSkinImage(launchpad, url) {
-    const fullUrl = isInlineUrl(url) ? url : `${url}?t=${Date.now()}`;
     return new Promise((resolve) => {
         const img = new Image();
         img.onload = () => {
-            if (launchpad) launchpad.style.backgroundImage = `url('${fullUrl}')`;
+            if (launchpad) launchpad.style.backgroundImage = `url('${url}')`;
             resolve();
         };
         img.onerror = () => {
-            logger.error(`Error loading skin: ${fullUrl}`);
+            logger.error(`Error loading skin: ${url}`);
             if (launchpad) launchpad.style.backgroundImage = 'none';
             resolve();
         };
-        img.src = fullUrl;
+        img.src = url;
     });
 }
 
@@ -101,16 +105,14 @@ function loadSkinImage(launchpad, url) {
 export function setLaunchpadBackground(imageFile) {
     const launchpad = document.getElementById('Launchpad');
     highlightSkinMenuOption(imageFile);
+    releaseOwnedSkinUrl();
 
     if (!imageFile) {
-        replaceCurrentSkinUrl(null);
         if (launchpad) launchpad.style.backgroundImage = 'none';
         return Promise.resolve();
     }
 
-    const url = resolveSkinUrl(imageFile);
-    replaceCurrentSkinUrl(url);
-    return loadSkinImage(launchpad, url);
+    return loadSkinImage(launchpad, resolveSkinUrl(imageFile));
 }
 
 /**
@@ -330,33 +332,17 @@ export function getCurrentIconUrl() {
 export function setTopRightIconFile(fileOrUrl, isExplicitVideo = null) {
     if (!fileOrUrl) return Promise.resolve();
 
-    let url;
-    let isVideo = isExplicitVideo !== null ? isExplicitVideo : false;
+    // Anything not recognisably a video is shown as an image.
+    const isVideo = isExplicitVideo ?? getMediaKind(fileOrUrl) === 'video';
+    const url = typeof fileOrUrl === 'string' ? fileOrUrl : URL.createObjectURL(fileOrUrl);
 
-    if (typeof fileOrUrl === 'string') {
-        url = fileOrUrl;
-        if (isExplicitVideo === null) {
-            // Check extension for video
-            const ext = url.split('.').pop().toLowerCase();
-            if (['mp4', 'webm', 'ogg'].includes(ext)) {
-                isVideo = true;
-            }
-        }
-    } else {
-        url = URL.createObjectURL(fileOrUrl);
-        if (fileOrUrl.type.startsWith('video/')) {
-            isVideo = true;
-        }
-    }
-
-    const previousIconUrl = currentIconUrl;
     currentIconUrl = url;
     currentIconIsVideo = isVideo;
 
-    // Release the previous blob URL only when it is actually replaced,
-    // so re-applying the same icon (e.g. after a view re-render) keeps working.
-    if (previousIconUrl && previousIconUrl.startsWith('blob:') && previousIconUrl !== url) {
-        URL.revokeObjectURL(previousIconUrl);
+    // Re-applying the same icon (e.g. after a view re-render) keeps its URL.
+    if (ownedIconUrl !== url) {
+        if (ownedIconUrl) URL.revokeObjectURL(ownedIconUrl);
+        ownedIconUrl = typeof fileOrUrl === 'string' ? null : url;
     }
 
     const container = document.getElementById('image-container');
@@ -396,9 +382,8 @@ export function setTopRightIconFile(fileOrUrl, isExplicitVideo = null) {
  * @returns {Promise<void>}
  */
 export function resetTopRightIcon() {
-    if (currentIconUrl && currentIconUrl.startsWith('blob:')) {
-        URL.revokeObjectURL(currentIconUrl);
-    }
+    if (ownedIconUrl) URL.revokeObjectURL(ownedIconUrl);
+    ownedIconUrl = null;
     currentIconUrl = null;
     currentIconIsVideo = false;
     const input = document.getElementById('logo-file-input');

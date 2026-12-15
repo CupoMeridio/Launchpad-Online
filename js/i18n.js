@@ -35,7 +35,12 @@ async function loadTranslations(lang) {
 // (e.g. data-i18n-aria-label="a11y.resizeSidebar").
 const TRANSLATABLE_ATTRIBUTES = ['aria-label', 'title', 'placeholder'];
 
-function applyTranslations() {
+/**
+ * Applies the loaded translations to the current DOM. Also called after
+ * JavaScript builds content with `data-i18n*` attributes, which can come after
+ * the initial translation pass (or between two language changes).
+ */
+export function applyTranslations() {
     document.querySelectorAll('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
         const text = translations[key];
@@ -57,15 +62,6 @@ function applyTranslations() {
 
 export function getTranslation(key) {
     return translations[key] || key;
-}
-
-/**
- * Re-applies the loaded translations to the current DOM. Needed after content
- * with `data-i18n*` attributes is built by JavaScript, which can happen after
- * the initial translation pass (or between two language changes).
- */
-export function refreshTranslations() {
-    applyTranslations();
 }
 
 /**

@@ -17,7 +17,7 @@ const { audioEngine } = await import('../js/audio.js');
 const { triggerAnimation } = await import('../js/lights.js');
 const { activeAnimations, fader } = await import('../js/animationEngine.js');
 const { setDeviceProfile } = await import('../js/physicalInterface.js');
-const { ProfileRegistry } = await import('../js/midi-profiles/ProfileRegistry.js');
+const { createDeviceProfile } = await import('../js/midi-profiles/ProfileRegistry.js');
 const { triggerPad, releasePad, setPadSource, resetPadStepCounters } = await import('../js/interaction.js');
 const { commitProject, setCurrentPage } = await import('../js/projectState.js');
 const { normalizeProjectData } = await import('../js/projectModel.js');
@@ -25,11 +25,11 @@ const { normalizeProjectData } = await import('../js/projectModel.js');
 /** A legacy Launchpad whose LED messages are recorded (3 bytes each). */
 function connectLegacyLaunchpad(t) {
     const sent = [];
-    const profile = ProfileRegistry.getProfile('Launchpad S', { send: bytes => sent.push([...bytes]) }, { onmidimessage: null });
+    const profile = createDeviceProfile('Launchpad S', { send: bytes => sent.push([...bytes]) }, { onmidimessage: null });
     setDeviceProfile(profile);
     t.after(() => setDeviceProfile(null));
     const messages = () => sent.flatMap(batch => Array.from({ length: batch.length / 3 }, (_, i) => batch.slice(i * 3, i * 3 + 3)));
-    const messageFor = (x, y, color) => profile.buildColorMessage(x, y, profile.getColor(color).code);
+    const messageFor = (x, y, color) => profile.buildColorMessage(x, y, profile.getColor(color));
     return { sent, messages, messageFor };
 }
 
@@ -166,15 +166,15 @@ test('stop, menu and restart stay off; the arrows light up while they drive some
 
 test('on a Pro MK3 the left-column Up / Down light up with the other arrows', (t) => {
     const sent = [];
-    const profile = ProfileRegistry.getProfile('Launchpad Pro MK3', { send: bytes => sent.push([...bytes]) }, { onmidimessage: null });
+    const profile = createDeviceProfile('Launchpad Pro MK3', { send: bytes => sent.push([...bytes]) }, { onmidimessage: null });
     setDeviceProfile(profile);
     t.after(() => setDeviceProfile(null));
     const lastCc = cc => sent.flat().reduce((last, byte, i, all) => (i % 3 === 0 && byte === 0xB0 && all[i + 1] === cc ? all[i + 2] : last), null);
 
     setBrowserOpen(true);
     syncTopRowLights();
-    assert.equal(lastCc(80), profile.getColor('green').code, 'Up (CC 80) lit');
-    assert.equal(lastCc(70), profile.getColor('green').code, 'Down (CC 70) lit');
+    assert.equal(lastCc(80), profile.getColor('green'), 'Up (CC 80) lit');
+    assert.equal(lastCc(70), profile.getColor('green'), 'Down (CC 70) lit');
     assert.equal(lastCc(60), null, 'Clear untouched');
     setBrowserOpen(false);
     syncTopRowLights();

@@ -19,7 +19,7 @@ const { normalizeProjectData } = await import('../js/projectModel.js');
 const { audioEngine } = await import('../js/audio.js');
 const { animations } = await import('../js/lights.js');
 const { setDeviceProfile } = await import('../js/physicalInterface.js');
-const { ProfileRegistry } = await import('../js/midi-profiles/ProfileRegistry.js');
+const { createDeviceProfile } = await import('../js/midi-profiles/ProfileRegistry.js');
 const { ERROR_SHAKE_DURATION_MS, SCENE_BUTTONS_X } = await import('../js/constants.js');
 
 interaction.initInteraction();
@@ -56,10 +56,10 @@ function recordPlayback(t) {
 function connectLegacyLaunchpad(t) {
     const sent = [];
     const output = { send: (bytes) => sent.push([...bytes]) };
-    const profile = ProfileRegistry.getProfile('Launchpad S', output, { onmidimessage: null });
+    const profile = createDeviceProfile('Launchpad S', output, { onmidimessage: null });
     setDeviceProfile(profile);
     t.after(() => setDeviceProfile(null));
-    const messageFor = (x, y, colorName) => profile.buildColorMessage(x, y, profile.getColor(colorName).code);
+    const messageFor = (x, y, colorName) => profile.buildColorMessage(x, y, profile.getColor(colorName));
     return { sent, messageFor };
 }
 

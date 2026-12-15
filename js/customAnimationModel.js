@@ -21,7 +21,7 @@
 
 import { ANIMATION_COLORS, ANIMATION_COLOR_TIERS } from './constants.js';
 
-export const CUSTOM_LIGHT_PREFIX = 'custom:';
+const CUSTOM_LIGHT_PREFIX = 'custom:';
 export const PLAYBACK_MODES = Object.freeze(['once', 'hold']);
 export const LIGHT_LEVELS = Object.freeze(['full', 'medium', 'low']);
 export const MAX_CUSTOM_FRAMES = 256;
@@ -75,7 +75,7 @@ export function parsePadKey(key) {
  * @param {number} [duration]
  * @returns {{duration: number, pads: object}} An empty (all off) frame.
  */
-export function createFrame(duration = DEFAULT_FRAME_DURATION_MS) {
+function createFrame(duration = DEFAULT_FRAME_DURATION_MS) {
     return { duration, pads: {} };
 }
 
@@ -230,7 +230,8 @@ export function isValidFrameDuration(ms) {
     return Number.isFinite(ms) && ms >= MIN_FRAME_DURATION_MS && ms <= MAX_FRAME_DURATION_MS;
 }
 
-const copyPads = pads => Object.fromEntries(Object.entries(pads).map(([key, cell]) => [key, { ...cell }]));
+/** @returns {object} A deep copy of a frame's pads (e.g. for the frame clipboard). */
+export const copyFramePads = pads => Object.fromEntries(Object.entries(pads).map(([key, cell]) => [key, { ...cell }]));
 
 /**
  * Inserts an empty frame after `index`, with the same duration.
@@ -249,7 +250,7 @@ export function addFrameAfter(animation, index) {
 export function duplicateFrame(animation, index) {
     const source = animation.frames[index];
     if (!source || animation.frames.length >= MAX_CUSTOM_FRAMES) return -1;
-    animation.frames.splice(index + 1, 0, { duration: source.duration, pads: copyPads(source.pads) });
+    animation.frames.splice(index + 1, 0, { duration: source.duration, pads: copyFramePads(source.pads) });
     return index + 1;
 }
 
@@ -282,15 +283,9 @@ export function moveFrame(animation, index, delta) {
  * @returns {boolean} True if the frame changed.
  */
 export function paintFrameCell(frame, x, y, brush) {
-    const key = padKey(x, y);
-    const current = frame.pads[key];
-    if (brush.erase || (current && current.color === brush.color && current.level === brush.level)) {
-        if (!current) return false;
-        delete frame.pads[key];
-        return true;
-    }
-    frame.pads[key] = { color: brush.color, level: brush.level };
-    return true;
+    const current = frame.pads[padKey(x, y)];
+    const turnOff = brush.erase || (current && sameCell(current, brush));
+    return setFrameCell(frame, x, y, turnOff ? null : brush);
 }
 
 /**
@@ -389,11 +384,6 @@ export function transformFramePads(pads, name) {
         result[padKey(...move(x, y))] = { ...cell };
     });
     return result;
-}
-
-/** @returns {object} A deep copy of a frame's pads (e.g. for the frame clipboard). */
-export function copyFramePads(pads) {
-    return copyPads(pads);
 }
 
 /**

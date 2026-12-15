@@ -13,6 +13,7 @@ import {
     createCustomAnimation,
     createCustomAnimationId,
     customLightName,
+    padKey,
     addFrameAfter,
     duplicateFrame,
     removeFrame,
@@ -21,6 +22,7 @@ import {
     setFrameCell,
     floodFillFrame,
     transformFramePads,
+    FRAME_TRANSFORMS,
     copyFramePads,
     isValidFrameDuration,
     PLAYBACK_MODES,
@@ -33,6 +35,26 @@ import { ProjectEditing } from './projectEditing.js';
 export const BRUSH_TOOLS = Object.freeze(['pencil', 'fill']);
 
 export class AnimationEditing extends ProjectEditing {
+    constructor() {
+        super();
+        this.resetAnimationEditor();
+        this.resetAnimationTools();
+    }
+
+    reset() {
+        super.reset();
+        this.resetAnimationEditor();
+        this.resetAnimationTools();
+    }
+
+    /** Opens a draft with its first animation selected, in a single notification. */
+    open(initialDraft = null) {
+        this.batch(() => {
+            super.open(initialDraft);
+            this.resetAnimationEditor(this.draft.animations?.[0]?.id ?? null);
+        });
+    }
+
     /** Selection of the animation editor (the animation and frame being edited). */
     resetAnimationEditor(animationId = null) {
         this.activeAnimationId = animationId;
@@ -202,7 +224,7 @@ export class AnimationEditing extends ProjectEditing {
         } else {
             if (!paintFrameCell(frame, x, y, this.brush)) return false;
             // Dragging on gives the other pads what the first one got: paint or erase.
-            const cell = frame.pads[`${x},${y}`];
+            const cell = frame.pads[padKey(x, y)];
             this.stroke = { cell: cell ? { ...cell } : null };
         }
         this.changes.commit({ type: 'animations', field: 'pads' });
@@ -229,7 +251,7 @@ export class AnimationEditing extends ProjectEditing {
     transformFrames(name, allFrames = false) {
         const animation = this.getActiveAnimation();
         const frame = this.getActiveFrame();
-        if (!animation || !frame || !transformFramePads({}, name)) return false;
+        if (!animation || !frame || !Object.hasOwn(FRAME_TRANSFORMS, name)) return false;
         (allFrames ? animation.frames : [frame]).forEach(target => {
             target.pads = transformFramePads(target.pads, name);
         });

@@ -22,6 +22,15 @@ export function maxCornerDistance(x, y) {
 }
 
 /**
+ * The pads of a cross's arms at `dist` from (x, y) that lie on the 8x8 grid.
+ * @returns {Array<[number, number]>}
+ */
+function crossArmsAt(x, y, dist) {
+    return [[x + dist, y], [x - dist, y], [x, y + dist], [x, y - dist]]
+        .filter(([px, py]) => px >= 0 && px < 8 && py >= 0 && py < 8);
+}
+
+/**
  * Builds precomputed animation events for an expanding cross from pad (x, y).
  * @param {number} x - Center column (0..7).
  * @param {number} y - Center row (0..7).
@@ -33,12 +42,7 @@ export function buildCrossEvents(x, y, stepDelay, fadeDuration) {
     const events = [{ p: [x, y], time: 0, dur: fadeDuration }];
     for (let dist = 1; dist < 8; dist++) {
         const time = dist * stepDelay;
-        const directions = [[x + dist, y], [x - dist, y], [x, y + dist], [x, y - dist]];
-        for (const p of directions) {
-            if (p[0] >= 0 && p[0] < 8 && p[1] >= 0 && p[1] < 8) {
-                events.push({ p, time, dur: fadeDuration });
-            }
-        }
+        crossArmsAt(x, y, dist).forEach(p => events.push({ p, time, dur: fadeDuration }));
     }
     return events;
 }
@@ -56,16 +60,8 @@ export function buildReverseCrossEvents(x, y, stepDelay, fadeDuration) {
     const events = [];
     for (let dist = maxDist; dist >= 0; dist--) {
         const time = (maxDist - dist) * stepDelay;
-        if (dist === 0) {
-            events.push({ p: [x, y], time, dur: fadeDuration });
-        } else {
-            const directions = [[x + dist, y], [x - dist, y], [x, y + dist], [x, y - dist]];
-            for (const p of directions) {
-                if (p[0] >= 0 && p[0] < 8 && p[1] >= 0 && p[1] < 8) {
-                    events.push({ p, time, dur: fadeDuration });
-                }
-            }
-        }
+        const pads = dist === 0 ? [[x, y]] : crossArmsAt(x, y, dist);
+        pads.forEach(p => events.push({ p, time, dur: fadeDuration }));
     }
     return events;
 }
@@ -192,7 +188,7 @@ class BaseStrobeBurstAnimation {
         this.flashDuration = this.flashInterval * 0.4;
 
         this.currentFlashIdx = 0;
-        this.state = 'waiting'; // waiting, on, off
+        this.flashed = false; // Whether the current flash cycle has lit the grid
     }
 
     _triggerFlashForIndex(_flashIndex) {
@@ -216,16 +212,13 @@ class BaseStrobeBurstAnimation {
         // Checks if a new flash cycle has started
         if (targetFlashIdx > this.currentFlashIdx) {
             this.currentFlashIdx = targetFlashIdx;
-            this.state = 'waiting';
+            this.flashed = false;
         }
 
         const flashLocalTime = elapsed % this.flashInterval;
-
-        if (this.state === 'waiting') {
-            if (flashLocalTime < this.flashDuration) {
-                this._triggerFlashForIndex(this.currentFlashIdx);
-                this.state = 'on';
-            }
+        if (!this.flashed && flashLocalTime < this.flashDuration) {
+            this._triggerFlashForIndex(this.currentFlashIdx);
+            this.flashed = true;
         }
 
         return false;
@@ -313,15 +306,9 @@ export class ScrollingTextAnimation {
         this.totalDuration = duration || 3000;
         this.direction = direction; // 'left', 'right', 'up', 'down'
 
-        // Determine total distance based on direction
-        if (this.direction === 'left' || this.direction === 'right') {
-            this.totalDistance = this.text.length * 8 + 8;
-        } else {
-            // For vertical scrolling, characters are stacked or scrolled one by one.
-            // Usually vertical scroll involves the whole word moving up/down.
-            // As the grid is only 8 high, characters are stacked vertically.
-            this.totalDistance = this.text.length * 8 + 8;
-        }
+        // The text (8 pixels per character, stacked vertically for up/down)
+        // travels from just outside one edge until it has left the other.
+        this.totalDistance = this.text.length * 8 + 8;
 
         this.msPerPixel = this.totalDuration / this.totalDistance;
         this.lastOffset = null;
@@ -333,16 +320,11 @@ export class ScrollingTextAnimation {
 
         if (progress >= 1) return true;
 
-        let currentOffset;
-        if (this.direction === 'left') {
-            currentOffset = Math.floor(8 - progress * this.totalDistance);
-        } else if (this.direction === 'right') {
-            currentOffset = Math.floor(-this.totalDistance + 8 + progress * this.totalDistance);
-        } else if (this.direction === 'up') {
-            currentOffset = Math.floor(8 - progress * this.totalDistance);
-        } else if (this.direction === 'down') {
-            currentOffset = Math.floor(-this.totalDistance + 8 + progress * this.totalDistance);
-        }
+        // Left and up move towards lower coordinates, right and down towards higher ones.
+        const towardsStart = this.direction === 'left' || this.direction === 'up';
+        const currentOffset = towardsStart
+            ? Math.floor(8 - progress * this.totalDistance)
+            : Math.floor(-this.totalDistance + 8 + progress * this.totalDistance);
 
         // Only update if the offset has changed to avoid redundant fader calls
         if (currentOffset !== this.lastOffset) {
@@ -384,18 +366,14 @@ export class ScrollingTextAnimation {
 }
 
 /**
- * Generic class for animations that can be pre-calculated.
+ * Generic class for animations that can be pre-calculated: `generatorFn(duration)`
+ * returns the events, played in time order.
  */
 export class PrecomputedAnimation {
     constructor(colorName, duration, generatorFn, onTrigger) {
         this.startTime = performance.now();
         this.colorName = colorName;
-        // Check if generatorFn returns the events array directly or is a function
-        if (typeof generatorFn === 'function') {
-            this.events = generatorFn(duration);
-        } else {
-            this.events = generatorFn;
-        }
+        this.events = generatorFn(duration);
         this.events.sort((a, b) => a.time - b.time);
         this.cursor = 0;
         this.onTrigger = onTrigger;
@@ -427,60 +405,38 @@ export class PrecomputedAnimation {
 }
 
 /**
- * RealEQAnimation creates a realistic equalizer look with:
- * Green at the base (bottom), Amber in the middle, and Red at the top.
+ * Events of a realistic equalizer: random bar heights, green at the base
+ * (bottom), amber in the middle and red at the top.
+ * @param {number} [duration]
+ * @returns {Array<{ p: [number, number], time: number, dur: number, color: string, mode: string }>}
  */
-export class RealEQAnimation {
-    constructor(duration) {
-        this.startTime = performance.now();
-        this.totalDuration = duration || 1000;
-        
-        const baseSteps = 16;
-        const speed = this.totalDuration / baseSteps;
-        const hold = speed * 2;
-        
-        this.events = [];
-        
-        for (let tx = 0; tx < 8; tx++) {
-            const height = Math.floor(Math.random() * 7) + 1;
-            const peakRow = 8 - height;
+export function buildRealEqEvents(duration) {
+    const totalDuration = duration || 1000;
+    const baseSteps = 16;
+    const speed = totalDuration / baseSteps;
+    const hold = speed * 2;
 
-            for (let ty = 7; ty >= peakRow; ty--) {
-                const turnOnTime = (7 - ty) * speed;
-                const turnOffTime = (7 - peakRow) * speed + hold + (ty - peakRow) * speed;
-                const activeDur = turnOffTime - turnOnTime;
-                
-                // Determine color based on Y position (row)
-                let color;
-                if (ty <= 1) { // Top 2 rows
-                    color = 'red';
-                } else if (ty <= 4) { // Middle rows
-                    color = 'amber';
-                } else { // Bottom rows
-                    color = 'green';
-                }
+    const events = [];
+    for (let tx = 0; tx < 8; tx++) {
+        const height = Math.floor(Math.random() * 7) + 1;
+        const peakRow = 8 - height;
 
-                this.events.push({ p: [tx, ty], time: turnOnTime, dur: activeDur, color: color });
-            }
-        }
-        
-        this.events.sort((a, b) => a.time - b.time);
-        this.cursor = 0;
-    }
+        for (let ty = 7; ty >= peakRow; ty--) {
+            const turnOnTime = (7 - ty) * speed;
+            const turnOffTime = (7 - peakRow) * speed + hold + (ty - peakRow) * speed;
 
-    update(now) {
-        const elapsed = now - this.startTime;
-
-        while (this.cursor < this.events.length) {
-            const event = this.events[this.cursor];
-            if (elapsed >= event.time) {
-                fader.add(event.p, event.color, event.dur, 'instant');
-                this.cursor++;
+            // Colour by row: top 2 rows red, middle rows amber, bottom rows green.
+            let color;
+            if (ty <= 1) {
+                color = 'red';
+            } else if (ty <= 4) {
+                color = 'amber';
             } else {
-                break;
+                color = 'green';
             }
-        }
 
-        return this.cursor >= this.events.length;
+            events.push({ p: [tx, ty], time: turnOnTime, dur: turnOffTime - turnOnTime, color, mode: 'instant' });
+        }
     }
+    return events;
 }

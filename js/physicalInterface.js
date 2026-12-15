@@ -37,17 +37,13 @@ export function getActiveDeviceProfile() {
 /**
  * Queues a colour for one LED; flushPhysicalColors() sends the queue. A newer
  * colour for the same LED replaces the queued one.
- * @param {object|number} colorObj - The color object or velocity code.
+ * @param {number|null} velocity - MIDI velocity from getLpColor (null: nothing to send).
  * @param {number[]} p - [x, y] coordinates.
  */
-export function setPhysicalColor(colorObj, p) {
-    if (!activeProfile || colorObj === null || colorObj === undefined) return;
+export function setPhysicalColor(velocity, p) {
+    if (!activeProfile || typeof velocity !== 'number') return;
 
-    const x = p[0];
-    const y = p[1];
-    const vel = typeof colorObj === 'number' ? colorObj : (colorObj?.code !== undefined ? colorObj.code : 0);
-
-    const msg = activeProfile.buildColorMessage(x, y, vel);
+    const msg = activeProfile.buildColorMessage(p[0], p[1], velocity);
     if (!msg || !activeProfile.midiOut) return;
 
     pendingUpdates.set((msg[0] << 8) | msg[1], msg);
@@ -75,10 +71,10 @@ export function flushPhysicalColors() {
 }
 
 /**
- * Utility to get color objects safely mapped for the active controller.
+ * The MIDI velocity of a colour on the connected Launchpad.
  * @param {string} colorName - e.g. 'red', 'green', 'amber', 'yellow', 'orange', 'blue', etc.
- * @param {string} [level] - 'full', 'medium', 'low'.
- * @returns {object|null}
+ * @param {string} [level] - 'full' (default), 'medium', 'low'.
+ * @returns {number|null} Null when no Launchpad is connected.
  */
 export function getLpColor(colorName, level = null) {
     if (!activeProfile) return null;
@@ -89,7 +85,7 @@ export function getLpColor(colorName, level = null) {
     }
 
     const color = activeProfile.getColor(colorName, level);
-    if (!color) return null;
+    if (color === null) return null;
 
     colorCache.set(cacheKey, color);
     return color;

@@ -13,7 +13,7 @@ import {
     applySkin,
     applyVisualizer
 } from '../appearance.js';
-import { createDefaultAppearance, isFileAsset } from '../appearanceModel.js';
+import { isFileAsset } from '../appearanceModel.js';
 import {
     CATALOG_SKINS_PATH,
     CATALOG_VIDEOS_PATH,
@@ -56,48 +56,21 @@ function ensureThemeSelectOptions() {
 }
 
 /**
- * Canonical appearance of the current draft. `rotation`/`size` stay `null` when
- * the draft does not override them, so the user's personal preference is kept.
+ * The draft's canonical appearance. `rotation`/`size` stay `null` when the
+ * draft does not override them, so the user's personal preference is kept.
+ * The previews below run only from the Studio's change handler, i.e. while a
+ * draft is open in the editor.
  * @returns {object}
  */
-function getDraftAppearance() {
-    return creatorSession.getDraft()?.appearance || createDefaultAppearance();
-}
-
-function previewDraftBackground() {
-    if (!creatorSession.getDraft() || !creatorSession.isEditorActive()) return;
-    applyBackground(getDraftAppearance().background);
-}
-
-function previewDraftSkin() {
-    if (!creatorSession.getDraft() || !creatorSession.isEditorActive()) return;
-    applySkin(getDraftAppearance().skin);
-}
-
-function previewDraftIcon() {
-    if (!creatorSession.getDraft() || !creatorSession.isEditorActive()) return;
-    applyIcon(getDraftAppearance().icon);
-}
-
-function previewDraftVisualizer() {
-    if (!creatorSession.getDraft() || !creatorSession.isEditorActive()) return;
-    applyVisualizer(getDraftAppearance().visualizer);
-}
-
-function previewDraftLayout() {
-    if (!creatorSession.getDraft() || !creatorSession.isEditorActive()) return;
-    const { rotation, size } = getDraftAppearance();
-    applyLayout(rotation, size);
-}
+const draftAppearance = () => creatorSession.getDraft().appearance;
 
 /**
- * Applies the whole draft appearance and is used when opening or importing a
- * draft. Live input handlers use the per-aspect helpers above so that changing
+ * Applies the whole draft appearance, when a draft is opened or imported.
+ * Theme edits use the per-aspect THEME_PREVIEWS instead, so that changing
  * rotation or a colour does not rebuild the background media element.
  */
 export function previewDraftAppearance() {
-    if (!creatorSession.getDraft() || !creatorSession.isEditorActive()) return;
-    applyAppearance(getDraftAppearance());
+    applyAppearance(draftAppearance());
 }
 
 /**
@@ -167,11 +140,11 @@ export function renderThemeView() {
 }
 
 export const THEME_PREVIEWS = {
-    background: previewDraftBackground,
-    skin: previewDraftSkin,
-    icon: previewDraftIcon,
-    visualizer: previewDraftVisualizer,
-    layout: previewDraftLayout
+    background: () => applyBackground(draftAppearance().background),
+    skin: () => applySkin(draftAppearance().skin),
+    icon: () => applyIcon(draftAppearance().icon),
+    visualizer: () => applyVisualizer(draftAppearance().visualizer),
+    layout: () => applyLayout(draftAppearance().rotation, draftAppearance().size)
 };
 
 /**

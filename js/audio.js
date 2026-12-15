@@ -120,27 +120,26 @@ class AudioEngine {
     /**
      * Fetches and decodes a set of sample URLs with bounded concurrency
      * (AUDIO_LOAD_CONCURRENCY), so one slow file never stalls the others.
-     * Each URL is loaded once; failed ones are reported to the user in a single
-     * notification and are simply absent from the result.
+     * Failed URLs are reported to the user in a single notification and are
+     * simply absent from the result.
      *
-     * @param {string[]} urls - Sample URLs (duplicates and empty entries allowed).
+     * @param {string[]} urls - Distinct sample URLs (see collectSoundUrls).
      * @param {function(number, number): void} [onProgress] - Called with (loadedCount, totalCount).
      * @returns {Promise<Map<string, AudioBuffer>>} The decoded buffers by URL.
      */
     async loadBuffers(urls, onProgress = null) {
-        const uniqueUrls = [...new Set(urls.filter(Boolean))];
         const buffersByUrl = new Map();
         let loadedCount = 0;
 
-        onProgress?.(0, uniqueUrls.length);
-        await mapWithConcurrency(uniqueUrls, AUDIO_LOAD_CONCURRENCY, async (url) => {
+        onProgress?.(0, urls.length);
+        await mapWithConcurrency(urls, AUDIO_LOAD_CONCURRENCY, async (url) => {
             const buffer = await this.loadSound(url);
             if (buffer) buffersByUrl.set(url, buffer);
             loadedCount++;
-            onProgress?.(loadedCount, uniqueUrls.length);
+            onProgress?.(loadedCount, urls.length);
         });
 
-        const failed = uniqueUrls.length - buffersByUrl.size;
+        const failed = urls.length - buffersByUrl.size;
         debug(`[AUDIO] Sounds loaded. Success: ${buffersByUrl.size}, Failed: ${failed}`);
         if (failed > 0) {
             showNotification(translate('audio.loadFailures', { count: failed }), 'warning');

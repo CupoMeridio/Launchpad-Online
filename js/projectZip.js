@@ -200,10 +200,18 @@ export function buildPlayableViewProject(projectData, fileMap = new Map()) {
                 ? pad.map(sound => (sound ? toObjectUrl(sound) : sound))
                 : pad))
         }));
-        project.coverImage = toObjectUrl(project.coverImage);
-        project.skinImage = toObjectUrl(project.skinImage);
-        project.iconImage = toObjectUrl(project.iconImage);
-        project.backgroundMedia = toObjectUrl(project.backgroundMedia);
+        // A blob URL has no extension: the file name rides in its fragment, so
+        // the player can still tell an image background or a video icon apart.
+        const toNamedObjectUrl = (path) => {
+            const url = toObjectUrl(path);
+            return url !== path && typeof url === 'string'
+                ? `${url}#${encodeURIComponent(path.split('/').pop())}`
+                : url;
+        };
+        project.coverImage = toNamedObjectUrl(project.coverImage);
+        project.skinImage = toNamedObjectUrl(project.skinImage);
+        project.iconImage = toNamedObjectUrl(project.iconImage);
+        project.backgroundMedia = toNamedObjectUrl(project.backgroundMedia);
 
         return { project, objectUrls: [...urlByPath.values()] };
     } catch (error) {

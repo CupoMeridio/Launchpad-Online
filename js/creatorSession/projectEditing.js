@@ -12,7 +12,6 @@
 import {
     DEFAULT_LIGHT_DURATION_SEC,
     MAX_LIGHT_DURATION_SEC,
-    MAX_PAD_STEPS,
     MIN_LIGHT_DURATION_SEC,
     PROJECT_DIFFICULTIES,
     PROJECT_ORIGINS,
@@ -25,8 +24,7 @@ import {
     setPadStepLightSync,
     setPadStepLightDuration,
     removePadStepSample,
-    assignSampleGuarded,
-    getPadSteps
+    assignPadStepSample
 } from '../projectCreatorModel.js';
 import { normalizeVisualizer } from '../appearanceModel.js';
 import { CreatorSessionCore } from './core.js';
@@ -164,8 +162,8 @@ export class ProjectEditing extends CreatorSessionCore {
     addStep(padIndex = this.activePadIndex) {
         const page = this.getCurrentPage();
         if (!page || padIndex === null) return -1;
-        if (getPadSteps(page, padIndex).length >= MAX_PAD_STEPS) return -1;
         const newStepIndex = addPadStep(page, padIndex);
+        if (newStepIndex === -1) return -1; // MAX_PAD_STEPS reached
         if (padIndex === this.activePadIndex) {
             this.activeStepIndex = newStepIndex;
         }
@@ -193,19 +191,10 @@ export class ProjectEditing extends CreatorSessionCore {
      * @returns {Promise<'assigned'|'failed'|'superseded'|'stale'>}
      */
     async assignStepSample(file, decoder) {
-        const page = this.getCurrentPage();
-        const padIndex = this.activePadIndex;
-        if (!file || !page || padIndex === null) return 'failed';
-
-        const result = await assignSampleGuarded({
-            targetDraft: this.draft,
-            page,
-            padIndex,
-            stepIndex: this.activeStepIndex,
-            file,
-            decoder,
-            getActiveDraft: () => this.draft
-        });
+        const draft = this.draft;
+        const result = await assignPadStepSample(this.getCurrentPage(), this.activePadIndex, this.activeStepIndex, file, decoder);
+        // Another draft opened meanwhile: nothing to re-render or mark modified.
+        if (this.draft !== draft) return 'stale';
         if (result === 'assigned') {
             this.changes.commit({ type: 'pads', field: 'sample' });
         }

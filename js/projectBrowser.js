@@ -18,7 +18,7 @@
  * composition root owns persistence.
  */
 
-import { getTranslation, refreshTranslations, translate } from './i18n.js';
+import { getTranslation, applyTranslations, translate } from './i18n.js';
 import { normalizeTargetDevice, PROJECT_DIFFICULTIES, PROJECT_ORIGINS } from './constants.js';
 import { closeDialog, confirmDialog, isDialogOpen, openDialog } from './dialog.js';
 import { splitProjectName } from './projectCreatorModel.js';
@@ -266,7 +266,7 @@ function renderVideo(entry) {
         frame.setAttribute('data-i18n-title', 'projectBrowser.videoTitle');
         frame.title = 'YouTube video';
         video.appendChild(frame);
-        refreshTranslations();
+        applyTranslations();
         return;
     }
 
@@ -280,7 +280,7 @@ function renderVideo(entry) {
     search.rel = 'noopener noreferrer';
     placeholder.append(message, search);
     video.appendChild(placeholder);
-    refreshTranslations();
+    applyTranslations();
 }
 
 function buildCard(project) {
@@ -587,7 +587,7 @@ export function addProjects(projects, { reveal = false } = {}) {
     if (reveal) resetFilters();
     applyFilters();
     updateStorageBar();
-    refreshTranslations();
+    applyTranslations();
     return cards;
 }
 
@@ -859,7 +859,7 @@ export function initializeProjectBrowser(projects, {
     bindControls();
     applyFilters();
     updateStorageBar();
-    refreshTranslations();
+    applyTranslations();
 }
 
 /** Tells the rest of the app (e.g. the Launchpad top row) that the browser opened or closed. */

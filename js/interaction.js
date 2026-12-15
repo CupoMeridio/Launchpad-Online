@@ -322,7 +322,7 @@ export function initInteraction() {
 export function showActivePage(pageIndex) {
     updatePageButtonHighlight(pageIndex);
     const orange = getLpColor('orange');
-    if (!orange) return; // No Launchpad connected
+    if (orange === null) return; // No Launchpad connected
     const off = getLpColor('off');
     for (let page = 0; page < TOTAL_PAGES; page++) {
         setPhysicalColor(page === pageIndex ? orange : off, [SCENE_BUTTONS_X, page]);

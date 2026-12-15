@@ -33,13 +33,12 @@ const sentToDevice = new Map();
 /** False for a full repaint: every pad is sent. */
 let sendChangesOnly = false;
 
-/** Queues a pad's colour for the hardware, unless it already shows it. */
-function sendPadColor(index, p, lpColor) {
-    if (lpColor === null || lpColor === undefined) return; // No device
-    const code = typeof lpColor === 'number' ? lpColor : lpColor.code;
-    if (sendChangesOnly && sentToDevice.get(index) === code) return;
-    sentToDevice.set(index, code);
-    setPhysicalColor(lpColor, p);
+/** Queues a pad's colour (a MIDI velocity) for the hardware, unless it already shows it. */
+function sendPadColor(index, p, velocity) {
+    if (velocity === null) return; // No device
+    if (sendChangesOnly && sentToDevice.get(index) === velocity) return;
+    sentToDevice.set(index, velocity);
+    setPhysicalColor(velocity, p);
 }
 
 function isAnimationViewOpen() {

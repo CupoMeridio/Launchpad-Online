@@ -7,7 +7,7 @@
  * without third-party dependencies.
  */
 
-import { ProfileRegistry } from './midi-profiles/ProfileRegistry.js';
+import { createDeviceProfile, findLaunchpadPorts } from './midi-profiles/ProfileRegistry.js';
 import { detectModel } from './midi-profiles/modelDetection.js';
 import { getTranslation } from './i18n.js';
 import { showNotification } from './notifications.js';
@@ -134,7 +134,7 @@ async function connectToLaunchpad() {
     setMidiState(MIDI_STATE.CONNECTING);
 
     try {
-        const { input, output, deviceName } = ProfileRegistry.findLaunchpadPorts(
+        const { input, output, deviceName } = findLaunchpadPorts(
             midiAccessRef.inputs.values(),
             midiAccessRef.outputs.values()
         );
@@ -148,14 +148,14 @@ async function connectToLaunchpad() {
 
         // Initialize active profile
         resetLaunchpadState();
-        const profile = ProfileRegistry.getProfile(deviceName, output, input);
+        const profile = createDeviceProfile(deviceName, output, input);
         activeProfile = profile;
         await profile.initialize();
         if (activeProfile !== profile) return; // disposed meanwhile (page hidden, unplugged)
 
         // Connect physical interface system
         setDeviceProfile(activeProfile);
-        setDetectedHardwareModel(ProfileRegistry.getModelType(deviceName));
+        setDetectedHardwareModel(profile.modelType);
         debug(`[MIDI] ${activeProfile.name} connected`);
 
         // Transition to CONNECTED state

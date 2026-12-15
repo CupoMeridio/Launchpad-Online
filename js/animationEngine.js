@@ -100,7 +100,7 @@ class FadeSystem {
         let state = this.activeFades.get(key);
 
         if (!state) {
-            state = this.pool.pop() || { p: null, color: '', start: 0, dur: 0, mode: 'standard', base: null, off: null, config: null };
+            state = this.pool.pop() || { p: null, color: '', start: 0, dur: 0, mode: 'standard', config: null };
             this.activeFades.set(key, state);
         }
 
@@ -111,8 +111,6 @@ class FadeSystem {
         state.mode = mode;
         state.config = config;
 
-        state.base = getLpColor(colorName);
-        state.off = getLpColor('off');
 
         // Paint at once, whatever the mode. A fade shorter than a frame (e.g. a
         // snake step synced to a short sample) would otherwise be over before the
@@ -169,7 +167,7 @@ class FadeSystem {
             return;
         }
         setWebColor(state.color, state.p, LED_LEVELS.full);
-        setPhysicalColor(state.base?.full, state.p);
+        setPhysicalColor(getLpColor(state.color), state.p);
     }
 
     /** Steady: one colour at a fixed level for the whole duration (custom animation frames). */
@@ -192,14 +190,13 @@ class FadeSystem {
         }
         const level = FADE_PHASE_LEVELS[phase];
         setWebColor(state.color, state.p, LED_LEVELS[level]);
-        // Colours without brightness levels (e.g. some RGB entries) are a single value.
-        setPhysicalColor(state.base?.[level] || state.base, state.p);
+        setPhysicalColor(getLpColor(state.color, level), state.p);
     }
 
     /** Turns the pad off and releases the fade. */
     _finish(key, state) {
         setWebColor('off', state.p);
-        setPhysicalColor(state.off, state.p);
+        setPhysicalColor(getLpColor('off'), state.p);
         this._recycle(key, state);
     }
 

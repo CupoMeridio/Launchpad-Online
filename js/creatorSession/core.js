@@ -58,7 +58,10 @@ export class CreatorSessionCore {
             notify: change => this.#notify(change),
             commit: change => this.#commit(change)
         });
-        this.reset();
+        // Only ever increases, across sessions too: an import started in a
+        // session that was closed must never match an id of a later one.
+        this.activeImportId = 0;
+        this.#resetCore();
     }
 
     // ------------------------------------------------------------------------
@@ -116,7 +119,17 @@ export class CreatorSessionCore {
     // Lifecycle
     // ------------------------------------------------------------------------
 
+    /**
+     * Clears the session. Each editing layer extends it to clear its own state,
+     * so this layer never depends on the ones built on top of it.
+     */
     reset() {
+        this.#resetCore();
+    }
+
+    // Also called by the constructor: a constructor must not call methods that
+    // subclasses override, since they would run before the subclass is set up.
+    #resetCore() {
         this.draft = null;
         this.editorActive = false;
         this.activePageIndex = 0;
@@ -126,12 +139,6 @@ export class CreatorSessionCore {
         this.activeCreatorView = 'pads';
         this.activeLightCategory = 'all';
         this.pendingTextAnimation = null;
-        this.activeMomentaryPreview = null;
-        this.activeImportId = 0;
-        // Implemented by the AnimationEditing layer: the editor's animation
-        // selection and drawing tools are part of the session state too.
-        this.resetAnimationEditor();
-        this.resetAnimationTools();
     }
 
     open(initialDraft = null) {
@@ -140,7 +147,6 @@ export class CreatorSessionCore {
         this.draft = initialDraft || createDraft();
         this.editorActive = true;
         this.activePadIndex = 0;
-        this.resetAnimationEditor(this.draft.animations?.[0]?.id ?? null);
         this.changes.notify({ type: 'draft' });
     }
 
@@ -188,10 +194,6 @@ export class CreatorSessionCore {
     /** Starts a new import; any earlier one becomes stale. @returns {number} */
     nextImportId() {
         return ++this.activeImportId;
-    }
-
-    getActiveImportId() {
-        return this.activeImportId;
     }
 
     /**
@@ -339,15 +341,6 @@ export class CreatorSessionCore {
     setPendingTextAnimation(pending) {
         this.pendingTextAnimation = pending;
         this.changes.notify({ type: 'lightPicker' });
-    }
-
-    /** Transient preview bookkeeping (not editor state): never notified. */
-    getActiveMomentaryPreview() {
-        return this.activeMomentaryPreview;
-    }
-
-    setActiveMomentaryPreview(preview) {
-        this.activeMomentaryPreview = preview;
     }
 
     // ------------------------------------------------------------------------

@@ -5,10 +5,16 @@
  */
 
 import { syncInputSlider } from './formControls.js';
-import { CATALOG_VIDEOS_PATH, toCatalogName } from './constants.js';
+import { CATALOG_VIDEOS_PATH, getMediaKind, toCatalogName } from './constants.js';
 import { logger } from './logger.js';
 
 let currentBackgroundEl = null;
+/**
+ * Blob URL created here for an uploaded file. Only this one is revoked: a blob
+ * URL received as a string (e.g. an imported project's background) belongs to
+ * whoever created it, which may apply it again later.
+ */
+let ownedBackgroundUrl = null;
 
 const MEDIA_EFFECT_DEFAULTS = {
     opacity: 0,
@@ -42,18 +48,6 @@ function updateVideoControlsVisibility() {
     videoControls.classList.toggle('visible', isMediaActive && mediaControlsPanelVisible);
 }
 
-function isImageSource(source, file) {
-    if (file && typeof file.type === 'string') {
-        if (file.type.startsWith('image/')) return true;
-        if (file.type.startsWith('video/')) return false;
-    }
-    const str = (typeof source === 'string') ? source : (file?.name || '');
-    const clean = str.split('?')[0].split('#')[0].toLowerCase();
-    if (/\.(jpe?g|png|gif|webp|bmp|svg|avif)$/i.test(clean)) return true;
-    if (clean.startsWith('data:image/')) return true;
-    return false;
-}
-
 /**
  * Sets a background video or image.
  * @param {string|File|Blob|null} mediaFile - The media file name, path, Blob, or `null` to remove it.
@@ -85,20 +79,17 @@ export function setBackgroundMedia(mediaFile) {
     }
 
     return new Promise((resolve) => {
-        let isImage = false;
+        // Anything not recognisably an image is played as a video.
+        const isImage = getMediaKind(mediaFile) === 'image';
         let mediaSrc = '';
 
         if (typeof mediaFile === 'object' && mediaFile !== null) {
-            isImage = isImageSource('', mediaFile);
             mediaSrc = URL.createObjectURL(mediaFile);
+            ownedBackgroundUrl = mediaSrc;
         } else if (typeof mediaFile === 'string') {
-            isImage = isImageSource(mediaFile);
             mediaSrc = (mediaFile.includes('/') || mediaFile.startsWith('blob:') || mediaFile.startsWith('data:'))
                 ? mediaFile
                 : `${CATALOG_VIDEOS_PATH}${mediaFile}`;
-            if (!mediaSrc.startsWith('blob:') && !mediaSrc.startsWith('data:')) {
-                mediaSrc = `${mediaSrc}?t=${Date.now()}`;
-            }
         }
 
         let mediaEl;
@@ -208,14 +199,12 @@ export function initializeBackgroundControls() {
 }
 
 /**
- * Removes the current background element and revokes its blob URL if present,
- * preventing memory leaks from repeated file uploads.
+ * Removes the current background element and releases the blob URL of an
+ * uploaded file, preventing memory leaks from repeated uploads.
  */
 function removeExistingBackground() {
-    // Revoke any blob URL previously created via createObjectURL
-    if (currentBackgroundEl && currentBackgroundEl.src && currentBackgroundEl.src.startsWith('blob:')) {
-        URL.revokeObjectURL(currentBackgroundEl.src);
-    }
+    if (ownedBackgroundUrl) URL.revokeObjectURL(ownedBackgroundUrl);
+    ownedBackgroundUrl = null;
     const existingMedia = document.querySelectorAll('.background-media');
     existingMedia.forEach(el => el.remove());
 }

@@ -32,7 +32,7 @@ const { commitProject, setCurrentPage, getCurrentPage } = await import('../js/pr
 const { normalizeProjectData } = await import('../js/projectModel.js');
 const { audioEngine } = await import('../js/audio.js');
 const { getActiveDeviceProfile } = await import('../js/physicalInterface.js');
-const { LaunchpadRGB } = await import('../js/midi-profiles/LaunchpadRGB.js');
+const { createDeviceProfile } = await import('../js/midi-profiles/ProfileRegistry.js');
 
 // A two-page project whose pads all have a (fake) sample.
 const pads = Array.from({ length: 64 }, (_, i) => [`s${i}.wav`]);
@@ -128,7 +128,7 @@ test('left-column buttons (Pro MK3) forward their row on press only, and never p
     // The connected Launchpad S has no left column: read the messages as a Pro MK3 would.
     const profile = getActiveDeviceProfile();
     const parse = profile.parseMessage;
-    const proMk3 = new LaunchpadRGB(null, null, 'Launchpad Pro MK3');
+    const proMk3 = createDeviceProfile('Launchpad Pro MK3', null, null);
     profile.parseMessage = msg => proMk3.parseMessage(msg);
     t.after(() => { profile.parseMessage = parse; });
     played.length = 0;

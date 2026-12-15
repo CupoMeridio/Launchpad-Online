@@ -163,3 +163,20 @@ test('a Launchpad announcing several ports at once is set up only once', () => {
         console.log('SCENARIO_OK');
     `);
 });
+
+test('a connected Launchpad sets the layout the virtual Launchpad shows', () => {
+    runScenario(`
+        const { getEffectiveModel } = await import('./js/launchpadView.js');
+        await initMidi();
+        const input = { id: 'in', name: 'Launchpad Mini MK3 MIDI', type: 'input', state: 'connected', onmidimessage: null };
+        const output = { id: 'out', name: 'Launchpad Mini MK3 MIDI', type: 'output', state: 'connected', send() {} };
+        accesses[0].inputs.set(input.id, input);
+        accesses[0].outputs.set(output.id, output);
+
+        accesses[0].onstatechange({ port: input });
+        await new Promise(resolve => setTimeout(resolve, 50));
+
+        assert.equal(getEffectiveModel(), 'mk3');
+        console.log('SCENARIO_OK');
+    `);
+});

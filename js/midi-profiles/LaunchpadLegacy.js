@@ -20,16 +20,16 @@ export class LaunchpadLegacy extends DeviceProfile {
      * @param {string} [name]
      */
     constructor(outputPort, inputPort, name = 'Launchpad Legacy (Mk1/S/Mini)') {
-        super(outputPort, inputPort, name, 'legacy');
+        super(outputPort, inputPort, name, 'legacy', 'classic');
 
-        // Bicolor palette: { code, full, medium, low }
+        // Bicolor palette: MIDI velocity per brightness level
         this.colorPalette = {
-            'off': { code: 0, full: { code: 0 }, medium: { code: 0 }, low: { code: 0 } },
-            'red': { code: 3, full: { code: 3 }, medium: { code: 2 }, low: { code: 1 } },
-            'green': { code: 48, full: { code: 48 }, medium: { code: 32 }, low: { code: 16 } },
-            'amber': { code: 51, full: { code: 51 }, medium: { code: 34 }, low: { code: 17 } },
-            'yellow': { code: 50, full: { code: 50 }, medium: { code: 33 }, low: { code: 17 } },
-            'orange': { code: 35, full: { code: 35 }, medium: { code: 19 }, low: { code: 18 } }
+            'off': { full: 0, medium: 0, low: 0 },
+            'red': { full: 3, medium: 2, low: 1 },
+            'green': { full: 48, medium: 32, low: 16 },
+            'amber': { full: 51, medium: 34, low: 17 },
+            'yellow': { full: 50, medium: 33, low: 17 },
+            'orange': { full: 35, medium: 19, low: 18 }
         };
 
         // Fallback substitutions for colors not physically available on bi-color LEDs
@@ -107,7 +107,8 @@ export class LaunchpadLegacy extends DeviceProfile {
     }
 
     /**
-     * Resolves color descriptor with fallback.
+     * Brightness levels of a colour, replaced by the closest bicolor one
+     * (amber when unknown) since these LEDs only mix red and green.
      * @param {string} colorName
      */
     resolveColorBase(colorName) {

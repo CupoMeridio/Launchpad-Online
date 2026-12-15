@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { 
     buildProjectExport, 
-    createProjectId, 
     createProjectPage, 
     createDraft,
     createDraftStep,
@@ -24,7 +23,7 @@ test('creates a project with schema-compatible pages and stable sample paths', (
     getPadSteps(firstPage, 0)[0].light = 'fade_red';
     const result = buildProjectExport({ name: 'Città Test', pages: [firstPage, createProjectPage(2)] });
 
-    assert.equal(result.folderName, 'citta-test');
+    assert.equal(result.id, 'citta-test');
     assert.equal(result.project.id, 'citta-test');
     assert.equal(result.project.targetDevice, 'universal');
     assert.equal(Object.hasOwn(result.project, 'bpm'), false);
@@ -54,9 +53,10 @@ test('rejects invalid project names, page counts, and page slots', () => {
     assert.throws(() => buildProjectExport({ name: 'Bad page', pages: [{ name: 'Page 1', padSteps: [] }] }), /64 pad slots/);
 });
 
-test('creates filesystem-safe identifiers', () => {
-    assert.equal(createProjectId('  Virtual Riot / Idols!  '), 'virtual-riot-idols');
-    assert.equal(createProjectId('!!!'), 'project');
+test('the project id is a filesystem-safe form of its name', () => {
+    const idOf = name => buildProjectExport({ name, pages: [createProjectPage(1)] }).id;
+    assert.equal(idOf('  Virtual Riot / Idols!  '), 'virtual-riot-idols');
+    assert.equal(idOf('!!!'), 'project');
 });
 
 test('resolves synchronized and manual light durations', () => {
@@ -450,20 +450,28 @@ test('catalog assets are exported as canonical app paths and survive a zip round
     assert.equal(imported.appearance.skin, 'assets/images/launchpad covers/black_bg_blue_squares_tl.png');
 });
 
-test('draft device check counts RGB-only lights on legacy targets, like the exported project', async () => {
+test('draft device check counts RGB-only lights on legacy targets', async () => {
     const { checkDraftDeviceConsistency } = await import('../js/projectCreatorModel.js');
-    const { checkProjectDeviceConsistency } = await import('../js/projectValidator.js');
 
     const draft = createDraft('Legacy Target', null, { targetDevice: 'legacy' });
     getPadSteps(draft.pages[0], 0)[0].light = 'fade_white';   // RGB-only colour
     getPadSteps(draft.pages[0], 1)[0].light = 'fade_red';     // available on legacy
     getPadSteps(draft.pages[0], 2).push(createDraftStep({ light: 'fade_white' }));
+    assert.equal(checkDraftDeviceConsistency(draft), 2);
 
-    assert.deepEqual(checkDraftDeviceConsistency(draft), { rgbLightCount: 2 });
-    assert.deepEqual(checkProjectDeviceConsistency(buildProjectExport(draft).project), { rgbLightCount: 2 });
+    // Custom animations count when one of their frames uses an RGB-only colour.
+    draft.animations = [
+        { id: 'blue', name: 'Blue', playback: 'once', frames: [{ duration: 100, pads: { '0,0': { color: 'blue', level: 'full' } } }] },
+        { id: 'red', name: 'Red', playback: 'once', frames: [{ duration: 100, pads: { '0,0': { color: 'red', level: 'full' } } }] }
+    ];
+    getPadSteps(draft.pages[0], 3)[0].light = 'custom:blue';
+    getPadSteps(draft.pages[0], 4)[0].light = 'custom:red';
+    assert.equal(checkDraftDeviceConsistency(draft), 3);
 
-    draft.targetDevice = 'rgb';
-    assert.deepEqual(checkDraftDeviceConsistency(draft), { rgbLightCount: 0 });
+    for (const targetDevice of ['rgb', 'universal']) {
+        draft.targetDevice = targetDevice;
+        assert.equal(checkDraftDeviceConsistency(draft), 0, targetDevice);
+    }
 });
 
 test('custom animations survive a zip round trip and stay referenced by their pads', async () => {

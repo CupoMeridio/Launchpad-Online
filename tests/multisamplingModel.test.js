@@ -35,9 +35,9 @@ test('multisampling model manages pad step addition and removal within limits', 
     steps = getPadSteps(page, 0);
     assert.equal(steps.length, MAX_PAD_STEPS);
 
-    // Exceeding MAX_PAD_STEPS is capped
+    // Exceeding MAX_PAD_STEPS adds nothing
     const extraIndex = addPadStep(page, 0);
-    assert.equal(extraIndex, MAX_PAD_STEPS - 1);
+    assert.equal(extraIndex, -1, 'a full pad reports that no step was added');
     assert.equal(getPadSteps(page, 0).length, MAX_PAD_STEPS);
 
     // Cannot remove when down to 1 step
@@ -249,4 +249,12 @@ test('removing a step while its decode is in-flight returns superseded and does 
     const remainingSteps = getPadSteps(page, 0);
     assert.equal(remainingSteps.length, 1);
     assert.equal(remainingSteps[0].sample, null);
+});
+
+test('getPadSteps only reads: a missing page or pad gives no steps and creates none', () => {
+    const page = { name: 'Page 1' };
+    assert.deepEqual(getPadSteps(page, 3), []);
+    assert.deepEqual(page, { name: 'Page 1' }, 'the page is left as it was');
+    assert.deepEqual(getPadSteps(null, 0), []);
+    assert.equal(getPadSteps(createProjectPage(1), 63).length, 1, 'every pad of a draft page has a step');
 });
