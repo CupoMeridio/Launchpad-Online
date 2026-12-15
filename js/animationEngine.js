@@ -5,11 +5,7 @@
  */
 
 import { setWebColor, getWebColor, LED_LEVELS } from './webInterface.js';
-import { setPhysicalColor, getLpColor, flushPhysicalColors } from './physicalInterface.js';
-
-// Only the physical flush needs to be re-exported (used by lights.js);
-// the other color helpers are imported directly from their source modules.
-export { flushPhysicalColors };
+import { setPhysicalColor, getLpColor } from './physicalInterface.js';
 
 /**
  * Handles delayed callbacks without creating new object instances for every call.
@@ -84,15 +80,14 @@ function fadePhase(elapsed, duration) {
  */
 class FadeSystem {
     constructor() {
-        // Map allows sparse storage (only active pads) without iterating 100 empty slots
-        // Key: Pad ID/Index (string or number), Value: FadeState object
+        // Only the pads fading now. Key: "x,y", value: FadeState object.
         this.activeFades = new Map();
         this.pool = []; // Reuse state objects
     }
 
     /**
      * Start a fade on a specific pad.
-     * @param {Object} p - The pad element (HTML Node) or [x, y] coordinates.
+     * @param {[number, number]} p - The pad's [x, y] coordinates.
      * @param {string} colorName - Color name key.
      * @param {number} duration - Total duration in ms.
      * @param {string} mode - 'standard', 'instant', 'multi' or 'steady'.
@@ -100,7 +95,7 @@ class FadeSystem {
      *   `start` is the scheduled start time (defaults to now), so late ticks do not delay frames.
      */
     add(p, colorName, duration, mode = 'standard', config = null) {
-        const key = Array.isArray(p) ? `${p[0]},${p[1]}` : p;
+        const key = `${p[0]},${p[1]}`;
 
         let state = this.activeFades.get(key);
 

@@ -1,10 +1,8 @@
 import { audioEngine } from './audio.js';
 import { syncInputSlider } from './formControls.js';
-import * as VisualizerManager from './visualizerManager.js';
-import { registerListener } from './eventCleanup.js';
-import { debug } from './logger.js';
 
-let visualizerControlsInitialized = false; // Prevent duplicate listener registration
+/** The visualizer these controls drive (set by initializeVisualizerControls). */
+let visualizer = null;
 
 const show = (element, visible) => {
     if (element) element.style.display = visible ? 'block' : 'none';
@@ -54,7 +52,7 @@ function initSmoothingControl() {
         min: 0,
         max: 0.95,
         isFloat: true,
-        onChange: (value) => VisualizerManager.setSmoothing(value)
+        onChange: (value) => visualizer.setSmoothing(value)
     });
 }
 
@@ -68,15 +66,15 @@ function initColorControls() {
     // Without a gradient both ends use the first colour.
     const updateColors = () => {
         const color1 = color1Picker.value;
-        VisualizerManager.setColors(color1, enableGradientCheckbox.checked ? color2Picker.value : color1);
+        visualizer.setColors(color1, enableGradientCheckbox.checked ? color2Picker.value : color1);
     };
 
-    registerListener(enableGradientCheckbox, 'change', () => {
+    enableGradientCheckbox.addEventListener('change', () => {
         show(gradientControls, enableGradientCheckbox.checked);
         updateColors();
     });
-    registerListener(color1Picker, 'input', updateColors);
-    registerListener(color2Picker, 'input', updateColors);
+    color1Picker.addEventListener('input', updateColors);
+    color2Picker.addEventListener('input', updateColors);
 
     show(gradientControls, enableGradientCheckbox.checked);
     updateColors();
@@ -85,10 +83,10 @@ function initColorControls() {
 function initGradientDirectionControl() {
     const gradientDirection = document.getElementById('gradient-direction');
     if (!gradientDirection) return;
-    registerListener(gradientDirection, 'change', function () {
-        VisualizerManager.setGradientDirection(this.value);
+    gradientDirection.addEventListener('change', function () {
+        visualizer.setGradientDirection(this.value);
     });
-    VisualizerManager.setGradientDirection(gradientDirection.value);
+    visualizer.setGradientDirection(gradientDirection.value);
 }
 
 function initAlphaControl() {
@@ -100,9 +98,9 @@ function initAlphaControl() {
         min: 0,
         max: 1,
         isFloat: true,
-        onChange: (value) => VisualizerManager.setAlpha(value)
+        onChange: (value) => visualizer.setAlpha(value)
     });
-    VisualizerManager.setAlpha(alphaSlider.value);
+    visualizer.setAlpha(alphaSlider.value);
 }
 
 function initSymmetryControls() {
@@ -113,12 +111,12 @@ function initSymmetryControls() {
 
     const applySymmetry = () => {
         const enabled = !!symmetricCheckbox.checked;
-        VisualizerManager.setSymmetric(enabled);
-        VisualizerManager.setSymmetryReverse(symmetricModeSelect.value === 'reverse');
+        visualizer.setSymmetric(enabled);
+        visualizer.setSymmetryReverse(symmetricModeSelect.value === 'reverse');
         show(symmetricMode, enabled);
     };
-    registerListener(symmetricCheckbox, 'change', applySymmetry);
-    registerListener(symmetricModeSelect, 'change', applySymmetry);
+    symmetricCheckbox.addEventListener('change', applySymmetry);
+    symmetricModeSelect.addEventListener('change', applySymmetry);
     applySymmetry();
 }
 
@@ -130,20 +128,20 @@ function initBassPulseControls() {
 
     const applyBassPulse = () => {
         const enabled = !!bassPulseToggle.checked;
-        VisualizerManager.setBassPulse(enabled);
+        visualizer.setBassPulse(enabled);
         show(bassThresholdControls, enabled);
     };
-    registerListener(bassPulseToggle, 'change', applyBassPulse);
+    bassPulseToggle.addEventListener('change', applyBassPulse);
     syncInputSlider({
         sliderId: 'bass-threshold-slider',
         inputId: 'bass-threshold-input',
         min: 0,
         max: 255,
-        onChange: (value) => VisualizerManager.setBassThreshold(value)
+        onChange: (value) => visualizer.setBassThreshold(value)
     });
 
     applyBassPulse();
-    VisualizerManager.setBassThreshold(parseInt(bassThresholdSlider.value, 10));
+    visualizer.setBassThreshold(parseInt(bassThresholdSlider.value, 10));
 }
 
 /**
@@ -153,34 +151,31 @@ function initBassPulseControls() {
 function initModeMenu() {
     const menu = document.getElementById('visualizer-menu');
 
-    registerListener(window, 'visualizer:mode', (e) => {
+    window.addEventListener('visualizer:mode', (e) => {
         updateControlsVisibility(e.detail?.mode);
         if (menu) highlightModeOption(menu, e.detail?.mode);
     });
 
-    const initialMode = VisualizerManager.getVisualizer()?.mode || 'off';
+    const initialMode = visualizer.mode;
     updateControlsVisibility(initialMode);
     if (!menu) return;
 
     menu.querySelectorAll('.menu-option[data-mode]').forEach(btn => {
-        registerListener(btn, 'click', () => {
+        btn.addEventListener('click', () => {
             if (btn.classList.contains('selected')) return;
-            VisualizerManager.setMode(btn.dataset.mode);
+            visualizer.setMode(btn.dataset.mode);
         });
     });
     highlightModeOption(menu, initialMode);
 }
 
 /**
- * Initializes all controls for the visualizer.
- * Only initializes once to prevent duplicate listeners.
+ * Wires the visualizer settings panel to the visualizer, once it exists (it
+ * needs the AnalyserNode, so app.js calls this right after creating it).
+ * @param {import('./visualizer.js').Visualizer} instance
  */
-export function initializeVisualizerControls() {
-    if (visualizerControlsInitialized) {
-        debug("[VisualizerControls] Already initialized, skipping duplicate setup");
-        return;
-    }
-    visualizerControlsInitialized = true;
+export function initializeVisualizerControls(instance) {
+    visualizer = instance;
 
     initSmoothingControl();
     initColorControls();

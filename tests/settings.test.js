@@ -104,6 +104,9 @@ test('settings: accent color getters, setters, and validation', async (t) => {
     assert.equal(setAccentColorSetting('red'), false);
     assert.equal(setAccentColorSetting('#123'), false);
     assert.equal(getAccentColorSetting(), '#ff0055');
+    globalThis.localStorage.setItem(SETTINGS_KEYS.ACCENT_COLOR, 'not-a-colour'); // e.g. edited by hand
+    assert.equal(getAccentColorSetting(), DEFAULT_UI_ACCENT);
+    setAccentColorSetting('#ff0055');
 
     // Reset accent color
     assert.equal(setAccentColorSetting(null), true);
@@ -127,6 +130,11 @@ test('settings: rotation bounds clamping and resetting', async (t) => {
     assert.equal(getRotationSetting(), 360);
     setRotationSetting(-45);
     assert.equal(getRotationSetting(), 0);
+
+    // Not a number: ignored, the saved value stays
+    assert.equal(setRotationSetting('abc'), false);
+    assert.equal(getRotationSetting(), 0);
+    assert.equal(globalThis.localStorage.getItem(SETTINGS_KEYS.ROTATION), '0');
 
     // Null removes stored setting and reverts to default
     setRotationSetting(null);
@@ -164,13 +172,14 @@ test('settings: model preference validation against allowed list', async (t) => 
         globalThis.localStorage = originalStorage;
     });
 
-    assert.equal(getModelPreferenceSetting(), 'auto');
+    const models = ['auto', 'classic', 'mk3', 'pro', 'pro-mk3'];
+    assert.equal(getModelPreferenceSetting(models), 'auto');
     setModelPreferenceSetting('mk3');
-    assert.equal(getModelPreferenceSetting(), 'mk3');
+    assert.equal(getModelPreferenceSetting(models), 'mk3');
 
     // Arbitrary model not in allowed list falls back to auto
     setModelPreferenceSetting('non-existent-model');
-    assert.equal(getModelPreferenceSetting(), 'auto');
+    assert.equal(getModelPreferenceSetting(models), 'auto');
 });
 
 test('settings: panel width clamp and bounds checking', async (t) => {

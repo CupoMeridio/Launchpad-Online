@@ -37,7 +37,7 @@ export function createPathResolver(configPath) {
 
 /**
  * @typedef {object} RuntimeProject
- * @property {object} project - The validated project JSON (with `configPath`).
+ * @property {object} project - The validated project JSON.
  * @property {PadStep[][][]} pages - `pages[pageIndex][padIndex]` is the pad's step list.
  * @property {object} appearance - Normalized appearance (see appearanceModel.js).
  * @property {object[]} animations - The project's custom light animations (see customAnimationModel.js).

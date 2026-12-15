@@ -37,7 +37,6 @@ import { initInteraction, setTopRowHandlers } from './interaction.js';
 import { handleLeftColumnPress, handleTopRowPress, syncTopRowLights } from './topRowControls.js';
 import { stopAnimationLoop, startAnimationLoop } from './lights.js';
 import { setVisualizer } from './visualizerManager.js';
-import { registerListener, removeListener } from './eventCleanup.js';
 import { initVisibilityManager, onVisibilityChange } from './visibilityManager.js';
 import { initLaunchpadView } from './launchpadView.js';
 import { loadStaticCatalog } from './staticCatalog.js';
@@ -62,8 +61,8 @@ function initCoreUi() {
     });
     initLaunchpadView();
     setTopRowHandlers({ press: handleTopRowPress, pressLeft: handleLeftColumnPress, sync: syncTopRowLights });
-    registerListener(window, 'project-browser-change', syncTopRowLights);
-    registerListener(window, 'sidebar-change', syncTopRowLights);
+    window.addEventListener('project-browser-change', syncTopRowLights);
+    window.addEventListener('sidebar-change', syncTopRowLights);
     syncTopRowLights();
     initializeBackgroundControls();
 
@@ -75,12 +74,6 @@ function initCoreUi() {
             logger.error('[App] Failed to load Studio Creator module:', error);
             showNotification(getTranslation('creator.loadError'), 'error');
         }
-    });
-
-    // Reflect dropdowns that start open in the markup on their toggle buttons.
-    document.querySelectorAll('.menu-dropdown.open').forEach(dropdown => {
-        const toggleButton = dropdown.closest('.menu-item')?.querySelector('.menu-toggle');
-        if (toggleButton) toggleButton.classList.add('active');
     });
 }
 
@@ -106,7 +99,7 @@ async function openProjectFromBrowser(project, card) {
     }
 
     // The loader owns the URLs and revokes them when the load does not commit.
-    await loadProjectFromObject(built.project, card, null, built.objectUrls);
+    await loadProjectFromObject(built.project, card, built.objectUrls);
 }
 
 /**
@@ -119,7 +112,7 @@ async function openProjectFromBrowser(project, card) {
  * @returns {Promise<boolean>}
  */
 async function importProjectFromBrowser(project, objectUrls, archive) {
-    const loaded = await loadProjectFromObject(project, null, null, objectUrls);
+    const loaded = await loadProjectFromObject(project, null, objectUrls);
     if (loaded === false) return false;
 
     const { record, persisted } = await persistImportedProject(archive);
@@ -231,7 +224,7 @@ function initAnimationLifecycle() {
             stopAnimationLoop();
         }
     });
-    registerListener(window, 'beforeunload', stopAnimationLoop);
+    window.addEventListener('beforeunload', stopAnimationLoop);
 }
 
 /**
@@ -243,7 +236,7 @@ async function initAudioEngine() {
         await audioEngine.init();
         return true;
     } catch (error) {
-        logger.error('[App] Audio initialization failed:', audioEngine.getInitError() || error);
+        logger.error('[App] Audio initialization failed:', error);
         showNotification(getTranslation('audio.initError'), 'error');
         return false;
     }
@@ -261,7 +254,7 @@ function initVisualizer() {
         );
         visualizer.draw();
         setVisualizer(visualizer);
-        initializeVisualizerControls();
+        initializeVisualizerControls(visualizer);
     } catch (error) {
         logger.error('[App] Unable to initialize visualizer:', error);
     }
@@ -318,8 +311,8 @@ function initFirstInteractionUnlock(catalogPromise) {
         overlay?.classList.add('hidden');
 
         if (audioUnlocked) {
-            removeListener(document, 'click', handleGesture);
-            removeListener(document, 'touchstart', handleGesture);
+            document.removeEventListener('click', handleGesture);
+            document.removeEventListener('touchstart', handleGesture);
             initVisualizer();
         }
 
@@ -329,8 +322,8 @@ function initFirstInteractionUnlock(catalogPromise) {
         }
     };
 
-    registerListener(document, 'click', handleGesture);
-    registerListener(document, 'touchstart', handleGesture);
+    document.addEventListener('click', handleGesture);
+    document.addEventListener('touchstart', handleGesture);
 }
 
 function registerServiceWorker() {
@@ -347,7 +340,7 @@ function registerServiceWorker() {
     if (document.readyState === 'complete') {
         register();
     } else {
-        registerListener(window, 'load', register);
+        window.addEventListener('load', register);
     }
 }
 

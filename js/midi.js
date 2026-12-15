@@ -12,9 +12,15 @@ import { detectModel } from './midi-profiles/modelDetection.js';
 import { getTranslation } from './i18n.js';
 import { showNotification } from './notifications.js';
 import { setDeviceProfile } from './physicalInterface.js';
-import { triggerPad, releasePad, changeSoundSet, pressTopRowButton, pressLeftColumnButton, syncTopRowButtons } from './interaction.js';
-import { getCurrentPage, isProjectReady, waitForProjectReady } from './projectState.js';
-import { registerListener } from './eventCleanup.js';
+import {
+    triggerPad,
+    releasePad,
+    changeSoundSet,
+    pressTopRowButton,
+    pressLeftColumnButton,
+    syncPerformancePageButtons,
+    syncTopRowButtons
+} from './interaction.js';
 import { onVisibilityChange } from './visibilityManager.js';
 import { SCENE_BUTTONS_X, AUTOMAP_BUTTONS_Y, LEFT_BUTTONS_X, LAUNCHPAD_COLS, LAUNCHPAD_ROWS } from './constants.js';
 import { setDetectedHardwareModel } from './launchpadView.js';
@@ -25,8 +31,8 @@ let activeProfile = null;
 let midiAccessRef = null;
 
 /**
- * MIDI State Machine - Centralized state management to prevent race conditions
- * and ensure state consistency across all operations.
+ * Where the MIDI system is: no access (UNINITIALIZED), access but no Launchpad
+ * (INITIALIZED), a Launchpad being set up (CONNECTING) or in use (CONNECTED).
  */
 const MIDI_STATE = {
     UNINITIALIZED: 'UNINITIALIZED',
@@ -40,28 +46,10 @@ let initializingPromise = null; // Guard for concurrent initMidi calls
 let visibilityUnsubscribe = null; // Store visibility change unsubscribe function
 let reinitTimer = null; // Pending visibility-triggered reinitialization timer
 
-/**
- * Safely transitions to a new state, validating allowed transitions.
- * @param {string} newState - Target state from MIDI_STATE
- * @returns {boolean} True if transition succeeded, false if it was invalid
- */
+/** @param {string} newState - One of MIDI_STATE. */
 function setMidiState(newState) {
-    const isValidTransition = {
-        [MIDI_STATE.UNINITIALIZED]: [MIDI_STATE.INITIALIZED],
-        [MIDI_STATE.INITIALIZED]: [MIDI_STATE.CONNECTING, MIDI_STATE.UNINITIALIZED, MIDI_STATE.INITIALIZED],
-        [MIDI_STATE.CONNECTING]: [MIDI_STATE.CONNECTED, MIDI_STATE.INITIALIZED, MIDI_STATE.UNINITIALIZED],
-        [MIDI_STATE.CONNECTED]: [MIDI_STATE.CONNECTING, MIDI_STATE.UNINITIALIZED, MIDI_STATE.INITIALIZED]
-    }[midiState] || [];
-
-    if (!isValidTransition.includes(newState)) {
-        logger.warn(`[MIDI] Invalid state transition: ${midiState} -> ${newState}`);
-        return false;
-    }
-
     debug(`[MIDI] State transition: ${midiState} -> ${newState}`);
     midiState = newState;
-    
-    return true;
 }
 
 /**
@@ -135,30 +123,17 @@ function resetLaunchpadState() {
 }
 
 /**
- * Attempts to find and connect to a Launchpad device.
- * Respects state transitions and prevents parallel connection attempts.
+ * Looks for a Launchpad and connects to it. Does nothing without MIDI access,
+ * or while a Launchpad is already connecting or connected.
  */
 async function connectToLaunchpad() {
-    // Only allow connection from specific states
-    if (midiState === MIDI_STATE.UNINITIALIZED) {
-        debug("[MIDI] Connection ignored: MIDI system not initialized");
+    if (midiState !== MIDI_STATE.INITIALIZED) {
+        debug(`[MIDI] Connection skipped (state: ${midiState})`);
         return;
     }
-
-    // Prevent concurrent connection attempts
-    if (midiState === MIDI_STATE.CONNECTING || midiState === MIDI_STATE.CONNECTED) {
-        debug("[MIDI] Already connecting or connected");
-        return;
-    }
-
-    // Transition to CONNECTING state
     setMidiState(MIDI_STATE.CONNECTING);
 
     try {
-        if (!midiAccessRef) {
-            throw new Error("Web MIDI API access not available");
-        }
-
         const { input, output, deviceName } = ProfileRegistry.findLaunchpadPorts(
             midiAccessRef.inputs.values(),
             midiAccessRef.outputs.values()
@@ -173,8 +148,10 @@ async function connectToLaunchpad() {
 
         // Initialize active profile
         resetLaunchpadState();
-        activeProfile = ProfileRegistry.getProfile(deviceName, output, input);
-        await activeProfile.initialize();
+        const profile = ProfileRegistry.getProfile(deviceName, output, input);
+        activeProfile = profile;
+        await profile.initialize();
+        if (activeProfile !== profile) return; // disposed meanwhile (page hidden, unplugged)
 
         // Connect physical interface system
         setDeviceProfile(activeProfile);
@@ -191,30 +168,16 @@ async function connectToLaunchpad() {
         // Set up pad event handlers
         setupLaunchpadEvents();
 
-        // Refresh physical lights for the current page
-        debug("[MIDI] Syncing project lights for connected Launchpad...");
-        if (!isProjectReady()) {
-            debug("[MIDI] Project not yet ready, waiting up to 3 seconds...");
-            const isReady = await waitForProjectReady(3000);
-            if (!isReady) {
-                logger.warn("[MIDI] Proceeding without project - lights will sync when project loads");
-            }
-        }
-        
-        // Sync project lights if available
-        if (isProjectReady()) {
-            const page = getCurrentPage();
-            debug(`[MIDI] Syncing to page ${page}`);
-            changeSoundSet(page, true);
-        }
-
-        // The connection cleared the LEDs: light the top-row buttons that have a function.
+        // The connection cleared the LEDs: light them again. Only the lights: the
+        // page stays as it is. A project still loading lights its page when it
+        // commits; the Studio Creator lights its own page (deviceprofilechange).
+        syncPerformancePageButtons();
         syncTopRowButtons();
 
     } catch (error) {
         logger.error("[MIDI] Connection error:", error);
         updateMidiStatus(false);
-        setMidiState(MIDI_STATE.INITIALIZED);
+        if (midiState === MIDI_STATE.CONNECTING) setMidiState(MIDI_STATE.INITIALIZED);
     }
 }
 
@@ -232,7 +195,7 @@ export async function initMidi() {
     // Prevent re-initialization if already done
     if (midiState !== MIDI_STATE.UNINITIALIZED) {
         debug(`[MIDI] MIDI already initialized (state: ${midiState})`);
-        return Promise.resolve();
+        return;
     }
 
     initializingPromise = (async () => {
@@ -264,10 +227,8 @@ export async function initMidi() {
                     showNotification(getTranslation('midi.status.disconnected'), 'error');
                     disposeMidi({ releaseAccess: false });
                 } else if (event.port.state === 'connected' && modelInfo.isLaunchpad) {
-                    if (midiState !== MIDI_STATE.CONNECTING && midiState !== MIDI_STATE.CONNECTED) {
-                        debug(`[MIDI] New Launchpad detected: ${event.port.name}`);
-                        connectToLaunchpad();
-                    }
+                    debug(`[MIDI] Launchpad plugged in: ${event.port.name}`);
+                    connectToLaunchpad();
                 }
             };
 
@@ -316,40 +277,37 @@ export async function initMidi() {
 }
 
 /**
- * Cleanly disposes of the MIDI system and disconnects the Launchpad.
+ * Disconnects the Launchpad, keeping the Web MIDI access for hot-plugging or,
+ * with `releaseAccess`, releasing it too (page hidden or closed).
+ * Everything is detached at once, so a connection still in progress sees it
+ * was abandoned; only the device's own reset is awaited.
  * @param {Object} options
  * @param {boolean} [options.releaseAccess=false]
  */
 async function disposeMidi({ releaseAccess = false } = {}) {
     if (midiState === MIDI_STATE.UNINITIALIZED) {
-        debug("[MIDI] Already disposed");
+        debug('[MIDI] Already disposed');
         return;
     }
+    debug('[MIDI] Disposing MIDI system...');
 
-    debug("[MIDI] Disposing MIDI system...");
+    const profile = activeProfile;
+    resetLaunchpadState();
+    activeProfile = null;
+    if (releaseAccess && midiAccessRef) {
+        midiAccessRef.onstatechange = null;
+        midiAccessRef = null;
+    }
+    setMidiState(releaseAccess ? MIDI_STATE.UNINITIALIZED : MIDI_STATE.INITIALIZED);
+    if (!profile) return;
 
+    setDeviceProfile(null);
+    setDetectedHardwareModel(null);
+    updateMidiStatus(false);
     try {
-        if (activeProfile) {
-            resetLaunchpadState();
-            await activeProfile.dispose();
-            activeProfile = null;
-            setDeviceProfile(null);
-            setDetectedHardwareModel(null);
-            updateMidiStatus(false);
-        }
-
-        if (releaseAccess) {
-            if (midiAccessRef) {
-                midiAccessRef.onstatechange = null;
-                midiAccessRef = null;
-            }
-            setMidiState(MIDI_STATE.UNINITIALIZED);
-        } else {
-            // Keep Web MIDI access alive and ready for hot-reconnection
-            setMidiState(MIDI_STATE.INITIALIZED);
-        }
-    } catch (e) {
-        logger.error("[MIDI] Error during disposal:", e);
+        await profile.dispose();
+    } catch (error) {
+        logger.error('[MIDI] Error during disposal:', error);
     }
 }
 
@@ -357,7 +315,7 @@ async function disposeMidi({ releaseAccess = false } = {}) {
  * Cleanup on page unload
  */
 if (typeof window !== 'undefined') {
-    registerListener(window, 'beforeunload', () => {
+    window.addEventListener('beforeunload', () => {
         disposeMidi({ releaseAccess: true });
     });
 }

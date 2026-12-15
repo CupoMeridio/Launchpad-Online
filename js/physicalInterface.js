@@ -2,7 +2,8 @@
  * PHYSICAL INTERFACE MODULE (physicalInterface.js)
  * 
  * Handles all communication with the physical Launchpad device via active DeviceProfile.
- * Supports batching, immediate color sends, and palette lookups across Legacy and RGB hardware.
+ * Batches LED updates (sent by flushPhysicalColors) and looks up colours in the
+ * palettes of Legacy and RGB hardware.
  */
 
 import { debug, logger } from './logger.js';
@@ -34,12 +35,12 @@ export function getActiveDeviceProfile() {
 }
 
 /**
- * Sets color on the physical Launchpad using a batching system.
+ * Queues a colour for one LED; flushPhysicalColors() sends the queue. A newer
+ * colour for the same LED replaces the queued one.
  * @param {object|number} colorObj - The color object or velocity code.
  * @param {number[]} p - [x, y] coordinates.
- * @param {boolean} [immediate=false] - If true, sends the message immediately instead of buffering.
  */
-export function setPhysicalColor(colorObj, p, immediate = false) {
+export function setPhysicalColor(colorObj, p) {
     if (!activeProfile || colorObj === null || colorObj === undefined) return;
 
     const x = p[0];
@@ -49,16 +50,7 @@ export function setPhysicalColor(colorObj, p, immediate = false) {
     const msg = activeProfile.buildColorMessage(x, y, vel);
     if (!msg || !activeProfile.midiOut) return;
 
-    if (immediate) {
-        try {
-            activeProfile.midiOut.send(msg);
-        } catch (_) {}
-        const keyId = (msg[0] << 8) | msg[1];
-        pendingUpdates.delete(keyId);
-    } else {
-        const keyId = (msg[0] << 8) | msg[1];
-        pendingUpdates.set(keyId, msg);
-    }
+    pendingUpdates.set((msg[0] << 8) | msg[1], msg);
 }
 
 /**

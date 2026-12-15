@@ -14,15 +14,15 @@ import {
     getPadStepCursor,
     resetPadStepCounters,
     setPadSource,
-    syncPerformancePageButtons,
-    updatePhysicalPageLights
+    showActivePage,
+    syncPerformancePageButtons
 } from '../interaction.js';
 import { restoreProjectAppearance } from '../project.js';
 import { setCustomAnimations } from '../customAnimations.js';
-import { closeDialog, confirmDialog, openDialog } from '../dialog.js';
+import { closeDialog, openDialog } from '../dialog.js';
 import { creatorSession } from '../projectCreatorState.js';
 import { setSidebarOpen } from '../sidebarNavigator.js';
-import { getPadElement, updatePageButtonHighlight } from '../webInterface.js';
+import { getPadElement } from '../webInterface.js';
 import { bindMetadataFields, listen, setProps } from './dom.js';
 import {
     clearAnimationCanvas,
@@ -76,9 +76,7 @@ const creatorPadSource = {
         if (isPaintingFrames()) creatorSession.continueStroke(index % LAUNCHPAD_COLS, Math.floor(index / LAUNCHPAD_COLS));
     },
     onDragEnd: () => creatorSession.endStroke(),
-    onPageChange: (pageIndex) => {
-        selectProjectPage(pageIndex);
-    }
+    onPageChange: selectProjectPage
 };
 
 /**
@@ -115,9 +113,7 @@ function renderEditor() {
  * Highlights the active draft page on the virtual and physical page buttons.
  */
 function syncCreatorPageButtons() {
-    const activePage = creatorSession.getActivePageIndex();
-    updatePageButtonHighlight(activePage);
-    updatePhysicalPageLights(activePage);
+    showActivePage(creatorSession.getActivePageIndex());
 }
 
 /**
@@ -214,25 +210,13 @@ function handleSessionChanges(changes) {
     });
 }
 
-async function requestCloseCreator() {
+function requestCloseCreator() {
     if (!creatorSession.isEditorActive()) return;
-    if (!creatorSession.isDirty()) {
+    if (creatorSession.isDirty()) {
+        openDialog(document.getElementById('creator-unsaved-dialog')); // save, discard or cancel
+    } else {
         forceCloseCreator();
-        return;
     }
-    const dialog = document.getElementById('creator-unsaved-dialog');
-    if (dialog) {
-        openDialog(dialog);
-        return;
-    }
-    // The three-choice dialog is part of the shell; without it, a plain
-    // confirmation still protects unsaved work.
-    const confirmed = await confirmDialog({
-        message: getTranslation('creator.unsavedMessage'),
-        confirmLabel: getTranslation('creator.discardAndExit'),
-        cancelLabel: getTranslation('creator.cancel')
-    });
-    if (confirmed) forceCloseCreator();
 }
 
 function closeUnsavedDialog() {
@@ -249,28 +233,19 @@ function forceCloseCreator() {
     setPadSource(null);
     resetPadStepCounters();
 
-    const layout = document.querySelector('.layout');
-    if (layout) {
-        delete layout.dataset.studio;
-    }
-
     // Clean up Launchpad pads visual classes (the same decorations renderPadGrid sets).
     clearPadDecorations();
 
     // Restore performance page visuals, physical lights and original appearance
     syncPerformancePageButtons();
     applyCreatorViewUi();
-    applyStudioModeUi();
+    applyStudioModeUi(); // also drops the layout's studio mode
 
     setProps('creator-bg-file', { value: '' });
     setProps('creator-skin-file', { value: '' });
     setProps('creator-icon-file', { value: '' });
 
     restoreProjectAppearance();
-}
-
-function closeCreator() {
-    requestCloseCreator();
 }
 
 export function openCreator() {
@@ -356,8 +331,6 @@ function applyStudioModeUi() {
     }
 }
 
-let initialized = false;
-
 /**
  * Editor shell: unsaved-changes dialog, studio modes, view tabs, project
  * metadata and reactions to Launchpad/device changes.
@@ -373,13 +346,13 @@ function initEditorShellListeners() {
     listen('studio-mode-live', 'click', () => setStudioSubMode('live'));
     listen('studio-exit-live', 'click', () => setStudioSubMode('edit'));
 
-    listen('creator-close', 'click', closeCreator);
+    listen('creator-close', 'click', requestCloseCreator);
     listen(window, 'keydown', event => {
         if (event.key !== 'Escape' || !creatorSession.isEditorActive()) return;
         if (creatorSession.getStudioSubMode() === 'live') {
             setStudioSubMode('edit');
         } else {
-            closeCreator();
+            requestCloseCreator();
         }
     });
 
@@ -401,18 +374,17 @@ function initEditorShellListeners() {
     listen(window, 'deviceprofilechange', () => {
         if (creatorSession.isEditorActive()) {
             updateTargetDeviceWarnings();
-            syncAnimationCanvas(); // A Launchpad just connected shows the frame being drawn
+            syncCreatorPageButtons(); // A Launchpad just connected shows the draft page
+            syncAnimationCanvas(); // and the frame being drawn
         }
     });
 }
 
 /**
- * Wires the Studio Creator once. The editor itself opens with openCreator().
+ * Wires the Studio Creator. Called once, by creatorLoader.js on first use; the
+ * editor itself opens with openCreator().
  */
 export function initializeProjectCreator() {
-    if (initialized) return;
-    initialized = true;
-
     if (!document.getElementById('project-inspector')) return;
 
     creatorSession.subscribe(handleSessionChanges);

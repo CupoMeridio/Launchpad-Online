@@ -30,10 +30,12 @@ globalThis.fetch = async (url) => {
     return route();
 };
 
-// Samples "decode" instantly into fake buffers; every request is recorded.
+// Samples "decode" into fake buffers after a turn of the event loop (so a commit
+// that did not wait for them would show); every request is recorded.
 const sampleRequests = [];
 audioEngine.loadSound = async (url) => {
     sampleRequests.push(url);
+    await new Promise(resolve => setImmediate(resolve));
     return { url, duration: 1 };
 };
 
@@ -60,6 +62,7 @@ test('a project loads, commits atomically with its decoded samples, and becomes 
     assert.equal(getCurrentPage(), 0);
     assert.equal(button.classList.contains('selected'), true);
     assert.deepEqual(sampleRequests.sort(), ['projects/alpha/kick.wav', 'projects/alpha/snare.wav'], 'shared samples load once');
+    assert.deepEqual(active.pages[0][0][0].buffer, { url: 'projects/alpha/kick.wav', duration: 1 }, 'samples are decoded before the commit');
     assert.equal(active.pages[0][0][0].buffer, active.pages[0][1][0].buffer, 'pads sharing a sample share its buffer');
     assert.equal(elements.get('audio-unlock-overlay').classList.contains('hidden'), true, 'loading overlay is hidden again');
 });
@@ -101,6 +104,25 @@ test('a second load requested while one is running is ignored', async () => {
     assert.equal(getActiveProject().project.name, 'Slow');
 });
 
+test('an import requested while a project is loading is dropped and releases its blob URLs', async () => {
+    let release;
+    routes.set('projects/busy.json', () => new Promise(resolve => {
+        release = () => resolve(jsonResponse(projectJson('Busy')));
+    }));
+    const revoked = [];
+    URL.revokeObjectURL = url => revoked.push(url);
+
+    const running = loadProject('projects/busy.json', null);
+    const dropped = await loadProjectFromObject(projectJson('Dropped'), null, ['blob:dropped']);
+    assert.equal(dropped, false);
+    assert.deepEqual(revoked, ['blob:dropped'], 'nobody else will ever use them');
+
+    await new Promise(resolve => setImmediate(resolve));
+    release();
+    await running;
+    assert.equal(getActiveProject().project.name, 'Busy');
+});
+
 test('a stuck load times out, frees the loader, and its late result is discarded', async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     let releaseStuck;
@@ -122,10 +144,13 @@ test('a stuck load times out, frees the loader, and its late result is discarded
     await loadProject('projects/next.json', null);
     assert.equal(getActiveProject().project.name, 'Next', 'the loader accepts new loads after a timeout');
 
+    const launchpad = elements.get('Launchpad');
+    launchpad.style.backgroundImage = 'url(next-skin.png)'; // the active project's look
     releaseStuck();
     await new Promise(resolve => setImmediate(resolve));
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(getActiveProject().project.name, 'Next', 'the abandoned load never replaces the newer project');
+    assert.equal(launchpad.style.backgroundImage, 'url(next-skin.png)', 'nor repaints its look (Stuck has no skin)');
 });
 
 test('a project imported from a zip object loads and owns its blob URLs', async () => {
@@ -134,7 +159,7 @@ test('a project imported from a zip object loads and owns its blob URLs', async 
     const revoked = [];
     URL.revokeObjectURL = url => revoked.push(url);
 
-    const result = await loadProjectFromObject(projectJson('Imported', sounds), null, null, ['blob:imported-kick']);
+    const result = await loadProjectFromObject(projectJson('Imported', sounds), null, ['blob:imported-kick']);
 
     assert.equal(result, true);
     assert.equal(getActiveProject().project.name, 'Imported');
@@ -152,7 +177,7 @@ test('an invalid imported project is rejected and the previous project keeps pla
     const revoked = [];
     URL.revokeObjectURL = url => revoked.push(url);
 
-    const result = await loadProjectFromObject({ name: 'No id', pages: [] }, null, null, ['blob:bad']);
+    const result = await loadProjectFromObject({ name: 'No id', pages: [] }, null, ['blob:bad']);
 
     assert.equal(result, false);
     assert.equal(getActiveProject(), before, 'nothing was committed');

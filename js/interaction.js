@@ -3,7 +3,6 @@ import { getActiveProject, getCurrentPage, setCurrentPage, isProjectReady } from
 import { triggerAnimation, releaseAnimation, resolveStepLightDuration } from './lights.js';
 import { setPhysicalColor, getLpColor, flushPhysicalColors } from './physicalInterface.js';
 import { getPadElement, updatePageButtonHighlight } from './webInterface.js';
-import { registerListener } from './eventCleanup.js';
 import { debug, logger } from './logger.js';
 import { createPadStep } from './projectModel.js';
 import {
@@ -34,10 +33,9 @@ import {
  * @property {function(number): void} [onPadDrag] - The pointer, still pressed, moved onto another pad
  *   (e.g. painting a stroke). Without it, dragging does nothing.
  * @property {function(): void} [onDragEnd] - The press that started a drag ended.
- * @property {function(number, boolean): void} [onPageChange] - Handles page buttons (replaces project paging).
+ * @property {function(number): void} [onPageChange] - Handles page buttons (replaces project paging).
  */
 
-let interactionInitialized = false; // Track if listeners have been set up
 /** Pad under a pressed pointer (mouse button or touch), or null when nothing is pressed. */
 let dragPadIndex = null;
 let shakeTimeoutId = null; // Track error shake timeout to prevent stacking
@@ -237,31 +235,24 @@ function endDrag() {
  * @param {HTMLElement} launchpad
  */
 function initPadDrag(launchpad) {
-    registerListener(launchpad, 'mouseover', (e) => {
+    launchpad.addEventListener('mouseover', (e) => {
         if (e.buttons === 1) dragOver(padIndexOf(e.target));
     });
-    registerListener(launchpad, 'touchmove', (e) => {
+    launchpad.addEventListener('touchmove', (e) => {
         const touch = e.touches[0];
         if (touch) dragOver(padIndexOf(document.elementFromPoint(touch.clientX, touch.clientY)));
     }, { passive: true });
     // Released anywhere, even outside the Launchpad.
-    registerListener(window, 'mouseup', endDrag);
-    registerListener(window, 'touchend', endDrag);
-    registerListener(window, 'touchcancel', endDrag);
+    window.addEventListener('mouseup', endDrag);
+    window.addEventListener('touchend', endDrag);
+    window.addEventListener('touchcancel', endDrag);
 }
 
 /**
  * Initializes interaction listeners for the grid pads using event delegation.
- * Only initializes once to prevent duplicate listeners.
+ * Called once, at startup.
  */
 export function initInteraction() {
-    // Prevent multiple initializations
-    if (interactionInitialized) {
-        debug("[Interaction] Already initialized, skipping duplicate setup");
-        return;
-    }
-    interactionInitialized = true;
-
     const launchpad = document.getElementById('Launchpad');
     if (!launchpad) return;
 
@@ -304,19 +295,18 @@ export function initInteraction() {
     };
 
     // Add delegated listeners to the Launchpad container using tracked event system
-    registerListener(launchpad, 'mousedown', handlePress);
-    registerListener(launchpad, 'touchstart', handlePress, { passive: false });
+    launchpad.addEventListener('mousedown', handlePress);
+    launchpad.addEventListener('touchstart', handlePress, { passive: false });
 
-    registerListener(launchpad, 'mouseup', handleRelease);
-    registerListener(launchpad, 'touchend', handleRelease);
-    registerListener(launchpad, 'touchcancel', handleRelease);
+    launchpad.addEventListener('mouseup', handleRelease);
+    launchpad.addEventListener('touchend', handleRelease);
+    launchpad.addEventListener('touchcancel', handleRelease);
 
-    registerListener(launchpad, 'mouseout', handleMouseOut);
+    launchpad.addEventListener('mouseout', handleMouseOut);
     initPadDrag(launchpad);
 
-    registerListener(window, 'launchpad-view-changed', () => {
+    window.addEventListener('launchpad-view-changed', () => {
         syncTopRowButtons();
-        if (currentPadSource) return;
         syncPerformancePageButtons();
     });
 
@@ -324,42 +314,30 @@ export function initInteraction() {
 }
 
 /**
- * Lights one physical button orange and the others off, in a single flush.
- * @param {Array<[number, number]>} coordinates - Physical [x, y] of each button in the row.
- * @param {number} activeIndex - Index (into `coordinates`) of the button to highlight.
+ * Shows which page is active on the page buttons (the scene buttons on the
+ * right, x = SCENE_BUTTONS_X): highlighted on screen, orange on the Launchpad.
+ * Used for the performance project and, while editing, the Studio Creator draft.
+ * @param {number} pageIndex
  */
-function lightPhysicalButtonRow(coordinates, activeIndex) {
+export function showActivePage(pageIndex) {
+    updatePageButtonHighlight(pageIndex);
     const orange = getLpColor('orange');
-    if (!orange) return; // Physical launchpad not connected or colors not ready
+    if (!orange) return; // No Launchpad connected
     const off = getLpColor('off');
-
-    coordinates.forEach((position, i) => {
-        setPhysicalColor(i === activeIndex ? orange : off, position, false);
-    });
+    for (let page = 0; page < TOTAL_PAGES; page++) {
+        setPhysicalColor(page === pageIndex ? orange : off, [SCENE_BUTTONS_X, page]);
+    }
     flushPhysicalColors();
 }
 
-// Page buttons are the scene buttons on the right side (x = SCENE_BUTTONS_X).
-const PAGE_BUTTON_COORDINATES = Array.from({ length: TOTAL_PAGES }, (_, i) => [SCENE_BUTTONS_X, i]);
-
 /**
- * Updates the lights for the page buttons on the physical Launchpad.
- * @param {number} activeIndex - The index of the currently active page.
- */
-export function updatePhysicalPageLights(activeIndex) {
-    lightPhysicalButtonRow(PAGE_BUTTON_COORDINATES, activeIndex);
-}
-
-/**
- * Synchronizes the visual state and physical lights of Launchpad side page buttons
- * with the active performance page.
- * @param {number} pageIndex
+ * Shows the active performance page on the page buttons. Does nothing while
+ * the Studio Creator (or another pad source) owns them, or before any project.
+ * @param {number|null} [pageIndex]
  */
 export function syncPerformancePageButtons(pageIndex = getCurrentPage()) {
-    if (currentPadSource) return; // Prevent highlighting performance page during Creator editing
-    if (pageIndex === null || pageIndex === undefined) return;
-    updatePageButtonHighlight(pageIndex);
-    updatePhysicalPageLights(pageIndex);
+    if (currentPadSource || pageIndex === null) return;
+    showActivePage(pageIndex);
 }
 
 /**
@@ -371,11 +349,10 @@ export function syncPerformancePageButtons(pageIndex = getCurrentPage()) {
  * Invalid page selection triggers ERROR-SHAKE feedback for user awareness.
  * 
  * @param {number} index - The index of the page to load (0 to project.pages.length-1).
- * @param {boolean} updateVisuals - Whether to update the visual state (default: true).
  */
-export function changeSoundSet(index, updateVisuals = true) {
+export function changeSoundSet(index) {
     if (currentPadSource?.onPageChange) {
-        currentPadSource.onPageChange(index, updateVisuals);
+        currentPadSource.onPageChange(index);
         return;
     }
 
@@ -386,16 +363,9 @@ export function changeSoundSet(index, updateVisuals = true) {
 
     const active = getActiveProject();
     if (active && index < active.project.pages.length) {
-        const pageChanged = (index !== getCurrentPage());
+        if (index !== getCurrentPage()) debug(`Page changed: ${index}`);
         setCurrentPage(index);
-        
-        if (pageChanged) {
-            debug(`Page changed: ${index}`);
-        }
-
-        if (updateVisuals) {
-            syncPerformancePageButtons(index);
-        }
+        syncPerformancePageButtons(index);
     } else {
         const launchpadElement = document.getElementById('Launchpad');
         if (launchpadElement) {

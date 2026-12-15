@@ -27,7 +27,7 @@ const { setLogSink } = await import('../js/logger.js');
 setLogSink(createRecordingSink());
 
 const { initMidi } = await import('../js/midi.js');
-const { initInteraction, resetPadStepCounters, setTopRowHandlers } = await import('../js/interaction.js');
+const { initInteraction, resetPadStepCounters, setPadSource, setTopRowHandlers } = await import('../js/interaction.js');
 const { commitProject, setCurrentPage, getCurrentPage } = await import('../js/projectState.js');
 const { normalizeProjectData } = await import('../js/projectModel.js');
 const { audioEngine } = await import('../js/audio.js');
@@ -143,4 +143,34 @@ test('unplugging the Launchpad disconnects it and stops routing', () => {
     midiAccess.onstatechange({ port: { type: 'input', name: 'Launchpad S', state: 'disconnected' } });
     assert.ok(notifications().includes('midi.status.disconnected'));
     assert.equal(input.onmidimessage, null, 'the input handler is removed');
+});
+
+const plug = async (state) => {
+    midiAccess.onstatechange({ port: { type: 'input', name: 'Launchpad S', state } });
+    await new Promise(resolve => setTimeout(resolve, 0));
+};
+
+test('plugging the Launchpad back in lights the current page again, without changing it', async () => {
+    await plug('disconnected');
+    sentToDevice.length = 0;
+    await plug('connected'); // same model: the view is not re-rendered, so only the connection lights them
+    const page = getCurrentPage();
+    const pageLights = sentToDevice.flatMap(msg => Array.from({ length: msg.length / 3 }, (_, i) => msg.slice(i * 3, i * 3 + 3)))
+        .filter(([status, key]) => status === 0x90 && key % 16 === 8);
+    assert.equal(pageLights.length, 8, 'the 8 page buttons');
+    assert.ok(pageLights.find(([, key]) => key === page * 16 + 8)[2] > 0, 'the current page is lit');
+    assert.equal(getCurrentPage(), page);
+});
+
+test('plugging the Launchpad in while the Studio Creator is open never changes its page', async (t) => {
+    // The Creator handles the page buttons itself (onPageChange selects a draft page).
+    const creatorPageChanges = [];
+    setPadSource({ getPadPlayback: () => null, onPageChange: page => creatorPageChanges.push(page) });
+    t.after(() => setPadSource(null));
+
+    await plug('disconnected');
+    await plug('connected');
+
+    assert.equal(getActiveDeviceProfile()?.type, 'legacy', 'connected again');
+    assert.deepEqual(creatorPageChanges, [], 'the connection did not select a page in the Creator');
 });

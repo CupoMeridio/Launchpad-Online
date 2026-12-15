@@ -1,7 +1,6 @@
 /**
- * Integration tests for js/audio.js on a mock Web Audio graph: loading and
- * error classification, playback keys (restart / isolation), and failure
- * reporting.
+ * Integration tests for js/audio.js on a mock Web Audio graph: loading,
+ * failure reporting, and playback keys (restart / isolation).
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -54,45 +53,40 @@ globalThis.AudioContext = class MockAudioContext {
 };
 
 const { setLogSink } = await import('../js/logger.js');
-setLogSink(createRecordingSink());
+const logSink = createRecordingSink();
+setLogSink(logSink);
 const { audioEngine } = await import('../js/audio.js');
-const { audioLoadingTracker, AUDIO_ERROR_TYPES } = await import('../js/audioErrorHandler.js');
 await audioEngine.init();
 
 const okResponse = () => ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8) });
-const failureTypeOf = (url) => audioLoadingTracker.getFailureStats().failureDetails[url]?.type;
+/** The error logged for a URL, as "message" text. */
+const loggedFailure = (url) => logSink.entries.find(([level, message]) => level === 'error' && message.includes(url))?.[2]?.message;
 
-test('loadSound decodes a sample and records the success', async () => {
+test('loadSound decodes a sample', async () => {
     globalThis.fetch = async () => okResponse();
     decodeBehavior = () => new MockAudioBuffer({ duration: 2 });
-    audioLoadingTracker.reset();
 
     const buffer = await audioEngine.loadSound('ok.wav');
     assert.equal(buffer.duration, 2);
-    assert.equal(audioLoadingTracker.getFailureStats().successful, 1);
 });
 
-test('loadSound classifies failures instead of throwing', async () => {
-    audioLoadingTracker.reset();
-
+test('loadSound returns null instead of throwing, and logs why', async () => {
     globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
     assert.equal(await audioEngine.loadSound('offline.wav'), null);
-    assert.equal(failureTypeOf('offline.wav'), AUDIO_ERROR_TYPES.NETWORK_ERROR);
+    assert.equal(loggedFailure('offline.wav'), 'Failed to fetch');
 
     globalThis.fetch = async () => ({ ok: false, status: 404 });
     assert.equal(await audioEngine.loadSound('missing.wav'), null);
-    assert.equal(failureTypeOf('missing.wav'), AUDIO_ERROR_TYPES.NETWORK_ERROR);
+    assert.equal(loggedFailure('missing.wav'), 'HTTP 404');
 
     globalThis.fetch = async () => okResponse();
     decodeBehavior = () => { throw new Error('NotSupportedError: codec'); };
     assert.equal(await audioEngine.loadSound('weird.xyz'), null);
-    assert.equal(failureTypeOf('weird.xyz'), AUDIO_ERROR_TYPES.UNSUPPORTED_CODEC);
+    assert.equal(loggedFailure('weird.xyz'), 'NotSupportedError: codec');
 
     decodeBehavior = () => new MockAudioBuffer({ length: 0, duration: 0 });
-    assert.equal(await audioEngine.loadSound('empty.wav'), null);
-    assert.equal(failureTypeOf('empty.wav'), AUDIO_ERROR_TYPES.CORRUPTED_FILE);
-
-    assert.equal(audioLoadingTracker.getFailureStats().failed, 4);
+    assert.equal(await audioEngine.loadSound('empty.wav'), null, 'a file with no sound is a failure too');
+    assert.equal(loggedFailure('empty.wav'), 'The audio file is empty');
 });
 
 test('loadBuffers reports failed samples to the user once', async () => {
@@ -102,9 +96,7 @@ test('loadBuffers reports failed samples to the user once', async () => {
 
     const result = await audioEngine.loadBuffers(['a.wav', 'bad1.wav', 'b.wav', 'bad2.wav']);
 
-    assert.equal(result.total, 4);
-    assert.equal(result.failed, 2);
-    assert.deepEqual([...result.buffersByUrl.keys()].sort(), ['a.wav', 'b.wav']);
+    assert.deepEqual([...result.keys()].sort(), ['a.wav', 'b.wav']);
     const added = elements.get('notification-container').children.slice(before).map(n => n.textContent);
     assert.deepEqual(added, ['audio.loadFailures'], 'one translated warning for all failures');
 });
@@ -134,25 +126,42 @@ test('a finished sound frees its key without affecting a newer one', () => {
     assert.equal(sources[1].stopped, true, 'the newer source was still tracked and could be stopped');
 });
 
-test('draft sounds can be stopped without touching project sounds', () => {
+test('draft sounds can be stopped without touching project or preview sounds', () => {
     sources.length = 0;
     const buffer = new MockAudioBuffer();
     audioEngine.playBuffer(buffer, 'project:0:0');
     audioEngine.playBuffer(buffer, 'draft:0:0');
     audioEngine.playBuffer(buffer, 'draft:1:5');
+    audioEngine.playBuffer(buffer, 'preview');
 
     audioEngine.stopSoundsWithPrefix('draft:');
-    assert.deepEqual(sources.map(s => s.stopped), [false, true, true]);
+    assert.deepEqual(sources.map(s => s.stopped), [false, true, true, false]);
 
     audioEngine.stopAllSounds();
-    assert.equal(sources[0].stopped, true);
+    assert.ok(sources.every(s => s.stopped));
+    assert.equal(audioEngine.activeSources.size, 0);
 });
 
-test('invalid buffers are not played', () => {
+test('a step without a buffer plays nothing', () => {
     sources.length = 0;
     assert.equal(audioEngine.playBuffer(null, 'x'), 0);
-    assert.equal(audioEngine.playBuffer({ duration: 1 }, 'x'), 0, 'not an AudioBuffer');
     assert.equal(sources.length, 0);
+});
+
+test('a sound the browser refuses to play returns 0 and is not tracked', () => {
+    sources.length = 0;
+    const createBufferSource = audioEngine.audioContext.createBufferSource;
+    audioEngine.audioContext.createBufferSource = function () {
+        const source = createBufferSource.call(this);
+        source.start = () => { throw new Error('InvalidStateError'); };
+        return source;
+    };
+    try {
+        assert.equal(audioEngine.playBuffer(new MockAudioBuffer(), 'refused'), 0);
+        assert.equal(audioEngine.activeSources.has('refused'), false);
+    } finally {
+        audioEngine.audioContext.createBufferSource = createBufferSource;
+    }
 });
 
 test('a suspended context is resumed when a sound is played', () => {

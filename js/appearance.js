@@ -15,7 +15,7 @@ import {
     restoreLaunchpadLayout
 } from './launchpadAppearance.js';
 import { setBackgroundMedia } from './background.js';
-import { setColors, setGradientDirection } from './visualizerManager.js';
+import { getVisualizer } from './visualizerManager.js';
 import { normalizeVisualizer } from './appearanceModel.js';
 
 /** @param {File|Blob|string|null} reference */
@@ -34,14 +34,17 @@ export function applyIcon(reference) {
 }
 
 /**
- * Applies the visualizer colors, gradient and mode.
- * @param {object} [visualizer] - Output of `normalizeVisualizer`.
+ * Applies the visualizer colors, gradient and mode (nothing before audio is
+ * unlocked: the visualizer does not exist yet).
+ * @param {object} [settings] - Output of `normalizeVisualizer`.
  */
-export function applyVisualizer(visualizer) {
-    const cfg = visualizer || normalizeVisualizer({});
-    setColors(cfg.color1, cfg.gradient ? cfg.color2 : cfg.color1);
-    setGradientDirection(cfg.gradientDirection);
-    window.dispatchEvent(new CustomEvent('visualizer:setMode', { detail: { mode: cfg.mode } }));
+export function applyVisualizer(settings) {
+    const visualizer = getVisualizer();
+    if (!visualizer) return;
+    const cfg = settings || normalizeVisualizer({});
+    visualizer.setColors(cfg.color1, cfg.gradient ? cfg.color2 : cfg.color1);
+    visualizer.setGradientDirection(cfg.gradientDirection);
+    visualizer.setMode(cfg.mode);
 }
 
 /**

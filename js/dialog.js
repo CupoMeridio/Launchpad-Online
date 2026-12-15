@@ -1,18 +1,16 @@
 /**
  * DIALOG HELPERS (dialog.js)
  *
- * Shared open/close for native <dialog> modals. Older browsers (and the test
- * stubs) may not implement showModal()/close(), so the helpers fall back to
- * the `open` attribute. Keeping this in one place avoids each component
- * repeating the same feature detection.
+ * Open/close for the native <dialog> modals, tolerant of a missing element,
+ * plus the shared yes/no confirmation dialog.
  */
 
 /**
  * @param {HTMLDialogElement|null} dialog
- * @returns {boolean} Whether the dialog is open (native, or through the fallback attribute).
+ * @returns {boolean}
  */
 export function isDialogOpen(dialog) {
-    return Boolean(dialog && (dialog.open || dialog.getAttribute('open') !== null));
+    return Boolean(dialog?.open);
 }
 
 /**
@@ -20,28 +18,16 @@ export function isDialogOpen(dialog) {
  * @param {HTMLDialogElement|null} dialog
  */
 export function openDialog(dialog) {
-    if (!dialog || isDialogOpen(dialog)) return;
-    if (typeof dialog.showModal === 'function') {
-        dialog.showModal();
-    } else {
-        dialog.setAttribute('open', '');
-    }
+    if (dialog && !dialog.open) dialog.showModal();
 }
 
 /**
- * Closes a dialog, using the native close() when available. Either way the
- * dialog gets its 'close' event (the fallback sends it like the browser would),
- * so a component can keep all its closing cleanup in one 'close' listener.
+ * Closes a dialog. It gets its 'close' event only if it was open, so a
+ * component can keep all its closing cleanup in one 'close' listener.
  * @param {HTMLDialogElement|null} dialog
  */
 export function closeDialog(dialog) {
-    if (!dialog) return;
-    if (typeof dialog.close === 'function') {
-        dialog.close();
-    } else if (isDialogOpen(dialog)) {
-        dialog.removeAttribute('open');
-        dialog.dispatchEvent?.(new Event('close'));
-    }
+    dialog?.close();
 }
 
 /** The question currently waiting for an answer, if any. */
@@ -115,8 +101,7 @@ function fillConfirmationDialog(documentRef, { title, message, confirmLabel, can
  *
  * Resolves true only if the user confirms; cancelling, pressing Escape or
  * clicking the backdrop resolves false. Asking a new question while one is
- * open answers the previous one with false. Without the dialog markup (e.g.
- * stripped-down pages) it falls back to the native confirm().
+ * open answers the previous one with false.
  *
  * @param {object} options
  * @param {string} options.message - The question.
@@ -127,11 +112,7 @@ function fillConfirmationDialog(documentRef, { title, message, confirmLabel, can
  */
 export function confirmDialog({ message, title = '', confirmLabel, cancelLabel } = {}) {
     const documentRef = globalThis.document;
-    const dialog = documentRef?.getElementById?.('confirm-dialog');
-    if (!dialog) {
-        return Promise.resolve(typeof globalThis.confirm === 'function' ? globalThis.confirm(message) : false);
-    }
-
+    const dialog = documentRef.getElementById('confirm-dialog');
     supersedeConfirmation();
     bindConfirmationDialog(dialog, documentRef);
     fillConfirmationDialog(documentRef, { title, message, confirmLabel, cancelLabel });

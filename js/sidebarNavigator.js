@@ -100,8 +100,8 @@ function currentFocus(controls) {
     return focused;
 }
 
-/** The button that opens / closes the menu section holding `element`. */
-function sectionTitleOf(element) {
+/** The button that opens / closes the menu section holding `element` (or the section itself). */
+export function sectionTitleOf(element) {
     return element.closest('.menu-item')?.querySelector('.menu-toggle') ?? null;
 }
 

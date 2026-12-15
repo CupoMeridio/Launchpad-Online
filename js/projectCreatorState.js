@@ -17,13 +17,14 @@
  * DOM-free, so all editor operations are testable headlessly.
  */
 
-import { AnimationEditing } from './creatorSession/animationEditing.js';
+import { AnimationEditing as ProjectCreatorSession } from './creatorSession/animationEditing.js';
 
 /** @typedef {import('./creatorSession/core.js').SessionChange} SessionChange */
 
 /** Pencil: paints pad by pad (click or drag). Fill: paint bucket. */
 export { BRUSH_TOOLS } from './creatorSession/animationEditing.js';
 
-export class ProjectCreatorSession extends AnimationEditing {}
+/** The session class: the last layer of the chain carries the whole API. */
+export { ProjectCreatorSession };
 
 export const creatorSession = new ProjectCreatorSession();

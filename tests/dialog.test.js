@@ -1,19 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement } from './helpers/browserStubs.js';
-import { openDialog, closeDialog, confirmDialog } from '../js/dialog.js';
+import { openDialog, closeDialog, confirmDialog, isDialogOpen } from '../js/dialog.js';
 
-test('falls back to the open attribute when showModal/close are unavailable', () => {
+test('opens a dialog as a modal, once, and closes it', () => {
     const dialog = createElement('dialog');
+    let modals = 0;
+    const showModal = dialog.showModal;
+    dialog.showModal = () => { modals += 1; showModal(); };
 
     openDialog(dialog);
-    assert.equal(dialog.getAttribute('open'), '');
+    openDialog(dialog); // already open: the browser would throw
+    assert.equal(modals, 1);
+    assert.equal(isDialogOpen(dialog), true);
 
     closeDialog(dialog);
-    assert.equal(dialog.getAttribute('open'), null);
+    assert.equal(isDialogOpen(dialog), false);
 });
 
-test('the fallback close sends the close event, like the native one, and only if the dialog was open', () => {
+test('closing reports the close event only if the dialog was open', () => {
     const dialog = createElement('dialog');
     let closeEvents = 0;
     dialog.addEventListener('close', () => { closeEvents += 1; });
@@ -22,27 +27,6 @@ test('the fallback close sends the close event, like the native one, and only if
     openDialog(dialog);
     closeDialog(dialog);
     assert.equal(closeEvents, 1);
-});
-
-test('uses the native API when available and does not reopen an open dialog', () => {
-    let opened = 0;
-    let closed = 0;
-    const dialog = createElement('dialog');
-    dialog.showModal = () => {
-        opened += 1;
-        dialog.open = true;
-    };
-    dialog.close = () => {
-        closed += 1;
-        dialog.open = false;
-    };
-
-    openDialog(dialog);
-    openDialog(dialog);
-    assert.equal(opened, 1);
-
-    closeDialog(dialog);
-    assert.equal(closed, 1);
 });
 
 test('ignores a missing dialog', () => {
@@ -114,20 +98,4 @@ test('confirmDialog resolves false when cancelled, dismissed or replaced', async
         parts.get('confirm-dialog-confirm').dispatch('click');
         assert.equal(await second, true);
     });
-});
-
-test('confirmDialog falls back to the native confirm without the markup', async () => {
-    const previousDocument = globalThis.document;
-    const previousConfirm = globalThis.confirm;
-    globalThis.document = { getElementById: () => null };
-    globalThis.confirm = message => message === 'Proceed?';
-    try {
-        assert.equal(await confirmDialog({ message: 'Proceed?', confirmLabel: 'Yes', cancelLabel: 'No' }), true);
-        assert.equal(await confirmDialog({ message: 'Other?', confirmLabel: 'Yes', cancelLabel: 'No' }), false);
-    } finally {
-        if (previousDocument === undefined) delete globalThis.document;
-        else globalThis.document = previousDocument;
-        if (previousConfirm === undefined) delete globalThis.confirm;
-        else globalThis.confirm = previousConfirm;
-    }
 });

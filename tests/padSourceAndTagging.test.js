@@ -130,31 +130,6 @@ test('pad source provider correctly routes pad presses and releases', () => {
     assert.equal(getPadSource(), null, 'setPadSource(null) restores default provider');
 });
 
-test('audioEngine stopSoundsWithPrefix isolates draft sounds from performance sounds', async () => {
-    const { audioEngine } = await import('../js/audio.js');
-
-    const stopped = [];
-    audioEngine.activeSources.set('draft:0:1', { stop: () => stopped.push('draft:0:1') });
-    audioEngine.activeSources.set('draft:1:5', { stop: () => stopped.push('draft:1:5') });
-    audioEngine.activeSources.set(0, { stop: () => stopped.push(0) });
-    audioEngine.activeSources.set(64, { stop: () => stopped.push(64) });
-    audioEngine.activeSources.set('preview', { stop: () => stopped.push('preview') });
-
-    audioEngine.stopSoundsWithPrefix('draft:');
-
-    assert.deepEqual(stopped, ['draft:0:1', 'draft:1:5']);
-    assert.equal(audioEngine.activeSources.has('draft:0:1'), false);
-    assert.equal(audioEngine.activeSources.has('draft:1:5'), false);
-    assert.equal(audioEngine.activeSources.has(0), true);
-    assert.equal(audioEngine.activeSources.has(64), true);
-    assert.equal(audioEngine.activeSources.has('preview'), true);
-
-    // Clean up
-    audioEngine.stopSound(0);
-    audioEngine.stopSound(64);
-    audioEngine.stopSound('preview');
-});
-
 test('creator sample token logic rejects superseded or canceled audio decodes', async () => {
     const page = createProjectPage(1);
     const targetIndex = 5;

@@ -2,7 +2,6 @@
  * DOM HELPERS (creator/dom.js)
  */
 
-import { registerListener } from '../eventCleanup.js';
 
 /**
  * The project metadata inputs: element id, the event carrying the change and
@@ -29,13 +28,13 @@ function resolveTarget(targetOrId) {
 }
 
 /**
- * Registers a tracked listener on an element (by id) or target, if present.
+ * Adds a listener to an element (by id) or target, if present.
  * @returns {*} The target, or null.
  */
 export function listen(targetOrId, eventName, listener, options = false) {
     const target = resolveTarget(targetOrId);
     if (target) {
-        registerListener(target, eventName, listener, options);
+        target.addEventListener(eventName, listener, options);
     }
     return target;
 }

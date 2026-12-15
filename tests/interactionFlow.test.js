@@ -204,3 +204,21 @@ test('a registered pad source replaces the project for presses and paging', (t) 
     assert.deepEqual(pages, [1]);
     assert.equal(getCurrentPage(), 0, 'the project page is untouched while a source is active');
 });
+
+test('a re-rendered Launchpad shows the project page again, unless a pad source owns the page buttons', (t) => {
+    loadTestProject([{ sounds: emptyPads() }, { sounds: emptyPads() }]);
+    interaction.changeSoundSet(1);
+    const selected = () => launchpad.pageButtons.map(b => b.classList.contains('selected'));
+    const reRender = () => { // the new markup starts with no page highlighted
+        launchpad.pageButtons.forEach(b => b.classList.remove('selected'));
+        globalThis.window.dispatchEvent(new CustomEvent('launchpad-view-changed'));
+    };
+
+    reRender();
+    assert.deepEqual(selected(), [false, true, false, false, false, false, false, false]);
+
+    interaction.setPadSource({ getPadPlayback: () => null });
+    t.after(() => interaction.setPadSource(null));
+    reRender();
+    assert.deepEqual(selected(), Array(8).fill(false), 'the Studio Creator shows its own page, never the project one');
+});

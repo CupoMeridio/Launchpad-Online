@@ -396,6 +396,15 @@ test('an imported project keeps its id unique and can be removed from the device
     assert.equal(removeDialog().getAttribute('open'), null, 'the dialog closes');
 });
 
+test('an imported project with no other tag still shows "Imported" in its detail', () => {
+    initializeProjectBrowser(PROJECTS);
+    addProject({ id: 'bare-imported', name: 'Bare', title: 'Bare', imported: true, storageId: 'bare', configPath: '' });
+    const card = cardFor('bare-imported');
+    const tags = infoOf(card).children.find(node => node.classList.contains('project-card-detail-tags'));
+    assert.ok(tags, 'the detail has its tag list');
+    assert.deepEqual(tags.children.map(node => node.getAttribute('data-i18n')), ['projectBrowser.imported']);
+});
+
 test('cancelling the removal dialog keeps the project', () => {
     let removals = 0;
     initializeProjectBrowser(PROJECTS, {

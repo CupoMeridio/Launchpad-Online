@@ -39,7 +39,7 @@ test('a project is not ready while another one is loading', () => {
     assert.equal(state.isProjectReady(), false);
 });
 
-test('a failed load returns to READY when the previous project is still active', () => {
+test('a failed load leaves the previous project active and playable', () => {
     state.resetProjectState();
     state.commitProject(runtimeProject('A'));
     state.beginLoadingProject();
@@ -48,7 +48,7 @@ test('a failed load returns to READY when the previous project is still active',
     assert.equal(state.getActiveProject().project.name, 'A');
 });
 
-test('a failed load without a previous project stays in ERROR', () => {
+test('a failed load without a previous project leaves nothing to play', () => {
     state.resetProjectState();
     state.beginLoadingProject();
     state.markProjectLoadError(new Error('boom'));

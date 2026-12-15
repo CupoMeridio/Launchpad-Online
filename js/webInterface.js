@@ -38,40 +38,26 @@ export const LED_LEVELS = {
 };
 
 let cachedPads = null;
-let currentModelPreference = 'classic';
+/** The model drawn on screen. launchpadView.js keeps it current (it cannot be imported from here: cycle). */
+let renderedModel = 'classic';
 
 /**
- * Updates the virtual model preference for the web UI ('classic', 'mk3', 'pro', 'pro-mk3').
+ * Tells the web UI which model is drawn ('classic', 'mk3', 'pro', 'pro-mk3').
  * @param {string} model
  */
 export function setWebModel(model) {
-    if (typeof model === 'string') {
-        currentModelPreference = model;
-    }
+    renderedModel = model;
 }
 
 /**
- * Checks whether the active display mode simulates Legacy bicolore hardware (Classic)
- * or has a physical Legacy Launchpad connected.
+ * Whether lights must be shown in the Legacy bicolour palette: a Legacy
+ * Launchpad is connected or, with no Launchpad, the Classic model is drawn.
  * @returns {boolean}
  */
 export function isLegacyModeActive() {
     const profile = getActiveDeviceProfile();
-    if (profile?.type === 'legacy') return true;
-    if (profile?.type === 'rgb') return false;
-
-    if (typeof document !== 'undefined') {
-        const lp = document.getElementById('Launchpad');
-        if (lp) {
-            if (lp.classList.contains('launchpad-model-classic')) return true;
-            if (lp.classList.contains('launchpad-model-mk3') ||
-                lp.classList.contains('launchpad-model-pro') ||
-                lp.classList.contains('launchpad-model-pro-mk3')) {
-                return false;
-            }
-        }
-    }
-    return currentModelPreference === 'classic';
+    if (profile) return profile.type === 'legacy';
+    return renderedModel === 'classic';
 }
 
 /**

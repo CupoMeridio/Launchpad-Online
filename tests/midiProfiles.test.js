@@ -170,8 +170,8 @@ test('physicalInterface delegates to active DeviceProfile with batching', () => 
     assert.equal(red.code, 3);
 
     // Buffer updates
-    setPhysicalColor(red, [0, 0], false);
-    setPhysicalColor(red, [1, 0], false);
+    setPhysicalColor(red, [0, 0]);
+    setPhysicalColor(red, [1, 0]);
     assert.equal(batches.length, 0, 'No messages sent before flush');
 
     // Flush batch
@@ -179,10 +179,16 @@ test('physicalInterface delegates to active DeviceProfile with batching', () => 
     assert.equal(batches.length, 1);
     assert.deepEqual(batches[0], [0x90, 0x00, 3, 0x90, 0x01, 3]);
 
-    // Immediate send
-    setPhysicalColor(red, [2, 0], true);
+    // A newer colour for the same LED replaces the queued one
+    const green = getLpColor('green', 'full');
+    setPhysicalColor(red, [2, 0]);
+    setPhysicalColor(green, [2, 0]);
+    flushPhysicalColors();
     assert.equal(batches.length, 2);
-    assert.deepEqual(batches[1], [0x90, 0x02, 3]);
+    assert.deepEqual(batches[1], [0x90, 0x02, green.code]);
+
+    flushPhysicalColors();
+    assert.equal(batches.length, 2, 'nothing left to send');
 
     setDeviceProfile(null);
 });

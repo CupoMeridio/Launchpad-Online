@@ -396,8 +396,6 @@ function syncModelSelectUI() {
  */
 export function initLaunchpadView() {
     currentPreference = getModelPreferenceSetting(Object.values(LAUNCHPAD_MODELS));
-    const effective = getEffectiveModel();
-    setWebModel(effective);
-    renderLaunchpad(effective);
+    renderLaunchpad(getEffectiveModel());
     syncModelSelectUI();
 }

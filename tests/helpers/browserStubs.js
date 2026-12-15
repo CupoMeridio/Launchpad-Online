@@ -120,11 +120,23 @@ export function createElement(tagName = 'div', { id = '', className = '', datase
         click() {
             element.dispatch('click');
         },
+        // <dialog>: like the browser, `open` mirrors the attribute and close()
+        // reports 'close' only when the dialog was open.
+        showModal() {
+            attributes.set('open', '');
+        },
+        close() {
+            if (!attributes.has('open')) return;
+            attributes.delete('open');
+            element.dispatch('close');
+        },
         fire(type, event) {
             // Like the DOM, `this` inside a listener is the element it was added to.
             listeners.get(type)?.forEach(handler => handler.call(element, event));
         }
     };
+
+    Object.defineProperty(element, 'open', { get: () => attributes.has('open') });
 
     // Like the DOM, `className` and `classList` are two views of the same classes.
     Object.defineProperty(element, 'className', {

@@ -20,8 +20,6 @@ import {
     toCatalogName
 } from './constants.js';
 import {
-    SETTINGS_KEYS,
-    getStorageItem,
     getRotationSetting,
     setRotationSetting,
     getScaleSetting,
@@ -147,16 +145,7 @@ export function initializePersonalizeLaunchpadMenu(imageFiles) {
         menu.appendChild(button);
     });
 
-    // Rotation/scale controls start from the saved preference, seeding it from
-    // the controls' own defaults on first run.
-    const rotationSlider = document.getElementById('rotation-slider');
-    if (rotationSlider && getStorageItem(SETTINGS_KEYS.ROTATION, null) === null) {
-        setSettingValue('rotation', parseInt(rotationSlider.value, 10));
-    }
-    const sizeSlider = document.getElementById('size-slider');
-    if (sizeSlider && getStorageItem(SETTINGS_KEYS.SCALE, null) === null) {
-        setSettingValue('scale', parseInt(sizeSlider.value, 10) / 100);
-    }
+    // Rotation/size controls start from the saved preference (0° and 100% until the user changes them).
     restoreLaunchpadLayout();
     syncInputSlider({
         sliderId: 'rotation-slider',
@@ -224,8 +213,8 @@ function getSettingValue(key, defaultValue = null) {
 function ensureLaunchpadPreference() {
     if (launchpadPreferenceLoaded) return;
     launchpadPreferenceLoaded = true;
-    launchpadPreference.rotation = getRotationSetting(0);
-    launchpadPreference.scale = getScaleSetting(1);
+    launchpadPreference.rotation = getRotationSetting();
+    launchpadPreference.scale = getScaleSetting();
 }
 
 /**

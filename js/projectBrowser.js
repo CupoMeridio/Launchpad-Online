@@ -236,6 +236,10 @@ function createBadge(kind, value) {
     return badge;
 }
 
+/**
+ * Appends a project's badges (difficulty, origin, device, "Imported").
+ * @returns {boolean} Whether there was any.
+ */
 function appendBadges(container, project) {
     const badges = [
         ['difficulty', projectDifficulty(project)],
@@ -244,7 +248,8 @@ function appendBadges(container, project) {
     ].filter(([, value]) => !!value);
 
     badges.forEach(([kind, value]) => container.appendChild(createBadge(kind, value)));
-    return badges.length > 0;
+    if (project.imported) container.appendChild(createImportedBadge());
+    return badges.length > 0 || Boolean(project.imported);
 }
 
 function renderVideo(entry) {
@@ -311,7 +316,6 @@ function buildCard(project) {
 
     const badgeList = createElement('span', 'project-card-tag-list');
     appendBadges(badgeList, project);
-    if (project.imported) badgeList.appendChild(createImportedBadge());
 
     const chevron = createElement('span', 'project-card-chevron');
     chevron.setAttribute('aria-hidden', 'true');
@@ -329,12 +333,7 @@ function buildCard(project) {
     if (project.creator) info.appendChild(createElement('p', 'project-card-detail-creator', project.creator));
 
     const detailBadges = createElement('div', 'project-card-detail-tags');
-    let hasDetailBadges = appendBadges(detailBadges, project);
-    if (project.imported) {
-        detailBadges.appendChild(createImportedBadge());
-        hasDetailBadges = true;
-    }
-    if (hasDetailBadges) info.appendChild(detailBadges);
+    if (appendBadges(detailBadges, project)) info.appendChild(detailBadges);
 
     const description = projectDescription(project);
     if (description) {
@@ -686,7 +685,7 @@ function projectMatches(project) {
 }
 
 function isPlayerLoading() {
-    return typeof state.isProjectLoading === 'function' && state.isProjectLoading();
+    return Boolean(state.isProjectLoading?.());
 }
 
 /**
@@ -853,11 +852,7 @@ export function initializeProjectBrowser(projects, {
     // Copy the catalog: runtime imports must never mutate the shared array.
     state.projects = Array.isArray(projects) ? [...projects] : [];
     state.sort = 'catalog';
-    state.onSelect = typeof onSelect === 'function' ? onSelect : null;
-    state.onImportProject = typeof onImportProject === 'function' ? onImportProject : null;
-    state.isProjectLoading = typeof isProjectLoading === 'function' ? isProjectLoading : null;
-    state.onRemoveImported = typeof onRemoveImported === 'function' ? onRemoveImported : null;
-    state.onClearImported = typeof onClearImported === 'function' ? onClearImported : null;
+    Object.assign(state, { onSelect, onImportProject, isProjectLoading, onRemoveImported, onClearImported });
     buildFilters();
     buildSortControl();
     buildCards();
@@ -904,7 +899,7 @@ export function isProjectBrowserOpen() {
 /** Closes the browser and loads the project (its "Select project" button, or Right on the Launchpad). */
 function selectProject(project, card) {
     closeProjectBrowser();
-    if (state.onSelect) state.onSelect(project, card);
+    state.onSelect?.(project, card);
 }
 
 /** The cards on screen, in their displayed order (filters and sorting applied). */

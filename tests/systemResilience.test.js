@@ -52,7 +52,6 @@ test('AudioEngine cleans up on failed init and recovers on retry', async () => {
     assert.equal(audioEngine.isReady(), true, 'audioEngine must be ready after successful retry');
     assert.ok(audioEngine.audioContext, 'audioContext must be initialized');
     assert.ok(audioEngine.analyser, 'analyser must be initialized');
-    assert.equal(audioEngine.getInitError(), null, 'initError must be cleared on success');
 });
 
 test('service worker activate purges only stale launchpad caches', async () => {

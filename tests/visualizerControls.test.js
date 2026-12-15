@@ -37,11 +37,9 @@ const lastCall = (name) => calls.filter(([n]) => n === name).at(-1)?.slice(1);
 
 const { audioEngine } = await import('../js/audio.js');
 audioEngine.analyser = { smoothingTimeConstant: 0.55 };
-const manager = await import('../js/visualizerManager.js');
-manager.setVisualizer(visualizer);
 const { initializeVisualizerControls } = await import('../js/visualizer-controls.js');
 
-initializeVisualizerControls();
+initializeVisualizerControls(visualizer);
 const selectedMode = () => modeButtons.find(b => b.classList.contains('selected'))?.dataset.mode;
 
 test('initialization pushes the panel state to the visualizer', () => {
@@ -99,4 +97,23 @@ test('clicking a mode switches to it; clicking the selected one does nothing', (
     calls.length = 0;
     modeButtons[2].dispatch('click'); // 'both' is selected
     assert.equal(lastCall('setMode'), undefined);
+});
+
+test('a project applies its visualizer settings directly: colours, gradient direction and mode', async () => {
+    const { setVisualizer } = await import('../js/visualizerManager.js');
+    const { applyVisualizer } = await import('../js/appearance.js');
+    const { normalizeVisualizer } = await import('../js/appearanceModel.js');
+
+    calls.length = 0;
+    applyVisualizer(normalizeVisualizer({ visualizer: { mode: 'both', color1: '#ff0000', color2: '#00ff00' } }));
+    assert.deepEqual(calls, [], 'before audio is unlocked there is no visualizer: nothing to apply');
+
+    setVisualizer(visualizer);
+    applyVisualizer(normalizeVisualizer({
+        visualizer: { mode: 'both', color1: '#ff0000', color2: '#00ff00', gradient: false, gradientDirection: 'vertical' }
+    }));
+    assert.deepEqual(lastCall('setColors'), ['#ff0000', '#ff0000'], 'no gradient: the first colour at both ends');
+    assert.deepEqual(lastCall('setGradientDirection'), ['vertical']);
+    assert.deepEqual(lastCall('setMode'), ['both']);
+    setVisualizer(null);
 });
