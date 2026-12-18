@@ -5,12 +5,10 @@
  * to trigger and release animations, and runs the main animation loop.
  */
 
-import { 
-    scheduler, 
-    fader, 
-    activeAnimations, 
-    flushPhysicalColors 
-} from './animationEngine.js';
+import { scheduler, fader, activeAnimations } from './animationEngine.js';
+import { flushPhysicalColors, getLpColor, setPhysicalColor } from './physicalInterface.js';
+import { setWebColor } from './webInterface.js';
+import { LAUNCHPAD_COLS, LAUNCHPAD_ROWS } from './constants.js';
 
 import { 
     animations, 
@@ -21,7 +19,7 @@ import { TextAnimation, ScrollingTextAnimation } from './animationClasses.js';
 import { resolveLightDuration } from './animationData.js';
 import { getCustomAnimationDuration } from './customAnimations.js';
 
-// Re-export for external modules if needed
+// The registry, for the Studio Creator's light pickers and preview.
 export { animations };
 
 /**
@@ -37,8 +35,8 @@ export function resolveStepLightDuration(step, soundDuration) {
     return resolveLightDuration(step.syncToSound, soundDuration, ownDuration);
 }
 
+/** The next frame requested by the loop; null while the loop is stopped. */
 let animationFrameId = null;
-let isLoopRunning = false;
 
 /**
  * Main animation loop.
@@ -49,13 +47,8 @@ function animationLoop(now) {
     fader.update(now);
 
     // 2. Update Active Animations (State-based)
-    if (activeAnimations.size > 0) {
-        for (const anim of activeAnimations) {
-            const isFinished = anim.update(now);
-            if (isFinished) {
-                activeAnimations.delete(anim);
-            }
-        }
+    for (const anim of activeAnimations) {
+        if (anim.update(now)) activeAnimations.delete(anim); // finished
     }
 
     // 3. Sync physical device (Batched update)
@@ -65,32 +58,41 @@ function animationLoop(now) {
 }
 
 /**
- * Stops the animation loop and cancels pending requestAnimationFrame.
- * Call this to cleanup and prevent memory leaks when the app is being destroyed
- * or when you need to pause animations temporarily.
+ * Pauses the animation loop (hidden tab, project loading, page unload).
  */
 export function stopAnimationLoop() {
-    if (animationFrameId !== null) {
-        cancelAnimationFrame(animationFrameId);
-        animationFrameId = null;
-        isLoopRunning = false;
-    }
+    if (animationFrameId === null) return;
+    cancelAnimationFrame(animationFrameId);
+    animationFrameId = null;
 }
 
 /**
- * Starts the animation loop if it's not already running.
- * Use this to resume animations after calling stopAnimationLoop().
+ * Stops every light at once ("stop all"): pending and running animations and
+ * fades are dropped, and the 8x8 grid is turned off on screen and on the
+ * Launchpad. Side and top buttons keep their own lights.
  */
-export function startAnimationLoop() {
-    if (!isLoopRunning) {
-        isLoopRunning = true;
-        animationLoop(performance.now());
+export function stopAllLights() {
+    scheduler.clear();
+    activeAnimations.clear();
+    fader.clear();
+    const off = getLpColor('off');
+    for (let y = 0; y < LAUNCHPAD_ROWS; y++) {
+        for (let x = 0; x < LAUNCHPAD_COLS; x++) {
+            setWebColor('off', [x, y]);
+            setPhysicalColor(off, [x, y]); // no Launchpad: does nothing
+        }
     }
+    flushPhysicalColors();
 }
 
-// Start the loop
-isLoopRunning = true;
-animationLoop(performance.now());
+/**
+ * Starts the animation loop, unless it is already running.
+ */
+export function startAnimationLoop() {
+    if (animationFrameId === null) animationLoop(performance.now());
+}
+
+startAnimationLoop();
 
 // Initialize the library
 createAnimationLibrary();

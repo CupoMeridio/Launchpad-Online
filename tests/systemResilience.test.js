@@ -52,7 +52,6 @@ test('AudioEngine cleans up on failed init and recovers on retry', async () => {
     assert.equal(audioEngine.isReady(), true, 'audioEngine must be ready after successful retry');
     assert.ok(audioEngine.audioContext, 'audioContext must be initialized');
     assert.ok(audioEngine.analyser, 'analyser must be initialized');
-    assert.equal(audioEngine.getInitError(), null, 'initError must be cleared on success');
 });
 
 test('service worker activate purges only stale launchpad caches', async () => {
@@ -60,8 +59,12 @@ test('service worker activate purges only stale launchpad caches', async () => {
     const deletedCaches = [];
     const staleLaunchpadCaches = [
         'launchpad-pwa-cache-2025-01-01-0000',
-        'launchpad-pwa-cache-2026-01-01-0000'
+        'launchpad-pwa-cache-2026-01-01-0000',
+        'launchpad-shell-2025-12-01-0000'
     ];
+    // The media cache is stable on purpose: a deploy must not evict the heavy
+    // samples and videos already downloaded at runtime.
+    const stableCaches = ['launchpad-media-v1'];
     const foreignCaches = ['other-pwa-cache-v1', 'workbox-precache-v2'];
 
     let currentCacheName = null;
@@ -79,7 +82,7 @@ test('service worker activate purges only stale launchpad caches', async () => {
             currentCacheName = name;
             return { addAll: async () => {} };
         },
-        keys: async () => [...staleLaunchpadCaches, ...foreignCaches, currentCacheName].filter(Boolean),
+        keys: async () => [...staleLaunchpadCaches, ...stableCaches, ...foreignCaches, currentCacheName].filter(Boolean),
         delete: async (name) => { deletedCaches.push(name); return true; }
     };
 
@@ -90,7 +93,7 @@ test('service worker activate purges only stale launchpad caches', async () => {
     handlers.install({ waitUntil: promise => { installWork = promise; } });
     await installWork;
     assert.ok(
-        currentCacheName?.startsWith('launchpad-pwa-cache-'),
+        currentCacheName?.startsWith('launchpad-shell-'),
         'install must open the versioned launchpad cache'
     );
 
@@ -104,8 +107,8 @@ test('service worker activate purges only stale launchpad caches', async () => {
         'only outdated launchpad caches must be deleted'
     );
     assert.equal(deletedCaches.includes(currentCacheName), false, 'current cache must be kept');
-    for (const foreignCache of foreignCaches) {
-        assert.equal(deletedCaches.includes(foreignCache), false, `cache of another app must be kept: ${foreignCache}`);
+    for (const foreignCache of [...foreignCaches, ...stableCaches]) {
+        assert.equal(deletedCaches.includes(foreignCache), false, `cache must be kept: ${foreignCache}`);
     }
     assert.equal(clientClaimed, true, 'activate must claim control of open clients');
 });

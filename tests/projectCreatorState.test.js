@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ProjectCreatorSession } from '../js/projectCreatorState.js';
-import { MAX_PROJECT_PAGES } from '../js/constants.js';
-import { createDraft } from '../js/projectCreatorModel.js';
+import { MAX_PAD_STEPS, MAX_PROJECT_PAGES } from '../js/constants.js';
+import { createDraft, getPadSteps } from '../js/projectCreatorModel.js';
 
 test('ProjectCreatorSession lifecycle: open, state initialization, and close', () => {
     const session = new ProjectCreatorSession();
@@ -23,6 +23,56 @@ test('ProjectCreatorSession lifecycle: open, state initialization, and close', (
     assert.equal(session.isEditorActive(), false);
     assert.equal(session.getDraft(), null);
     assert.equal(session.getActivePadIndex(), null);
+});
+
+test('opening and closing a session resets every editor mode', () => {
+    const session = new ProjectCreatorSession();
+    session.open();
+    session.setActiveLightCategory('fade');
+    session.setCreatorView('animations');
+    session.setStudioSubMode('live');
+
+    session.open();
+    assert.equal(session.getActiveLightCategory(), 'all', 'opening starts from a clean session');
+    assert.equal(session.getActiveCreatorView(), 'pads');
+    assert.equal(session.getStudioSubMode(), 'edit');
+
+    session.setActiveLightCategory('fade');
+    session.setCreatorView('animations');
+    session.close();
+    assert.equal(session.getActiveLightCategory(), 'all', 'closing clears the light category too');
+    assert.equal(session.getActiveCreatorView(), 'pads');
+    assert.equal(session.getActivePadIndex(), null);
+});
+
+test('setting a value to what it already is does not dirty the draft or notify', () => {
+    const session = new ProjectCreatorSession();
+    session.open();
+    const notifications = recordChanges(session);
+    const appearance = session.getDraft().appearance;
+
+    assert.equal(session.setAppearanceAsset('skin', appearance.skin), true);
+    assert.equal(session.setAppearanceAsset('skin', null), true);
+    assert.equal(session.setStudioSubMode('edit'), true);
+    assert.equal(session.setActiveLightCategory('all'), true);
+    assert.equal(session.updateVisualizer({ mode: appearance.visualizer.mode }), true);
+    assert.equal(session.setLayout({ rotation: appearance.rotation, size: appearance.size }), true);
+
+    assert.deepEqual(notifications, []);
+    assert.equal(session.isDirty(), false);
+});
+
+test('removing a page before the active one keeps the same page selected', () => {
+    const session = new ProjectCreatorSession();
+    session.open();
+    session.addPage();
+    session.addPage();
+    const activePage = session.getCurrentPage();
+
+    assert.equal(session.removePage(0), true);
+
+    assert.equal(session.getActivePageIndex(), 1);
+    assert.equal(session.getCurrentPage(), activePage, 'selection follows the page, not the old index');
 });
 
 test('ProjectCreatorSession navigation: page bounds and pad bounds', () => {
@@ -111,10 +161,14 @@ test('ProjectCreatorSession multisampling step management', () => {
     assert.equal(session.getActiveStepIndex(), 1);
 
     // Step addition limit
-    while (session.addStep(4) !== -1) {
-        // loop until max
+    for (let i = 0; i < MAX_PAD_STEPS && session.addStep(4) !== -1; i++) {
+        // fill the pad (bounded, so a broken limit fails instead of looping forever)
     }
+    const selectedStep = session.getActiveStepIndex();
+    const notifications = recordChanges(session);
     assert.equal(session.addStep(4), -1);
+    assert.equal(session.getActiveStepIndex(), selectedStep, 'a full pad keeps its selected step');
+    assert.equal(notifications.length, 0, 'nothing changed, nothing to re-render');
 });
 
 test('ProjectCreatorSession pad config: edit mode vs live mode round-robin', () => {
@@ -264,6 +318,30 @@ test('session metadata and appearance edits are validated and notified', () => {
     ]);
 });
 
+test('catalog metadata setters validate choices and notify', () => {
+    const session = new ProjectCreatorSession();
+    session.open();
+    const notifications = recordChanges(session);
+
+    assert.equal(session.setArtist('M4SONIC'), true);
+    assert.equal(session.setTitle('Weapon'), true);
+    assert.equal(session.setCreator('Launchpad PWA'), true);
+    assert.equal(session.setDescription('Vocal and rhythmic samples.'), true);
+    assert.equal(session.setVideo('https://youtu.be/abcdefghijk'), true);
+    assert.equal(session.setDifficulty('hard'), true);
+    assert.equal(session.setDifficulty('nonsense'), true);
+    assert.equal(session.getDraft().difficulty, '', 'unknown difficulty clears the field');
+    assert.equal(session.setOrigin('original'), true);
+    assert.equal(session.setOrigin('unknown'), true);
+    assert.equal(session.getDraft().origin, '', 'unknown origin clears the field');
+    assert.equal(session.setArtist(42), false, 'non-string values are ignored');
+
+    assert.deepEqual(notifications.flat().map(change => change.field), [
+        'artist', 'title', 'creator', 'description', 'video',
+        'difficulty', 'difficulty', 'origin', 'origin'
+    ]);
+});
+
 test('session tracks whether an import is still current', () => {
     const session = new ProjectCreatorSession();
     session.open();
@@ -291,6 +369,25 @@ test('assignStepSample decodes into the selected step and notifies once assigned
     const failed = await session.assignStepSample({ name: 'bad.wav' }, async () => { throw new Error('decode'); });
     assert.equal(failed, 'failed');
     assert.equal(notifications.length, 0);
+});
+
+test('assignStepSample discards a decode that finishes after another draft was opened', async () => {
+    const session = new ProjectCreatorSession();
+    session.open();
+    const draftA = session.getDraft();
+    let finishDecode;
+    const assignment = session.assignStepSample({ name: 'delayed.wav' }, () => new Promise(resolve => { finishDecode = resolve; }));
+
+    session.open(); // the user moves on to another draft while it decodes
+    const draftB = session.getDraft();
+    const notifications = recordChanges(session);
+    finishDecode({ duration: 1 });
+
+    assert.equal(await assignment, 'stale');
+    assert.equal(getPadSteps(draftB.pages[0], 0)[0].sample, null, 'the new draft is never touched');
+    assert.equal(draftB.changeCount, 0);
+    assert.equal(draftA.changeCount, 0, 'the old draft is not marked modified');
+    assert.equal(notifications.length, 0, 'nothing re-renders');
 });
 
 test('animation editor: create, select, rename, playback and delete with reference cleanup', () => {
@@ -380,9 +477,29 @@ test('animation editor: opening a draft selects its first animation', () => {
     const draft = createDraft('With animations', null, {
         animations: [{ id: 'a', name: 'A', playback: 'once', frames: [{ duration: 100, pads: {} }] }]
     });
+    const notified = [];
+    session.subscribe(changes => notified.push({ changes, activeId: session.getActiveAnimation()?.id }));
     session.open(draft);
     assert.equal(session.getActiveAnimation().id, 'a');
+    assert.deepEqual(notified, [{ changes: [{ type: 'draft' }], activeId: 'a' }],
+        'one notification, sent once the animation is already selected');
     assert.equal(session.setCreatorView('animations'), true);
+});
+
+test('animation editor: closing clears the selection and the drawing tools', () => {
+    const session = new ProjectCreatorSession();
+    session.open();
+    session.createAnimation();
+    session.addFrame();
+    session.setBrush({ color: 'green' });
+    session.copyActiveFrame();
+    assert.equal(session.getActiveFrameIndex(), 1);
+
+    session.close();
+    assert.equal(session.getActiveAnimation(), null);
+    assert.equal(session.getActiveFrameIndex(), 0);
+    assert.equal(session.getBrush().color, 'red');
+    assert.equal(session.hasFrameClipboard(), false);
 });
 
 test('animation editor: dragging a stroke paints or erases like its first pad', () => {
@@ -461,4 +578,16 @@ test('animation editor: transforms, copy and paste, onion skin', () => {
     session.open();
     assert.equal(session.hasFrameClipboard(), false, 'a new session starts clean');
     assert.equal(session.isOnionSkinEnabled(), false);
+});
+
+test('an import started before closing the Studio stays stale after reopening it', () => {
+    const session = new ProjectCreatorSession();
+    session.open();
+    const abandoned = session.nextImportId(); // still reading its .zip when the Studio closes
+    session.close();
+
+    session.open();
+    const current = session.nextImportId();
+    assert.equal(session.isImportCurrent(current), true);
+    assert.equal(session.isImportCurrent(abandoned), false, 'its result must not be applied to the new session');
 });

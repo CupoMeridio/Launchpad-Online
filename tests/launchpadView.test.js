@@ -208,76 +208,18 @@ test('custom top-right icon is preserved when switching between Launchpad models
     assert.equal(getCurrentIconUrl(), null);
 });
 
-test('Classic model defines mode buttons (4-7), while other models omit them; mode selection is preserved on sync', async () => {
-    // 1. Classic layout defines mode buttons for all 4 official modes (4, 5, 6, 7)
-    const classicHtml = buildClassicHtml();
-    for (let mode = 4; mode <= 7; mode++) {
-        assert.ok(
-            classicHtml.includes(`data-mode="${mode}"`),
-            `Classic layout must include mode button with data-mode="${mode}"`
-        );
-    }
-
-    // 2. MK3 and Pro layouts do NOT attach data-mode, avoiding false User 1 / User 2 mode mappings
+test('no Launchpad model wires the top row to anything; the Classic one keeps its printed labels', () => {
     for (const [name, html] of [
+        ['Classic', buildClassicHtml()],
         ['MK3', buildMk3Html()],
         ['Pro', buildProHtml({ isMk3: false })],
         ['Pro MK3', buildProHtml({ isMk3: true })]
     ]) {
         assert.ok(!html.includes('data-mode='), `${name} layout must not have data-mode attributes`);
     }
-
-    // 2. Verify updateModeButtonHighlight correctly updates .selected
-    const { updateModeButtonHighlight } = await import('../js/webInterface.js');
-
-    class MockClassList {
-        constructor() {
-            this.classes = new Set();
-        }
-        add(c) { this.classes.add(c); }
-        remove(c) { this.classes.delete(c); }
-        toggle(c, force) {
-            if (force === undefined) {
-                if (this.classes.has(c)) this.classes.delete(c);
-                else this.classes.add(c);
-            } else if (force) {
-                this.classes.add(c);
-            } else {
-                this.classes.delete(c);
-            }
-        }
-        contains(c) { return this.classes.has(c); }
-    }
-
-    const mockButtons = [4, 5, 6, 7].map(m => ({
-        dataset: { mode: String(m) },
-        classList: new MockClassList()
-    }));
-
-    const origQSA = globalThis.document.querySelectorAll;
-    globalThis.document.querySelectorAll = (selector) => {
-        if (selector.includes('[data-mode]')) {
-            return mockButtons;
-        }
-        return [];
-    };
-
-    try {
-        // Highlight mode 5 (User 1)
-        updateModeButtonHighlight(5);
-        assert.equal(mockButtons[0].classList.contains('selected'), false); // mode 4
-        assert.equal(mockButtons[1].classList.contains('selected'), true);  // mode 5
-        assert.equal(mockButtons[2].classList.contains('selected'), false); // mode 6
-        assert.equal(mockButtons[3].classList.contains('selected'), false); // mode 7
-
-        // Highlight mode 6 (User 2)
-        updateModeButtonHighlight(6);
-        assert.equal(mockButtons[0].classList.contains('selected'), false);
-        assert.equal(mockButtons[1].classList.contains('selected'), false);
-        assert.equal(mockButtons[2].classList.contains('selected'), true);  // mode 6
-        assert.equal(mockButtons[3].classList.contains('selected'), false);
-    } finally {
-        globalThis.document.querySelectorAll = origQSA;
+    const classicHtml = buildClassicHtml();
+    for (const label of ['Session', 'User 1', 'User 2', 'Mixer']) {
+        assert.ok(classicHtml.includes(`>${label}<`), `Classic layout keeps the "${label}" label of the real device`);
     }
 });
 

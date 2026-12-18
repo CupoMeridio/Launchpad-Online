@@ -22,9 +22,9 @@ import {
     VISUALIZER_MODES,
     VISUALIZER_GRADIENT_DIRECTIONS,
     TARGET_DEVICES,
-    ANIMATION_COLOR_TIERS,
-    normalizeTargetDevice,
-    getColorFromAnimationName
+    PROJECT_DIFFICULTIES,
+    PROJECT_ORIGINS,
+    ANIMATION_COLOR_TIERS
 } from './constants.js';
 import {
     PLAYBACK_MODES,
@@ -33,9 +33,9 @@ import {
     MIN_FRAME_DURATION_MS,
     MAX_FRAME_DURATION_MS,
     CUSTOM_ANIMATION_ID_PATTERN,
+    isValidFrameDuration,
     parsePadKey,
-    parseCustomLightName,
-    usesRgbOnlyColors
+    parseCustomLightName
 } from './customAnimationModel.js';
 
 const HEX_COLOR_PATTERN = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
@@ -91,7 +91,15 @@ const REQUIRED_STRING_FIELDS = ['name', 'id'];
 
 /** Optional top-level project fields. */
 const PROJECT_FIELDS = {
+    artist: ofType('string'),
+    title: ofType('string'),
+    creator: ofType('string'),
+    difficulty: oneOf(PROJECT_DIFFICULTIES, ' if provided'),
+    origin: oneOf(PROJECT_ORIGINS, ' if provided'),
+    description: ofType('string'),
+    video: ofType('string'),
     coverImage: ofType('string'),
+    skinImage: ofType('string'),
     iconImage: ofType('string'),
     backgroundMedia: ofType('string'),
     visualizer: plainObject,
@@ -103,11 +111,11 @@ const PROJECT_FIELDS = {
 
 /** Optional fields of the nested `visualizer` object. */
 const VISUALIZER_FIELDS = {
-    mode: all(ofType('string'), oneOf(VISUALIZER_MODES)),
+    mode: oneOf(VISUALIZER_MODES),
     color1: all(ofType('string'), hexColor),
     color2: all(ofType('string'), hexColor),
     gradient: ofType('boolean'),
-    gradientDirection: all(ofType('string'), oneOf(VISUALIZER_GRADIENT_DIRECTIONS))
+    gradientDirection: oneOf(VISUALIZER_GRADIENT_DIRECTIONS)
 };
 
 /** Step rules for strings that may be empty (no sample / no light). */
@@ -279,7 +287,7 @@ function validateFrame(frame, label, errors) {
         return;
     }
     const duration = frame.duration;
-    if (typeof duration !== 'number' || !Number.isFinite(duration) || duration < MIN_FRAME_DURATION_MS || duration > MAX_FRAME_DURATION_MS) {
+    if (!isValidFrameDuration(duration)) {
         errors.push(`${label}: duration must be between ${MIN_FRAME_DURATION_MS} and ${MAX_FRAME_DURATION_MS} ms`);
     }
     if (!isPlainObject(frame.pads)) {
@@ -348,60 +356,14 @@ function validateCustomLightReferences(pages, animationIds, errors) {
 
 /**
  * Gets a human-readable error summary for displaying to the user.
- * @param {string[]} errors - Array of error messages
+ * @param {string[]} errors - The (non-empty) messages of a failed validation
  * @returns {string} Formatted error message for user display
  */
 export function getErrorSummary(errors) {
-    if (errors.length === 0) {
-        return 'Project is valid';
-    }
-
     const maxItems = 3;
     const shown = errors.length > maxItems
         ? [...errors.slice(0, maxItems), `... and ${errors.length - maxItems} more`]
         : errors;
 
     return `Project validation failed with ${errors.length} error(s):\n${shown.map(err => `• ${err}`).join('\n')}`;
-}
-
-// ----------------------------------------------------------------------------
-// Device consistency (non-fatal)
-// ----------------------------------------------------------------------------
-
-/**
- * Counts lights that need an RGB device: built-in lights with an RGB-only
- * colour, and custom animations whose frames use one.
- * @param {Iterable<string|null|undefined>} lightNames
- * @param {object[]} [customAnimations] - The project's custom animations.
- * @returns {number}
- */
-export function countRgbOnlyLights(lightNames, customAnimations = []) {
-    const rgbCustomIds = new Set(customAnimations.filter(usesRgbOnlyColors).map(animation => animation.id));
-    let count = 0;
-    for (const light of lightNames) {
-        if (typeof light !== 'string' || !light) continue;
-        const customId = parseCustomLightName(light);
-        const color = customId === null ? getColorFromAnimationName(light) : null;
-        if (customId !== null ? rgbCustomIds.has(customId) : (color && ANIMATION_COLOR_TIERS[color] === 'rgb')) count++;
-    }
-    return count;
-}
-
-/**
- * Counts RGB-only lights used by a project file that targets legacy hardware.
- * This is non-fatal (the schema stays valid) but those pads will fall back
- * to bicolor LEDs on physical legacy devices.
- * The caller composes the localized user-facing message.
- * @param {object} project - Project file (pages with per-pad \`lights\` arrays).
- * @returns {{ rgbLightCount: number }}
- */
-export function checkProjectDeviceConsistency(project) {
-    if (!isPlainObject(project) || normalizeTargetDevice(project.targetDevice) !== 'legacy' || !Array.isArray(project.pages)) {
-        return { rgbLightCount: 0 };
-    }
-    const lightNames = project.pages.flatMap(page => (
-        Array.isArray(page?.lights) ? page.lights.filter(Array.isArray).flat() : []
-    ));
-    const customAnimations = Array.isArray(project.animations) ? project.animations.filter(isPlainObject).filter(a => Array.isArray(a.frames)) : [];
-    return { rgbLightCount: countRgbOnlyLights(lightNames, customAnimations) };
 }

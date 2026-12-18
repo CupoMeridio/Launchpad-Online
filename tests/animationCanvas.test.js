@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { installBrowserStubs } from './helpers/browserStubs.js';
 
-const { elements, launchpad } = installBrowserStubs();
+const { elements, launchpad, layout } = installBrowserStubs();
 // The Studio also fills <select> elements, which the generic stubs lack.
 const getStubElement = globalThis.document.getElementById;
 globalThis.document.getElementById = (id) => {
@@ -35,6 +35,10 @@ function connectLegacyLaunchpad() {
     return messages;
 }
 
+/** Legacy notes are y * 16 + x: x = 8 is the column of page buttons, the rest is the grid. */
+const isPageButton = ([, key]) => key % 16 === 8;
+const gridMessages = messages => messages.filter(message => !isPageButton(message));
+
 /** Counts re-renders of the brush palette (part of the editor panel). */
 function countPanelRenders() {
     const palette = elements.get('creator-anim-palette') ?? globalThis.document.getElementById('creator-anim-palette');
@@ -55,7 +59,8 @@ const pads = getPadSource();
 
 test('a drag sends one LED message per pad crossed; a click repaints every pad', () => {
     const messages = connectLegacyLaunchpad();
-    assert.equal(messages.length, 64, 'connecting shows the frame being drawn');
+    assert.equal(gridMessages(messages).length, 64, 'connecting shows the frame being drawn');
+    assert.equal(messages.filter(isPageButton).length, 8, 'and the page buttons, on the draft page');
     messages.length = 0;
 
     pads.onPadPress(0); // click: paints (0,0) and repaints the whole Launchpad
@@ -107,7 +112,7 @@ test('a reconnected device gets the whole frame, then only the changes', () => {
     connectLegacyLaunchpad();
     pads.onPadPress(30);
     const messages = connectLegacyLaunchpad(); // e.g. unplugged and plugged back in
-    assert.equal(messages.length, 64, 'the whole frame, including the pads drawn before');
+    assert.equal(gridMessages(messages).length, 64, 'the whole frame, including the pads drawn before');
     assert.deepEqual(messages.find(([, key]) => key === 0x36), [0x90, 0x36, 3], 'pad (6,3) is red');
     messages.length = 0;
     pads.onPadDrag(31);
@@ -160,4 +165,31 @@ test('the pad ring shows the most visible colour of a custom animation', async (
     creatorSession.setActivePadIndex(50);
     creatorSession.assignStepLight(50, 0, `custom:${id}`);
     assert.equal(launchpad.pads[50].style['--creator-led-color'], webColorMap.blue.baseColor, 'blue (4 pads); the old "middle colour in drawing order" rule gave green');
+});
+
+test('theme edits preview on the Launchpad while the Studio is open', () => {
+    const { style } = globalThis.document.getElementById('Launchpad');
+    creatorSession.setLayout({ rotation: 30, size: 80 });
+    assert.equal(style.transform, 'rotate(30deg) scale(0.8)');
+    creatorSession.setLayout({ rotation: 45 });
+    assert.equal(style.transform, 'rotate(45deg) scale(0.8)', 'only the edited aspect changes');
+});
+
+// Runs last: it closes the Studio.
+test('closing with unsaved changes asks first; leaving ends the Studio mode on the layout', () => {
+    assert.equal(layout.dataset.studio, creatorSession.getStudioSubMode());
+    creatorSession.setStudioSubMode('live');
+    assert.equal(layout.dataset.studio, 'live');
+    creatorSession.setStudioSubMode('edit');
+
+    assert.equal(creatorSession.isDirty(), true, 'animations were drawn');
+    const unsaved = globalThis.document.getElementById('creator-unsaved-dialog');
+    globalThis.document.getElementById('creator-close').click();
+    assert.equal(unsaved.open, true, 'save, discard or cancel?');
+    assert.equal(creatorSession.isEditorActive(), true, 'nothing is lost yet');
+
+    globalThis.document.getElementById('creator-unsaved-discard').click(); // leave without saving
+    assert.equal(unsaved.open, false);
+    assert.equal(creatorSession.isEditorActive(), false);
+    assert.equal(layout.dataset.studio, undefined);
 });

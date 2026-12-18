@@ -44,9 +44,12 @@ export class Visualizer {
         this.canvasBottom = canvasBottom;
         this.ctxBottom = this.canvasBottom.getContext('2d');
 
-        // Set initial canvas sizes and add a window resize listener.
+        // Keep the drawing buffers as large as the canvases on screen, whatever
+        // resizes them: the window, the sidebar opening or a dragged panel.
         this.resize();
-        window.addEventListener('resize', () => this.resize());
+        const observer = new ResizeObserver(() => this.resize());
+        observer.observe(this.canvasTop);
+        observer.observe(this.canvasBottom);
 
         // `frequencyBinCount` is half of the analyser's `fftSize`.
         // It represents the number of frequency data "bins" available.
@@ -82,12 +85,6 @@ export class Visualizer {
 
         // Animation frame reference
         this.animationId = null;
-
-        // Listen for external mode-change requests (e.g. from project.js on project load)
-        // The visualizer is managed through visualizerManager.js to avoid global dependencies.
-        window.addEventListener('visualizer:setMode', (e) => {
-            if (e.detail?.mode) this.setMode(e.detail.mode);
-        });
     }
 
     /**

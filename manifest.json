@@ -1,8 +1,9 @@
 {
+  "id": "./",
   "name": "Launchpad PWA",
   "short_name": "Launchpad",
-  "start_url": "/Launchpad-Online/",
-  "scope": "/Launchpad-Online/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#111111",
   "theme_color": "#111111",
@@ -16,6 +17,12 @@
       "src": "assets/icons/android-chrome-512x512.png",
       "sizes": "512x512",
       "type": "image/png"
+    },
+    {
+      "src": "assets/icons/android-chrome-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "assets/icons/apple-touch-icon.png",

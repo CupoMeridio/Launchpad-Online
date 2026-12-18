@@ -33,9 +33,14 @@ async function loadTranslations(lang) {
 
 // Attributes that can be localized from static HTML via `data-i18n-<attribute>`
 // (e.g. data-i18n-aria-label="a11y.resizeSidebar").
-const TRANSLATABLE_ATTRIBUTES = ['aria-label', 'title'];
+const TRANSLATABLE_ATTRIBUTES = ['aria-label', 'title', 'placeholder'];
 
-function applyTranslations() {
+/**
+ * Applies the loaded translations to the current DOM. Also called after
+ * JavaScript builds content with `data-i18n*` attributes, which can come after
+ * the initial translation pass (or between two language changes).
+ */
+export function applyTranslations() {
     document.querySelectorAll('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
         const text = translations[key];

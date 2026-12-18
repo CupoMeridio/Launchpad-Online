@@ -5,22 +5,22 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { installBrowserStubs, createRecordingSink } from './helpers/browserStubs.js';
+import { installBrowserStubs, createElement, createRecordingSink } from './helpers/browserStubs.js';
 
-const { windowEvents, launchpad } = installBrowserStubs();
+const { launchpad } = installBrowserStubs();
 
 const { setLogSink } = await import('../js/logger.js');
 const logSink = createRecordingSink();
 setLogSink(logSink);
 
 const interaction = await import('../js/interaction.js');
-const { commitProject, getActiveProject, setCurrentPage, getCurrentPage, getCurrentMode, resetProjectState, beginLoadingProject } = await import('../js/projectState.js');
+const { commitProject, getActiveProject, setCurrentPage, getCurrentPage, resetProjectState, beginLoadingProject } = await import('../js/projectState.js');
 const { normalizeProjectData } = await import('../js/projectModel.js');
 const { audioEngine } = await import('../js/audio.js');
 const { animations } = await import('../js/lights.js');
 const { setDeviceProfile } = await import('../js/physicalInterface.js');
-const { ProfileRegistry } = await import('../js/midi-profiles/ProfileRegistry.js');
-const { ERROR_SHAKE_DURATION_MS, SCENE_BUTTONS_X, AUTOMAP_BUTTONS_Y } = await import('../js/constants.js');
+const { createDeviceProfile } = await import('../js/midi-profiles/ProfileRegistry.js');
+const { ERROR_SHAKE_DURATION_MS, SCENE_BUTTONS_X } = await import('../js/constants.js');
 
 interaction.initInteraction();
 
@@ -56,10 +56,10 @@ function recordPlayback(t) {
 function connectLegacyLaunchpad(t) {
     const sent = [];
     const output = { send: (bytes) => sent.push([...bytes]) };
-    const profile = ProfileRegistry.getProfile('Launchpad S', output, { onmidimessage: null });
+    const profile = createDeviceProfile('Launchpad S', output, { onmidimessage: null });
     setDeviceProfile(profile);
     t.after(() => setDeviceProfile(null));
-    const messageFor = (x, y, colorName) => profile.buildColorMessage(x, y, profile.getColor(colorName).code);
+    const messageFor = (x, y, colorName) => profile.buildColorMessage(x, y, profile.getColor(colorName));
     return { sent, messageFor };
 }
 
@@ -144,31 +144,38 @@ test('pages cannot change while a project is loading', () => {
     commitProject(getActiveProject());
 });
 
-test('mode buttons set the mode, sync the hardware layout and light the physical button', (t) => {
+test('top-row buttons on screen forward their position to the top-row functions', (t) => {
     loadTestProject([{ sounds: emptyPads() }]);
-    const { sent, messageFor } = connectLegacyLaunchpad(t);
-    windowEvents.length = 0;
+    const played = recordPlayback(t);
+    const pressed = [];
+    interaction.setTopRowHandlers({ press: index => pressed.push(index), sync: () => {} });
+    t.after(() => interaction.setTopRowHandlers(null));
 
-    launchpad.modeButtons[6].dispatch('mousedown');
+    launchpad.topButtons.forEach(button => {
+        button.dispatch('mousedown');
+        button.dispatch('mouseup');
+    });
+    assert.deepEqual(pressed, [0, 1, 2, 3, 4, 5, 6, 7], 'one call per press, left to right');
+    assert.deepEqual(played, [], 'no pad plays');
 
-    assert.equal(getCurrentMode(), 6);
-    const layoutEvent = windowEvents.find(e => e.type === 'midi:setHardwareLayout');
-    assert.deepEqual(layoutEvent?.detail, { mode: 6 });
-    assert.equal(launchpad.modeButtons[6].classList.contains('selected'), true);
-    assert.deepEqual(
-        messagesOf(sent).find(m => m[1] === messageFor(6, AUTOMAP_BUTTONS_Y, 'orange')[1]),
-        messageFor(6, AUTOMAP_BUTTONS_Y, 'orange')
-    );
+    interaction.setTopRowHandlers(null);
+    launchpad.topButtons[4].dispatch('mousedown');
+    assert.equal(pressed.length, 8, 'without registered functions a press does nothing');
 });
 
-test('navigation buttons (modes 0-3) are ignored with a warning', () => {
-    loadTestProject([{ sounds: emptyPads() }]);
-    interaction.changeMode(5);
-    logSink.entries.length = 0;
+test('left-column buttons on screen (Pro MK3: l1 = Up, l2 = Down) forward their row', (t) => {
+    const left = [1, 2].map(n => launchpad.launchpad.appendChild(createElement('div', { id: `l${n}`, className: 'grid-item-pro-aux grid-item-pro-left' })));
+    const label = left[1].appendChild(createElement('span', { className: 'pro-btn-text' }));
+    t.after(() => left.forEach(button => button.remove()));
+    const rows = [];
+    const presses = [];
+    interaction.setTopRowHandlers({ press: index => presses.push(index), pressLeft: row => rows.push(row), sync: () => {} });
+    t.after(() => interaction.setTopRowHandlers(null));
 
-    interaction.changeMode(2);
-    assert.equal(getCurrentMode(), 5);
-    assert.ok(logSink.entries.some(([level, message]) => level === 'warn' && /not an official mode/.test(message)));
+    left[0].dispatch('mousedown');
+    label.dispatch('mousedown'); // a click on the printed label counts too
+    assert.deepEqual(rows, [0, 1]);
+    assert.deepEqual(presses, [], 'not a top-row press');
 });
 
 test('a registered pad source replaces the project for presses and paging', (t) => {
@@ -196,4 +203,22 @@ test('a registered pad source replaces the project for presses and paging', (t) 
     assert.deepEqual(played.map(p => [p.key, p.source]), [['draft:0:7', 'draft']]);
     assert.deepEqual(pages, [1]);
     assert.equal(getCurrentPage(), 0, 'the project page is untouched while a source is active');
+});
+
+test('a re-rendered Launchpad shows the project page again, unless a pad source owns the page buttons', (t) => {
+    loadTestProject([{ sounds: emptyPads() }, { sounds: emptyPads() }]);
+    interaction.changeSoundSet(1);
+    const selected = () => launchpad.pageButtons.map(b => b.classList.contains('selected'));
+    const reRender = () => { // the new markup starts with no page highlighted
+        launchpad.pageButtons.forEach(b => b.classList.remove('selected'));
+        globalThis.window.dispatchEvent(new CustomEvent('launchpad-view-changed'));
+    };
+
+    reRender();
+    assert.deepEqual(selected(), [false, true, false, false, false, false, false, false]);
+
+    interaction.setPadSource({ getPadPlayback: () => null });
+    t.after(() => interaction.setPadSource(null));
+    reRender();
+    assert.deepEqual(selected(), Array(8).fill(false), 'the Studio Creator shows its own page, never the project one');
 });

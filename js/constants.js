@@ -23,25 +23,18 @@ export const LAUNCHPAD_PADS = LAUNCHPAD_COLS * LAUNCHPAD_ROWS; // 64
 /**
  * Coordinate constants for special button rows/columns
  * - Scene buttons (page selection) are at x=8, y=0-7
- * - Automap buttons (mode selection) are at y=8, x=0-7
+ * - Top-row (Automap) buttons are at y=8, x=0-7
+ * - Left-column buttons (Launchpad Pro MK3 only) are at x=-1, y=0-7
  */
 export const SCENE_BUTTONS_X = 8;
 export const AUTOMAP_BUTTONS_Y = 8;
+export const LEFT_BUTTONS_X = -1;
 
 /**
  * Total number of scene/page buttons (one per row)
  */
 export const TOTAL_PAGES = LAUNCHPAD_ROWS; // 8
 
-/**
- * Total number of automap/mode buttons (one per column)
- * - 0-3: Navigation (Up, Down, Left, Right)
- * - 4-7: Modes (Session, User 1, User 2, Mixer)
- */
-export const TOTAL_AUTOMAP_BUTTONS = 8;
-export const FIRST_MODE_INDEX = 4;
-export const TOTAL_MODES = 4; // 4-7 are official modes
-export const DEFAULT_MODE_INDEX = 5; // User 1, set on the first user interaction
 
 /**
  * Maximum number of multisample steps per pad in sequential round-robin mode.
@@ -97,7 +90,7 @@ export const LAUNCHPAD_SIZE_MAX = 140; // 140% of original
 
 export const AUDIO_EXTENSIONS = ['.wav', '.mp3', '.ogg', '.flac', '.m4a', '.aac', '.webm'];
 export const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg', '.avif'];
-const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mov', '.m4v', '.ogv', '.mkv'];
+export const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mov', '.m4v', '.ogv', '.mkv'];
 
 /** Backgrounds and icons accept both images and videos. */
 export const MEDIA_EXTENSIONS = [...IMAGE_EXTENSIONS, ...VIDEO_EXTENSIONS];
@@ -166,6 +159,38 @@ export function hasFileExtension(fileName, extensions) {
     return extensions.some(ext => lower.endsWith(ext));
 }
 
+/**
+ * Name of the file a media reference points to. A blob URL has no extension:
+ * the file name travels in its fragment instead (`blob:…#background.png`,
+ * see projectZip.buildPlayableViewProject), which loading the blob ignores.
+ * @param {string} reference - Path or URL.
+ * @returns {string}
+ */
+export function getMediaFileName(reference) {
+    const [path, fragment = ''] = reference.split('#');
+    return path.startsWith('blob:') ? decodeURIComponent(fragment) : path;
+}
+
+/**
+ * Whether a background or icon is an image or a video: from the MIME type of a
+ * file or data URL when it has one, otherwise from the file name (files read
+ * from a .zip have no type) or the path.
+ * @param {File|Blob|string|null} media
+ * @returns {'image'|'video'|null} Null when it cannot be told.
+ */
+export function getMediaKind(media) {
+    if (!media) return null;
+    const type = typeof media === 'string'
+        ? (media.match(/^data:([^;,]*)/)?.[1] ?? '')
+        : (typeof media.type === 'string' ? media.type : '');
+    if (type.startsWith('image/')) return 'image';
+    if (type.startsWith('video/')) return 'video';
+    const name = typeof media === 'string' ? getMediaFileName(media) : media.name;
+    if (hasFileExtension(name, IMAGE_EXTENSIONS)) return 'image';
+    if (hasFileExtension(name, VIDEO_EXTENSIONS)) return 'video';
+    return null;
+}
+
 // ============================================================================
 // VISUALIZER OPTIONS
 // ============================================================================
@@ -209,6 +234,12 @@ export const ANIMATION_COLORS = Object.keys(ANIMATION_COLOR_TIERS);
 
 export const TARGET_DEVICES = ['universal', 'legacy', 'rgb'];
 export const DEFAULT_TARGET_DEVICE = 'universal';
+
+/** Difficulty classes shown in the project browser and set in the editor. */
+export const PROJECT_DIFFICULTIES = ['easy', 'medium', 'hard'];
+
+/** Where a project comes from: an Ableton conversion or an original app project. */
+export const PROJECT_ORIGINS = ['ableton', 'original'];
 
 /**
  * Validates and normalizes the target hardware declared by a project.

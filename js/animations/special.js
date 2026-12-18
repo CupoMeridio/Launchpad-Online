@@ -6,7 +6,7 @@
  */
 
 import { fader, activeAnimations } from '../animationEngine.js';
-import { PrecomputedAnimation, RealEQAnimation, MatrixRainAnimation, StrobeBurstAnimation } from '../animationClasses.js';
+import { PrecomputedAnimation, buildRealEqEvents, MatrixRainAnimation, StrobeBurstAnimation } from '../animationClasses.js';
 
 const MATRIX_RAIN_DIRECTIONS = [
     ['matrix_rain', 'down'],
@@ -356,7 +356,7 @@ export function register(animations, colors) {
     // EQ_REAL: Multi-color realistic EQ (Green -> Amber -> Red)
     animations['eq_real'] = {
         on: (_x, _y, duration) => {
-            activeAnimations.add(new RealEQAnimation(duration));
+            activeAnimations.add(new PrecomputedAnimation(null, duration, buildRealEqEvents));
         },
         type: 'fixed',
         swatchColors: ['green', 'amber', 'red']

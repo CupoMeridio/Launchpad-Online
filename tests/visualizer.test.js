@@ -13,8 +13,16 @@ globalThis.document = { querySelector: (sel) => (sel === '.background-media' ? b
 globalThis.requestAnimationFrame = () => ++frameRequests;
 globalThis.cancelAnimationFrame = () => {};
 globalThis.CustomEvent = class { constructor(type, o) { this.type = type; this.detail = o?.detail; } };
+/** Every ResizeObserver created, with what it observes; `notify()` plays a layout change. */
+const resizeObservers = [];
+globalThis.ResizeObserver = class {
+    constructor(callback) { this.callback = callback; this.targets = []; resizeObservers.push(this); }
+    observe(target) { this.targets.push(target); }
+    notify() { this.callback([]); }
+};
 
 function recordingCanvas(width = 400, height = 120) {
+    const size = { width, height };
     const bars = [];
     const ctx = {
         bars,
@@ -23,7 +31,7 @@ function recordingCanvas(width = 400, height = 120) {
         createLinearGradient: () => ({ addColorStop() {} }),
         fillStyle: null
     };
-    return { width: 0, height: 0, ctx, getBoundingClientRect: () => ({ width, height }), getContext: () => ctx };
+    return { width: 0, height: 0, ctx, size, getBoundingClientRect: () => ({ ...size }), getContext: () => ctx };
 }
 
 const { Visualizer } = await import('../js/visualizer.js');
@@ -99,4 +107,18 @@ test('"off" stops the animation loop; other modes request the next frame', () =>
     v.draw();
     assert.equal(v.animationId, null);
     assert.equal(frameRequests, before + 1, 'no new frame once off');
+});
+
+test('the drawing buffers follow the canvases on screen (window, sidebar, dragged panel)', () => {
+    const top = recordingCanvas(400, 120);
+    const bottom = recordingCanvas(400, 120);
+    new Visualizer(analyser, top, bottom);
+    assert.deepEqual([top.width, top.height, bottom.width, bottom.height], [400, 120, 400, 120]);
+
+    const observer = resizeObservers.at(-1);
+    assert.deepEqual(observer.targets, [top, bottom], 'both canvases are observed');
+    top.size.width = 300; // e.g. the sidebar opened and narrowed them
+    bottom.size.width = 300;
+    observer.notify();
+    assert.deepEqual([top.width, bottom.width], [300, 300]);
 });

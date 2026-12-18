@@ -5,11 +5,7 @@
  */
 
 import { setWebColor, getWebColor, LED_LEVELS } from './webInterface.js';
-import { setPhysicalColor, getLpColor, flushPhysicalColors } from './physicalInterface.js';
-
-// Only the physical flush needs to be re-exported (used by lights.js);
-// the other color helpers are imported directly from their source modules.
-export { flushPhysicalColors };
+import { setPhysicalColor, getLpColor } from './physicalInterface.js';
 
 /**
  * Handles delayed callbacks without creating new object instances for every call.
@@ -19,6 +15,15 @@ class AnimationScheduler {
     constructor() {
         this.tasks = [];
         this.pool = [];  
+    }
+
+    /** Drops every pending task (e.g. "stop all"). */
+    clear() {
+        this.tasks.forEach(task => {
+            task.callback = null;
+            this.pool.push(task);
+        });
+        this.tasks.length = 0;
     }
 
     schedule(callback, delay) {
@@ -75,15 +80,14 @@ function fadePhase(elapsed, duration) {
  */
 class FadeSystem {
     constructor() {
-        // Map allows sparse storage (only active pads) without iterating 100 empty slots
-        // Key: Pad ID/Index (string or number), Value: FadeState object
+        // Only the pads fading now. Key: "x,y", value: FadeState object.
         this.activeFades = new Map();
         this.pool = []; // Reuse state objects
     }
 
     /**
      * Start a fade on a specific pad.
-     * @param {Object} p - The pad element (HTML Node) or [x, y] coordinates.
+     * @param {[number, number]} p - The pad's [x, y] coordinates.
      * @param {string} colorName - Color name key.
      * @param {number} duration - Total duration in ms.
      * @param {string} mode - 'standard', 'instant', 'multi' or 'steady'.
@@ -91,12 +95,12 @@ class FadeSystem {
      *   `start` is the scheduled start time (defaults to now), so late ticks do not delay frames.
      */
     add(p, colorName, duration, mode = 'standard', config = null) {
-        const key = Array.isArray(p) ? `${p[0]},${p[1]}` : p;
+        const key = `${p[0]},${p[1]}`;
 
         let state = this.activeFades.get(key);
 
         if (!state) {
-            state = this.pool.pop() || { p: null, color: '', start: 0, dur: 0, mode: 'standard', base: null, off: null, config: null };
+            state = this.pool.pop() || { p: null, color: '', start: 0, dur: 0, mode: 'standard', config: null };
             this.activeFades.set(key, state);
         }
 
@@ -107,8 +111,6 @@ class FadeSystem {
         state.mode = mode;
         state.config = config;
 
-        state.base = getLpColor(colorName);
-        state.off = getLpColor('off');
 
         // Paint at once, whatever the mode. A fade shorter than a frame (e.g. a
         // snake step synced to a short sample) would otherwise be over before the
@@ -165,7 +167,7 @@ class FadeSystem {
             return;
         }
         setWebColor(state.color, state.p, LED_LEVELS.full);
-        setPhysicalColor(state.base?.full, state.p);
+        setPhysicalColor(getLpColor(state.color), state.p);
     }
 
     /** Steady: one colour at a fixed level for the whole duration (custom animation frames). */
@@ -188,15 +190,19 @@ class FadeSystem {
         }
         const level = FADE_PHASE_LEVELS[phase];
         setWebColor(state.color, state.p, LED_LEVELS[level]);
-        // Colours without brightness levels (e.g. some RGB entries) are a single value.
-        setPhysicalColor(state.base?.[level] || state.base, state.p);
+        setPhysicalColor(getLpColor(state.color, level), state.p);
     }
 
     /** Turns the pad off and releases the fade. */
     _finish(key, state) {
         setWebColor('off', state.p);
-        setPhysicalColor(state.off, state.p);
+        setPhysicalColor(getLpColor('off'), state.p);
         this._recycle(key, state);
+    }
+
+    /** Drops every running fade (e.g. "stop all"); the caller turns the LEDs off. */
+    clear() {
+        [...this.activeFades.entries()].forEach(([key, state]) => this._recycle(key, state));
     }
 
     _recycle(key, state) {

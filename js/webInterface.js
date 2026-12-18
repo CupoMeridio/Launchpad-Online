@@ -38,40 +38,26 @@ export const LED_LEVELS = {
 };
 
 let cachedPads = null;
-let currentModelPreference = 'classic';
+/** The model drawn on screen. launchpadView.js keeps it current (it cannot be imported from here: cycle). */
+let renderedModel = 'classic';
 
 /**
- * Updates the virtual model preference for the web UI ('classic', 'mk3', 'pro', 'pro-mk3').
+ * Tells the web UI which model is drawn ('classic', 'mk3', 'pro', 'pro-mk3').
  * @param {string} model
  */
 export function setWebModel(model) {
-    if (typeof model === 'string') {
-        currentModelPreference = model;
-    }
+    renderedModel = model;
 }
 
 /**
- * Checks whether the active display mode simulates Legacy bicolore hardware (Classic)
- * or has a physical Legacy Launchpad connected.
+ * Whether lights must be shown in the Legacy bicolour palette: a Legacy
+ * Launchpad is connected or, with no Launchpad, the Classic model is drawn.
  * @returns {boolean}
  */
 export function isLegacyModeActive() {
     const profile = getActiveDeviceProfile();
-    if (profile?.type === 'legacy') return true;
-    if (profile?.type === 'rgb') return false;
-
-    if (typeof document !== 'undefined') {
-        const lp = document.getElementById('Launchpad');
-        if (lp) {
-            if (lp.classList.contains('launchpad-model-classic')) return true;
-            if (lp.classList.contains('launchpad-model-mk3') ||
-                lp.classList.contains('launchpad-model-pro') ||
-                lp.classList.contains('launchpad-model-pro-mk3')) {
-                return false;
-            }
-        }
-    }
-    return currentModelPreference === 'classic';
+    if (profile) return profile.type === 'legacy';
+    return renderedModel === 'classic';
 }
 
 /**
@@ -176,17 +162,5 @@ export function updatePageButtonHighlight(pageIndex) {
     const sidePageButtons = document.querySelectorAll('#Launchpad .grid-item-menu[data-page]');
     sidePageButtons.forEach((btn, i) => {
         btn.classList.toggle('selected', i === pageIndex);
-    });
-}
-
-/**
- * Updates the visual selection state of the mode buttons on the Launchpad.
- * @param {number} modeIndex
- */
-export function updateModeButtonHighlight(modeIndex) {
-    const modeButtons = document.querySelectorAll('#Launchpad .grid-item-menu[data-mode]');
-    modeButtons.forEach((btn) => {
-        const btnMode = parseInt(btn.dataset.mode, 10);
-        btn.classList.toggle('selected', btnMode === modeIndex);
     });
 }

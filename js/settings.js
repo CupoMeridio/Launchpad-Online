@@ -32,17 +32,6 @@ export const DEFAULT_UI_ACCENT = '#00aaff';
  */
 export const DEFAULT_LANGUAGE = 'en';
 
-const SETTINGS_DEFAULTS = {
-    [SETTINGS_KEYS.LANGUAGE]: DEFAULT_LANGUAGE,
-    [SETTINGS_KEYS.ACCENT_COLOR]: DEFAULT_UI_ACCENT,
-    [SETTINGS_KEYS.ROTATION]: 0,
-    [SETTINGS_KEYS.SCALE]: 1,
-    [SETTINGS_KEYS.MODEL_PREFERENCE]: 'auto',
-    [SETTINGS_KEYS.SIDEBAR_WIDTH]: 260,
-    [SETTINGS_KEYS.INSPECTOR_WIDTH]: 310,
-    [SETTINGS_KEYS.DEBUG]: '0'
-};
-
 const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
 
 /**
@@ -96,7 +85,7 @@ function removeStorageItem(key) {
 // TYPED GETTERS & SETTERS
 // ============================================================================
 
-export function getLanguageSetting(defaultValue = SETTINGS_DEFAULTS[SETTINGS_KEYS.LANGUAGE]) {
+export function getLanguageSetting(defaultValue = DEFAULT_LANGUAGE) {
     const val = getStorageItem(SETTINGS_KEYS.LANGUAGE, defaultValue);
     return (typeof val === 'string' && val.length >= 2) ? val : defaultValue;
 }
@@ -108,9 +97,9 @@ export function setLanguageSetting(lang) {
     return false;
 }
 
-export function getAccentColorSetting(defaultValue = DEFAULT_UI_ACCENT) {
-    const val = getStorageItem(SETTINGS_KEYS.ACCENT_COLOR, defaultValue);
-    return (typeof val === 'string' && HEX_COLOR_REGEX.test(val.trim())) ? val.trim() : defaultValue;
+export function getAccentColorSetting() {
+    const val = getStorageItem(SETTINGS_KEYS.ACCENT_COLOR, DEFAULT_UI_ACCENT).trim();
+    return HEX_COLOR_REGEX.test(val) ? val : DEFAULT_UI_ACCENT;
 }
 
 export function setAccentColorSetting(hex) {
@@ -123,48 +112,49 @@ export function setAccentColorSetting(hex) {
     return false;
 }
 
-export function getRotationSetting(defaultValue = SETTINGS_DEFAULTS[SETTINGS_KEYS.ROTATION]) {
-    const raw = getStorageItem(SETTINGS_KEYS.ROTATION, null);
-    if (raw === null || raw === '') return defaultValue;
-    const parsed = Number.parseFloat(raw);
-    return Number.isFinite(parsed)
-        ? Math.max(LAUNCHPAD_ROTATION_MIN, Math.min(LAUNCHPAD_ROTATION_MAX, parsed))
-        : defaultValue;
+/** Allowed range of each numeric setting (scale is a ratio, the size controls a percentage). */
+const NUMBER_RANGES = {
+    [SETTINGS_KEYS.ROTATION]: [LAUNCHPAD_ROTATION_MIN, LAUNCHPAD_ROTATION_MAX],
+    [SETTINGS_KEYS.SCALE]: [LAUNCHPAD_SIZE_MIN / 100, LAUNCHPAD_SIZE_MAX / 100]
+};
+
+/** The number in `value`, brought within the key's range; null if it is not a number. */
+function clampToRange(key, value) {
+    const parsed = Number.parseFloat(value);
+    if (!Number.isFinite(parsed)) return null;
+    const [min, max] = NUMBER_RANGES[key];
+    return Math.max(min, Math.min(max, parsed));
+}
+
+/** Reads a numeric setting, within its range; `defaultValue` when unset or invalid. */
+function getNumberSetting(key, defaultValue) {
+    return clampToRange(key, getStorageItem(key, null)) ?? defaultValue;
+}
+
+/** Saves a numeric setting within its range; null forgets it. Invalid values are ignored. */
+function setNumberSetting(key, value) {
+    if (value === null) return removeStorageItem(key);
+    const clamped = clampToRange(key, value);
+    return clamped !== null && setStorageItem(key, clamped);
+}
+
+export function getRotationSetting() {
+    return getNumberSetting(SETTINGS_KEYS.ROTATION, 0);
 }
 
 export function setRotationSetting(angle) {
-    if (angle === null) return removeStorageItem(SETTINGS_KEYS.ROTATION);
-    const parsed = Number.parseFloat(angle);
-    if (Number.isFinite(parsed)) {
-        const clamped = Math.max(LAUNCHPAD_ROTATION_MIN, Math.min(LAUNCHPAD_ROTATION_MAX, parsed));
-        return setStorageItem(SETTINGS_KEYS.ROTATION, clamped);
-    }
-    return false;
+    return setNumberSetting(SETTINGS_KEYS.ROTATION, angle);
 }
 
-export function getScaleSetting(defaultValue = SETTINGS_DEFAULTS[SETTINGS_KEYS.SCALE]) {
-    const raw = getStorageItem(SETTINGS_KEYS.SCALE, null);
-    if (raw === null || raw === '') return defaultValue;
-    const parsed = Number.parseFloat(raw);
-    if (!Number.isFinite(parsed)) return defaultValue;
-    const minRatio = LAUNCHPAD_SIZE_MIN / 100;
-    const maxRatio = LAUNCHPAD_SIZE_MAX / 100;
-    return Math.max(minRatio, Math.min(maxRatio, parsed));
+export function getScaleSetting() {
+    return getNumberSetting(SETTINGS_KEYS.SCALE, 1);
 }
 
 export function setScaleSetting(scaleRatio) {
-    if (scaleRatio === null) return removeStorageItem(SETTINGS_KEYS.SCALE);
-    const parsed = Number.parseFloat(scaleRatio);
-    if (Number.isFinite(parsed)) {
-        const minRatio = LAUNCHPAD_SIZE_MIN / 100;
-        const maxRatio = LAUNCHPAD_SIZE_MAX / 100;
-        const clamped = Math.max(minRatio, Math.min(maxRatio, parsed));
-        return setStorageItem(SETTINGS_KEYS.SCALE, clamped);
-    }
-    return false;
+    return setNumberSetting(SETTINGS_KEYS.SCALE, scaleRatio);
 }
 
-export function getModelPreferenceSetting(allowedModels = ['auto', 'classic', 'mk3', 'pro', 'pro-mk3']) {
+export function getModelPreferenceSetting(allowedModels) {
     const raw = getStorageItem(SETTINGS_KEYS.MODEL_PREFERENCE, 'auto');
     return allowedModels.includes(raw) ? raw : 'auto';
 }
@@ -173,7 +163,7 @@ export function setModelPreferenceSetting(model) {
     return setStorageItem(SETTINGS_KEYS.MODEL_PREFERENCE, model);
 }
 
-export function getPanelWidthSetting(storageKey, defaultWidth, minWidth = 150, maxWidth = 800) {
+export function getPanelWidthSetting(storageKey, defaultWidth, minWidth, maxWidth) {
     const raw = getStorageItem(storageKey, null);
     if (raw === null || raw === '') return defaultWidth;
     const parsed = Number.parseInt(raw, 10);

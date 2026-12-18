@@ -2,8 +2,8 @@
  * UI SHELL (ui.js)
  *
  * The application chrome around the Launchpad: sidebar and dropdown menus,
- * Customization tabs, UI accent colour, resizable side panels and the mode
- * menu. The Launchpad's own look lives in launchpadAppearance.js.
+ * Customization tabs, UI accent colour and resizable side panels. The
+ * Launchpad's own look lives in launchpadAppearance.js.
  */
 
 import { setBackgroundMedia, setMediaControlsPanelVisible } from './background.js';
@@ -24,46 +24,23 @@ import {
     setPanelWidthSetting
 } from './settings.js';
 import { bindLaunchpadAppearanceControls } from './launchpadAppearance.js';
+import { sectionTitleOf, toggleSidebar } from './sidebarNavigator.js';
 
-/**
- * Shows or hides the sidebar.
- */
-function toggleSidebar() {
-    const layout = document.querySelector('.layout');
-    layout.classList.toggle('sidebar-open');
+/** Opens or closes a sidebar section, keeping its title button in step. */
+function setMenuOpen(menu, open) {
+    menu.classList.toggle('open', open);
+    sectionTitleOf(menu)?.classList.toggle('active', open);
 }
 
 /**
- * Opens or closes a dropdown menu in the sidebar.
- * @param {string} menuId - The ID of the menu element to toggle.
+ * Opens a sidebar section (closing the one open, if any) or closes it.
+ * @param {string} menuId - The ID of the section to toggle.
  */
 function toggleMenu(menuId) {
     const menu = document.getElementById(menuId);
     const willOpen = !menu.classList.contains('open');
-    if (willOpen) {
-        document.querySelectorAll('.menu-dropdown.open').forEach(other => {
-            if (other !== menu) {
-                other.classList.remove('open');
-                const otherItem = other.closest('.menu-item');
-                const otherToggle = otherItem ? otherItem.querySelector('.menu-toggle') : null;
-                if (otherToggle) otherToggle.classList.remove('active');
-            }
-        });
-    }
-    menu.classList.toggle('open');
-
-    const menuItem = menu.closest('.menu-item');
-    if (menuItem) {
-        const toggleButton = menuItem.querySelector('.menu-toggle');
-        if (toggleButton) {
-            if (menu.classList.contains('open')) {
-                toggleButton.classList.add('active');
-            } else {
-                toggleButton.classList.remove('active');
-            }
-        }
-    }
-
+    if (willOpen) document.querySelectorAll('.menu-dropdown.open').forEach(other => setMenuOpen(other, false));
+    setMenuOpen(menu, willOpen);
     syncMediaControlsPanel();
 }
 
@@ -116,9 +93,7 @@ function syncMediaControlsPanel() {
  * @param {boolean} [persist=true] - Whether to save to localStorage
  */
 function setUIAccentColor(hex, persist = true) {
-    if (!hex || typeof hex !== 'string' || !hex.startsWith('#')) return;
-
-    const cleanHex = hex.trim();
+    const cleanHex = typeof hex === 'string' ? hex.trim() : '';
     if (!/^#[0-9a-fA-F]{6}$/.test(cleanHex)) return;
 
     const num = parseInt(cleanHex.slice(1), 16);
@@ -133,14 +108,13 @@ function setUIAccentColor(hex, persist = true) {
     const dim = `rgba(${r}, ${g}, ${b}, 0.18)`;
     const glow = `rgba(${r}, ${g}, ${b}, 0.35)`;
 
-    if (globalThis.document?.documentElement?.style) {
-        document.documentElement.style.setProperty('--accent-blue', cleanHex);
-        document.documentElement.style.setProperty('--accent-blue-hover', hoverHex);
-        document.documentElement.style.setProperty('--accent-blue-dim', dim);
-        document.documentElement.style.setProperty('--accent-blue-glow', glow);
-    }
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty('--accent-blue', cleanHex);
+    rootStyle.setProperty('--accent-blue-hover', hoverHex);
+    rootStyle.setProperty('--accent-blue-dim', dim);
+    rootStyle.setProperty('--accent-blue-glow', glow);
 
-    const picker = globalThis.document?.getElementById ? document.getElementById('ui-accent-color-picker') : null;
+    const picker = document.getElementById('ui-accent-color-picker');
     if (picker && picker.value.toLowerCase() !== cleanHex.toLowerCase()) {
         picker.value = cleanHex;
     }
@@ -154,8 +128,7 @@ function setUIAccentColor(hex, persist = true) {
  * Restores the saved UI accent color from localStorage or applies default.
  */
 function restoreUIAccentColor() {
-    const saved = getAccentColorSetting(DEFAULT_UI_ACCENT);
-    setUIAccentColor(saved || DEFAULT_UI_ACCENT, false);
+    setUIAccentColor(getAccentColorSetting(), false); // the default when nothing valid is saved
 }
 
 const SIDEBAR_WIDTH_DEFAULT = 260;
@@ -170,6 +143,8 @@ const INSPECTOR_WIDTH_MAX = 650;
  * Wires a separator element so that dragging it resizes a panel width, exposed
  * as a CSS custom property on <html>. Also supports arrow-key nudging, a
  * default-width reset (double-click / Enter / Space) and persists the width.
+ * Whatever depends on the layout follows on its own (the visualizer observes
+ * its canvases).
  * @param {object} config
  * @param {HTMLElement|null} config.resizer - The separator element.
  * @param {string} config.cssVar - Custom property holding the panel width.
@@ -180,26 +155,6 @@ const INSPECTOR_WIDTH_MAX = 650;
  * @param {boolean} [config.invert=false] - True when dragging left grows the panel.
  * @param {number} config.minContentSpace - Min px to keep free for the main content.
  */
-let resizeNotificationRafId = null;
-
-/**
- * Coalesces resize event dispatches across animation frames to avoid thrashing
- * expensive resize listeners (e.g. canvas reallocations) during dragging.
- */
-function notifyThrottledResize() {
-    if (resizeNotificationRafId !== null) return;
-    const requestFrame = typeof requestAnimationFrame === 'function'
-        ? requestAnimationFrame
-        : (cb) => setTimeout(cb, 16);
-
-    resizeNotificationRafId = requestFrame(() => {
-        resizeNotificationRafId = null;
-        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-            window.dispatchEvent(new Event('resize'));
-        }
-    });
-}
-
 function setupPanelResizer({ resizer, cssVar, defaultWidth, minWidth, maxWidth, storageKey, invert = false, minContentSpace }) {
     const layout = document.querySelector('.layout');
     if (!resizer || !layout) return;
@@ -210,8 +165,7 @@ function setupPanelResizer({ resizer, cssVar, defaultWidth, minWidth, maxWidth, 
         return Number.isFinite(computed) ? computed : defaultWidth;
     };
     const clamp = (width) => {
-        const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1200;
-        const contentAwareMax = Math.min(maxWidth, viewportWidth - minContentSpace);
+        const contentAwareMax = Math.min(maxWidth, window.innerWidth - minContentSpace);
         const effectiveMax = Math.max(minWidth, contentAwareMax);
         return Math.max(minWidth, Math.min(effectiveMax, Math.round(width)));
     };
@@ -220,7 +174,6 @@ function setupPanelResizer({ resizer, cssVar, defaultWidth, minWidth, maxWidth, 
         if (current === width) return;
         root.style.setProperty(cssVar, `${width}px`);
         resizer.setAttribute('aria-valuenow', String(width));
-        notifyThrottledResize();
     };
     const rememberWidth = (width) => setPanelWidthSetting(storageKey, width);
     const getPreferredWidth = () => {
@@ -264,7 +217,6 @@ function setupPanelResizer({ resizer, cssVar, defaultWidth, minWidth, maxWidth, 
         resizer.classList.remove('is-dragging');
         layout.classList.remove('is-resizing');
         rememberWidth(readWidth());
-        notifyThrottledResize();
     };
 
     const resetWidth = () => {
@@ -433,35 +385,5 @@ export function bindStaticUIEvents({ onResetProjectAppearance } = {}) {
     ['color1-picker', 'color2-picker', 'creator-viz-color1', 'creator-viz-color2'].forEach(id => {
         const input = document.getElementById(id);
         if (input) input.value = DEFAULT_VISUALIZER_COLOR;
-    });
-}
-
-/**
- * Initializes the menu for selecting the Launchpad mode.
- * Only the 4 official modes (4-7) are displayed.
- * @param {function(number): void} onSelectMode - Called with the selected mode index.
- */
-export function initializeModeMenu(onSelectMode) {
-    const menu = document.getElementById('mode-menu');
-    if (!menu) return;
-
-    const modes = [
-        { index: 4, name: 'Session', i18n: 'launchpad.mode.session' },
-        { index: 5, name: 'User 1', i18n: 'launchpad.mode.user1' },
-        { index: 6, name: 'User 2', i18n: 'launchpad.mode.user2' },
-        { index: 7, name: 'Mixer', i18n: 'launchpad.mode.mixer' }
-    ];
-
-    modes.forEach(mode => {
-        const button = document.createElement('button');
-        button.className = 'menu-option';
-        button.setAttribute('data-mode', mode.index);
-        button.setAttribute('data-i18n', mode.i18n);
-        button.textContent = mode.name;
-        button.onclick = () => {
-            if (button.classList.contains('selected')) return;
-            onSelectMode(mode.index);
-        };
-        menu.appendChild(button);
     });
 }

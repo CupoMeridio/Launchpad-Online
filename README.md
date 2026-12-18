@@ -41,8 +41,10 @@ The project serves as a specialized alternative to Ableton Live, focusing exclus
   - **Layout Control**: Rotation and scalability settings for optimal visuals.
 - **Multi-language Support (Localization)**: Full internationalization support with English, Italian, German, French, and Spanish locales.
 - **PWA Ready**: Installable as a native app on desktop and mobile, with offline support.
-- **Project Management**: Project loading via JSON files with support for up to 8 pages (512 total sounds).
+- **Project Management**: Project loading via JSON files with support for up to 8 pages (512 total sounds). A project exported by the Studio can also be loaded from the PC as a `.zip` straight from the project picker.
 - **Built-in Project Library**: Access a growing collection of pre-configured projects ready to be played immediately.
+- **Imported Project Library**: Projects loaded from a `.zip` are copied into IndexedDB and stay in the picker after a restart, marked as imported, until you remove them from the device. The picker shows how much space they take, alongside the browser's estimate of total site storage, and can delete them all at once.
+- **Single-Tab Guard**: The app is designed for one tab. When it is opened in a second tab, a warning explains that the two windows do not share the project list; closing the extra tab or reloading keeps them aligned. The original file can be deleted or moved afterwards: the app reads only its saved copy. Clearing site data, or the browser evicting storage under pressure, removes imported projects; if storage is full the project still plays for the current session and the app says it was not saved.
 
 ---
 
@@ -75,7 +77,7 @@ If you wish to run the project locally or contribute to development:
    cd Launchpad-Online
    ```
 3. **Start a local server**: A static server is required for MIDI and PWA features.
-   - **VS Code**: Use the **Live Server** extension.
+   - **VS Code**: Use the **Live Server** extension, but open the page on `http://localhost:5500` (set `liveServer.settings.host` to `localhost`): YouTube refuses to embed its player when the page is served from `127.0.0.1`, so the tutorial video would show "Video unavailable".
    - **Terminal**: Run `npx http-server`.
 
 ---
@@ -117,6 +119,8 @@ Launchpad-Online/
 │   ├── customAnimationModel.js # Custom (user-drawn) light animations: frames, validation, compilation
 │   ├── customAnimations.js # Custom animation playback and registry (project + Studio draft)
 │   ├── i18n.js             # Locale loading and translation lookup
+│   ├── importedProjects.js # Saved imported projects: catalog entries and runtime rebuild
+│   ├── importedProjectStore.js # IndexedDB persistence for imported project archives
 │   ├── interaction.js      # User interaction handling
 │   ├── lights.js           # Light animation engine and presets
 │   ├── midi.js             # Native Web MIDI hardware integration
@@ -124,7 +128,7 @@ Launchpad-Online/
 │   ├── physicalInterface.js # Physical Launchpad mapping & batching
 │   ├── project.js          # Project and page management
 │   ├── projectModel.js     # Pure project normalization and path resolution
-│   ├── projectState.js     # Runtime state: active project (atomic commit), loading status, page, mode
+│   ├── projectState.js     # Runtime state: active project (atomic commit), loading status, page
 │   ├── projectCreatorModel.js # Creator data model & validation
 │   ├── projectCreatorState.js # Creator session state & business logic
 │   ├── projectZip.js       # Standalone project .zip import/export
@@ -132,6 +136,8 @@ Launchpad-Online/
 │   ├── background.js       # Background media controller (videos & images)
 │   ├── settings.js         # Centralized application settings & safe persistence
 │   ├── staticCatalog.js    # Built-in catalog (projects, videos, skins) loader
+│   ├── sidebarNavigator.js # Side menu driven by the Launchpad arrows (highlight, act, back)
+│   ├── topRowControls.js   # Launchpad top row: stop all, menu, restart sequences, arrows
 │   ├── launchpadAppearance.js # Launchpad skin, stickers, icon, rotation/size (preference vs project override)
 │   ├── ui.js               # UI shell: sidebar, menus, tabs, accent colour, resizable panels
 │   ├── visualizer-controls.js # Visualizer UI controls
@@ -150,6 +156,16 @@ Launchpad-Online/
 ├── package.json            # NPM configuration
 └── README.md               # Project documentation
 ```
+
+### Adding or updating a project
+
+Each folder in `projects/` is self-describing: its JSON declares the catalog metadata (`artist`, `title`, `creator`, `difficulty`, `origin`, `targetDevice`, `description`, `video`). After adding a project or editing those fields, regenerate the built-in catalog:
+
+```bash
+npm run catalog
+```
+
+The Studio Creator writes the same fields when it exports a project.
 
 ---
 

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { 
     buildProjectExport, 
-    createProjectId, 
     createProjectPage, 
     createDraft,
     createDraftStep,
@@ -24,8 +23,7 @@ test('creates a project with schema-compatible pages and stable sample paths', (
     getPadSteps(firstPage, 0)[0].light = 'fade_red';
     const result = buildProjectExport({ name: 'Città Test', pages: [firstPage, createProjectPage(2)] });
 
-    assert.equal(result.folderName, 'citta-test');
-    assert.equal(result.configFileName, 'citta-test.json');
+    assert.equal(result.id, 'citta-test');
     assert.equal(result.project.id, 'citta-test');
     assert.equal(result.project.targetDevice, 'universal');
     assert.equal(Object.hasOwn(result.project, 'bpm'), false);
@@ -55,9 +53,10 @@ test('rejects invalid project names, page counts, and page slots', () => {
     assert.throws(() => buildProjectExport({ name: 'Bad page', pages: [{ name: 'Page 1', padSteps: [] }] }), /64 pad slots/);
 });
 
-test('creates filesystem-safe identifiers', () => {
-    assert.equal(createProjectId('  Virtual Riot / Idols!  '), 'virtual-riot-idols');
-    assert.equal(createProjectId('!!!'), 'project');
+test('the project id is a filesystem-safe form of its name', () => {
+    const idOf = name => buildProjectExport({ name, pages: [createProjectPage(1)] }).id;
+    assert.equal(idOf('  Virtual Riot / Idols!  '), 'virtual-riot-idols');
+    assert.equal(idOf('!!!'), 'project');
 });
 
 test('resolves synchronized and manual light durations', () => {
@@ -231,13 +230,13 @@ test('buildProjectExport exports theme properties and packages custom media file
     assert.equal(result.project.visualizer.gradientDirection, 'horizontal');
     assert.equal(result.project.launchpadRotation, 90);
     assert.equal(result.project.launchpadSize, 125);
-    assert.equal(result.project.coverImage, 'cover.png');
+    assert.equal(result.project.skinImage, 'skin.png');
     assert.equal(result.project.iconImage, 'icon.png');
     assert.equal(result.project.backgroundMedia, 'background.mp4');
     assert.equal(Object.hasOwn(result.project, 'backgroundVideo'), false);
 
     const filePaths = result.files.map(f => f.path);
-    assert.ok(filePaths.includes('cover.png'));
+    assert.ok(filePaths.includes('skin.png'));
     assert.ok(filePaths.includes('icon.png'));
     assert.ok(filePaths.includes('background.mp4'));
     assert.equal(validateProject(result.project).isValid, true);
@@ -278,7 +277,7 @@ test('projectZip roundtrips theme properties and custom media files', async () =
     assert.equal(importResult.draft.appearance.rotation, 45);
     assert.equal(importResult.draft.appearance.size, 110);
     assert.ok(importResult.draft.appearance.skin);
-    assert.equal(importResult.draft.appearance.skin.name, 'cover.png');
+    assert.equal(importResult.draft.appearance.skin.name, 'skin.png');
     assert.ok(importResult.draft.appearance.background);
     assert.equal(importResult.draft.appearance.background.name, 'background.mp4');
 });
@@ -353,9 +352,9 @@ test('import -> export is lossless and idempotent for steps, lights, timing and 
     durations[9] = [1.5];
 
     const project = {
-        id: 'roundtrip', name: 'Roundtrip', targetDevice: 'rgb',
+        id: 'roundtrip', name: 'Roundtrip', title: 'Roundtrip', targetDevice: 'rgb',
         pages: [{ name: 'Intro', sounds, lights, lightSyncToSound: sync, lightDurations: durations }],
-        coverImage: 'cover.png',
+        skinImage: 'skin.png',
         backgroundMedia: 'background.mp4',
         visualizer: { mode: 'both', color1: '#112233', color2: '#445566', gradient: true, gradientDirection: 'horizontal' },
         launchpadRotation: 90
@@ -363,7 +362,7 @@ test('import -> export is lossless and idempotent for steps, lights, timing and 
     const archive = new Map([
         ['samples/page-1/pad-01_step-01.wav', sample('a.wav')],
         ['samples/page-1/pad-01_step-02.wav', sample('b.wav')],
-        ['cover.png', sample('cover.png')],
+        ['skin.png', sample('skin.png')],
         ['background.mp4', sample('background.mp4')]
     ]);
 
@@ -378,6 +377,59 @@ test('import -> export is lossless and idempotent for steps, lights, timing and 
     assert.deepEqual(secondExport.files.map(f => f.path), firstExport.files.map(f => f.path));
 });
 
+test('catalog metadata is exported, re-imported and derives missing artist/title', () => {
+    const draft = createDraft('M4SONIC - Weapon', [createProjectPage(1)], {
+        targetDevice: 'legacy',
+        metadata: {
+            artist: 'M4SONIC',
+            title: 'Weapon',
+            creator: 'Launchpad PWA',
+            difficulty: 'easy',
+            origin: 'ableton',
+            description: 'Vocal and rhythmic samples.',
+            video: 'https://youtu.be/abcdefghijk'
+        }
+    });
+
+    const { project } = buildProjectExport(draft);
+    assert.deepEqual(
+        {
+            artist: project.artist,
+            title: project.title,
+            creator: project.creator,
+            difficulty: project.difficulty,
+            origin: project.origin,
+            targetDevice: project.targetDevice,
+            description: project.description,
+            video: project.video
+        },
+        {
+            artist: 'M4SONIC',
+            title: 'Weapon',
+            creator: 'Launchpad PWA',
+            difficulty: 'easy',
+            origin: 'ableton',
+            targetDevice: 'legacy',
+            description: 'Vocal and rhythmic samples.',
+            video: 'https://youtu.be/abcdefghijk'
+        }
+    );
+
+    const imported = buildDraftFromProject(project, new Map());
+    assert.equal(imported.artist, 'M4SONIC');
+    assert.equal(imported.title, 'Weapon');
+    assert.equal(imported.creator, 'Launchpad PWA');
+    assert.equal(imported.difficulty, 'easy');
+    assert.equal(imported.origin, 'ableton');
+    assert.equal(imported.description, 'Vocal and rhythmic samples.');
+    assert.equal(imported.video, 'https://youtu.be/abcdefghijk');
+
+    const derived = buildProjectExport(createDraft('Plain Name', [createProjectPage(1)])).project;
+    assert.equal(derived.artist, undefined);
+    assert.equal(derived.title, 'Plain Name');
+    assert.equal(Object.hasOwn(derived, 'difficulty'), false, 'unset metadata is not written');
+});
+
 test('catalog assets are exported as canonical app paths and survive a zip round trip', async () => {
     const draft = createDraft('Catalog Assets', null, {
         appearance: {
@@ -388,7 +440,7 @@ test('catalog assets are exported as canonical app paths and survive a zip round
 
     const exported = buildProjectExport(draft);
     assert.equal(exported.project.backgroundMedia, 'assets/videos/Neon Tunnel.webm');
-    assert.equal(exported.project.coverImage, 'assets/images/launchpad covers/black_bg_blue_squares_tl.png');
+    assert.equal(exported.project.skinImage, 'assets/images/launchpad covers/black_bg_blue_squares_tl.png');
     assert.deepEqual(exported.files, [], 'app assets are not packaged');
 
     const { blob } = await exportProjectToZip(draft, JSZip);
@@ -398,20 +450,28 @@ test('catalog assets are exported as canonical app paths and survive a zip round
     assert.equal(imported.appearance.skin, 'assets/images/launchpad covers/black_bg_blue_squares_tl.png');
 });
 
-test('draft device check counts RGB-only lights on legacy targets, like the exported project', async () => {
+test('draft device check counts RGB-only lights on legacy targets', async () => {
     const { checkDraftDeviceConsistency } = await import('../js/projectCreatorModel.js');
-    const { checkProjectDeviceConsistency } = await import('../js/projectValidator.js');
 
     const draft = createDraft('Legacy Target', null, { targetDevice: 'legacy' });
     getPadSteps(draft.pages[0], 0)[0].light = 'fade_white';   // RGB-only colour
     getPadSteps(draft.pages[0], 1)[0].light = 'fade_red';     // available on legacy
     getPadSteps(draft.pages[0], 2).push(createDraftStep({ light: 'fade_white' }));
+    assert.equal(checkDraftDeviceConsistency(draft), 2);
 
-    assert.deepEqual(checkDraftDeviceConsistency(draft), { rgbLightCount: 2 });
-    assert.deepEqual(checkProjectDeviceConsistency(buildProjectExport(draft).project), { rgbLightCount: 2 });
+    // Custom animations count when one of their frames uses an RGB-only colour.
+    draft.animations = [
+        { id: 'blue', name: 'Blue', playback: 'once', frames: [{ duration: 100, pads: { '0,0': { color: 'blue', level: 'full' } } }] },
+        { id: 'red', name: 'Red', playback: 'once', frames: [{ duration: 100, pads: { '0,0': { color: 'red', level: 'full' } } }] }
+    ];
+    getPadSteps(draft.pages[0], 3)[0].light = 'custom:blue';
+    getPadSteps(draft.pages[0], 4)[0].light = 'custom:red';
+    assert.equal(checkDraftDeviceConsistency(draft), 3);
 
-    draft.targetDevice = 'rgb';
-    assert.deepEqual(checkDraftDeviceConsistency(draft), { rgbLightCount: 0 });
+    for (const targetDevice of ['rgb', 'universal']) {
+        draft.targetDevice = targetDevice;
+        assert.equal(checkDraftDeviceConsistency(draft), 0, targetDevice);
+    }
 });
 
 test('custom animations survive a zip round trip and stay referenced by their pads', async () => {

@@ -39,8 +39,6 @@
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  justify-items: stretch;
-  align-items: stretch;
   container-type: inline-size;
 }
 
@@ -223,7 +221,6 @@
   justify-content: center;
   align-items: center;
   color: #eee;
-  font-size: 11px;
   font-size: clamp(3px, 2.4cqi, 12px);
   white-space: nowrap;
   line-height: 1;
@@ -665,6 +662,25 @@
   background-color: #ff9900;
   color: #fff;
   box-shadow: 0 0 10px #ff9900;
+}
+
+/*
+  Top-row arrows (js/topRowControls.js), lit green like the hardware LEDs while
+  the project browser or the side menu is open (Pro MK3: also Up / Down in the
+  left column). Stop, menu and restart stay unlit.
+*/
+.Launchpad .grid-item-menu.top-action-arrow,
+.Launchpad .grid-item-pro-left.top-action-arrow {
+  background-color: #43a047;
+  box-shadow: 0 0 8px #43a047;
+}
+
+/* Labels printed on the lit arrows (MK3, Pro, Pro MK3) stay readable on green. */
+.Launchpad .grid-item-menu.top-action-arrow,
+.Launchpad .grid-item-menu.top-action-arrow *,
+.Launchpad .grid-item-pro-left.top-action-arrow,
+.Launchpad .grid-item-pro-left.top-action-arrow * {
+  color: #1a1a1a;
 }
 
 /*

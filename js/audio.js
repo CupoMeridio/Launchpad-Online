@@ -6,16 +6,10 @@
  * Responsibilities:
  * 1. Create and manage the audio context (`AudioContext`).
  * 2. Load audio files asynchronously and decode them into `AudioBuffer`.
- * 3. Play sounds when requested with robust error handling.
+ * 3. Play sounds, one at a time per playback key.
  * 4. Provide an `AnalyserNode` for real-time audio analysis.
  */
 
-import { 
-    categorizeDecodeError, 
-    validateAudioBuffer,
-    audioLoadingTracker,
-    AUDIO_ERROR_TYPES
-} from './audioErrorHandler.js';
 import { showNotification } from './notifications.js';
 import { translate } from './i18n.js';
 import { AUDIO_LOAD_CONCURRENCY } from './constants.js';
@@ -23,27 +17,14 @@ import { mapWithConcurrency } from './concurrency.js';
 import { onVisibilityChange } from './visibilityManager.js';
 import { debug, logger } from './logger.js';
 
-/**
- * Checks if the Web Audio API is supported in the current browser.
- * @returns {boolean} True if Web Audio API is supported.
- */
-function isWebAudioSupported() {
-    return typeof AudioContext !== 'undefined';
-}
-
 class AudioEngine {
-    /**
-     * Constructor initializes the audio engine.
-     */
     constructor() {
-        // 1. AUDIO CONTEXT (Lazy Initialization)
-        // The AudioContext is NOT created here to avoid the "AudioContext was prevented from starting automatically" warning.
-        // It is created in the `init()` method, which is called after a user gesture.
+        // The AudioContext is NOT created here, to avoid the "AudioContext was
+        // prevented from starting automatically" warning: `init()` creates it
+        // after a user gesture.
         this.audioContext = null;
         this.analyser = null;
-        this.initError = null;
 
-        // 2. ACTIVE SOURCES
         // Currently playing source nodes by playback key (see `playBuffer`).
         // Decoded buffers are owned by the caller (project or draft), not by the engine.
         this.activeSources = new Map();
@@ -55,66 +36,44 @@ class AudioEngine {
      * @throws {Error} If Web Audio API is not supported or initialization fails.
      */
     async init() {
-        if (this.isReady()) return; // Already initialized and ready
-        
-        // Clean up any partially initialized context from a previous failed attempt
-        if (this.audioContext) {
-            try {
-                if (typeof this.audioContext.close === 'function') {
-                    await this.audioContext.close();
-                }
-            } catch (_) {}
-            this.audioContext = null;
-        }
-        this.analyser = null;
+        if (this.isReady()) return;
 
-        // Check browser support
-        if (!isWebAudioSupported()) {
-            const errorMsg = "Web Audio API is not supported in this browser. Please use Chrome, Firefox, Edge, or Safari.";
-            this.initError = errorMsg;
-            logger.error("[AUDIO]", errorMsg);
-            throw new Error(errorMsg);
+        if (typeof AudioContext === 'undefined') {
+            throw new Error('Web Audio API is not supported in this browser. Please use Chrome, Edge or Opera.');
         }
 
         try {
-            // 1. AUDIO CONTEXT CREATION
-            // Using only AudioContext (no deprecated webkit fallback)
             this.audioContext = new AudioContext();
-
-            // 2. ANALYZER CREATION
             this.analyser = this.audioContext.createAnalyser();
             this.analyser.fftSize = 512;
             this.analyser.smoothingTimeConstant = 0.8;
-
-            // 3. AUDIO GRAPH CONNECTION
             this.analyser.connect(this.audioContext.destination);
 
-            // 4. RESUME CONTEXT ON VISIBILITY CHANGE
+            // Browsers may suspend the context while the tab is hidden.
             onVisibilityChange((isVisible) => {
-                if (isVisible && this.audioContext && this.audioContext.state === 'suspended') {
+                if (isVisible && this.audioContext?.state === 'suspended') {
                     this.audioContext.resume().then(() => {
-                        debug("[AUDIO] AudioContext resumed after tab became visible.");
+                        debug('[AUDIO] AudioContext resumed after tab became visible.');
                     });
                 }
             });
 
-            this.initError = null;
-            debug("[AUDIO] AudioEngine initialized successfully.");
+            debug('[AUDIO] AudioEngine initialized successfully.');
         } catch (error) {
-            const errorMsg = `[AUDIO] Failed to initialize AudioContext: ${error.message}`;
-            this.initError = errorMsg;
-            logger.error(errorMsg);
-            if (this.audioContext) {
-                try {
-                    if (typeof this.audioContext.close === 'function') {
-                        await this.audioContext.close();
-                    }
-                } catch (_) {}
-                this.audioContext = null;
-            }
-            this.analyser = null;
+            await this.closeContext();
             throw error;
         }
+    }
+
+    /** Closes the context, if any, and forgets it with its analyser. */
+    async closeContext() {
+        try {
+            await this.audioContext?.close();
+        } catch (_) {
+            // Already closed: nothing left to release.
+        }
+        this.audioContext = null;
+        this.analyser = null;
     }
 
     /**
@@ -126,219 +85,114 @@ class AudioEngine {
     }
 
     /**
-     * Gets any initialization error that occurred.
-     * @returns {string|null} Error message if initialization failed, null otherwise.
+     * Decodes audio data, rejecting a result with no sound in it.
+     * @param {ArrayBuffer} arrayBuffer
+     * @returns {Promise<AudioBuffer>}
      */
-    getInitError() {
-        return this.initError;
+    async decode(arrayBuffer) {
+        const buffer = await this.audioContext.decodeAudioData(arrayBuffer);
+        if (!buffer || buffer.length === 0 || buffer.duration === 0) {
+            throw new Error('The audio file is empty');
+        }
+        return buffer;
     }
 
     /**
-     * Fetches and decodes a single audio file. Never touches the active buffers.
+     * Fetches and decodes a single audio file.
      * @param {string|null} url - The URL of the audio file to load.
-     * @returns {Promise<AudioBuffer|null>} The decoded buffer or null on failure
+     * @returns {Promise<AudioBuffer|null>} The decoded buffer, or null on failure (logged).
      */
     async loadSound(url) {
         if (!url) return null;
-
-        // Ensure audioContext is available
-        if (!this.audioContext) {
-            logger.warn(`[AUDIO] Cannot load sound: AudioContext not initialized.`);
-            audioLoadingTracker.markFailure(url, AUDIO_ERROR_TYPES.CONTEXT_ERROR, new Error('AudioContext not initialized'));
-            return null;
-        }
-
-        audioLoadingTracker.markPending(url);
-
-        const handleLoadError = (errorType, errorObj) => {
-            logger.error(`[AUDIO] Error (${errorType}) loading sound ${url}:`, errorObj);
-            audioLoadingTracker.markFailure(url, errorType, errorObj);
-            return null;
-        };
-
         try {
-            // `fetch` downloads the audio file as raw data.
-            let response;
-            try {
-                response = await fetch(url);
-            } catch (fetchError) {
-                return handleLoadError(AUDIO_ERROR_TYPES.NETWORK_ERROR, fetchError);
-            }
-
-            if (!response.ok) {
-                return handleLoadError(AUDIO_ERROR_TYPES.NETWORK_ERROR, new Error(`HTTP ${response.status}`));
-            }
-
-            // `arrayBuffer` converts the response to a format that Web Audio API can understand.
-            let arrayBuffer;
-            try {
-                arrayBuffer = await response.arrayBuffer();
-            } catch (bufferError) {
-                return handleLoadError(AUDIO_ERROR_TYPES.NETWORK_ERROR, bufferError);
-            }
-
-            // `decodeAudioData` converts raw data into an `AudioBuffer`, which is a
-            // PCM (Pulse-Code Modulation) audio format optimized for playback.
-            let audioBuffer;
-            try {
-                audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer);
-            } catch (decodeError) {
-                return handleLoadError(categorizeDecodeError(decodeError), decodeError);
-            }
-
-            // Validate the decoded buffer before storing
-            const validation = validateAudioBuffer(audioBuffer);
-            if (!validation.isValid) {
-                return handleLoadError(AUDIO_ERROR_TYPES.CORRUPTED_FILE, new Error(validation.error));
-            }
-
-            audioLoadingTracker.markSuccess(url);
+            if (!this.audioContext) throw new Error('AudioContext not initialized');
+            const response = await fetch(url);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const buffer = await this.decode(await response.arrayBuffer());
             debug(`[AUDIO] Sound loaded successfully: ${url}`);
-            return audioBuffer;
-
+            return buffer;
         } catch (error) {
-            return handleLoadError(AUDIO_ERROR_TYPES.UNKNOWN_ERROR, error);
+            logger.error(`[AUDIO] Unable to load sound ${url}:`, error);
+            return null;
         }
     }
 
     /**
      * Fetches and decodes a set of sample URLs with bounded concurrency
      * (AUDIO_LOAD_CONCURRENCY), so one slow file never stalls the others.
-     * Each URL is loaded once. Failed URLs are simply absent from the result.
+     * Failed URLs are reported to the user in a single notification and are
+     * simply absent from the result.
      *
-     * @param {string[]} urls - Distinct sample URLs.
+     * @param {string[]} urls - Distinct sample URLs (see collectSoundUrls).
      * @param {function(number, number): void} [onProgress] - Called with (loadedCount, totalCount).
-     * @returns {Promise<{buffersByUrl: Map<string, AudioBuffer>, total: number, successful: number, failed: number, failureDetails: object}>}
+     * @returns {Promise<Map<string, AudioBuffer>>} The decoded buffers by URL.
      */
     async loadBuffers(urls, onProgress = null) {
-        audioLoadingTracker.reset();
-
-        const uniqueUrls = [...new Set(urls.filter(Boolean))];
-        const total = uniqueUrls.length;
         const buffersByUrl = new Map();
         let loadedCount = 0;
 
-        if (onProgress) onProgress(0, total);
-
-        await mapWithConcurrency(uniqueUrls, AUDIO_LOAD_CONCURRENCY, async (url) => {
+        onProgress?.(0, urls.length);
+        await mapWithConcurrency(urls, AUDIO_LOAD_CONCURRENCY, async (url) => {
             const buffer = await this.loadSound(url);
             if (buffer) buffersByUrl.set(url, buffer);
             loadedCount++;
-            if (onProgress) onProgress(loadedCount, total);
+            onProgress?.(loadedCount, urls.length);
         });
 
-        const stats = audioLoadingTracker.getFailureStats();
-        debug(`[AUDIO] Sounds loaded. Success: ${stats.successful}, Failed: ${stats.failed}`);
-
-        if (stats.failed > 0) {
-            showNotification(translate('audio.loadFailures', { count: stats.failed }), 'warning');
-            logger.warn('[AUDIO] Failed files:', stats.failureDetails);
+        const failed = urls.length - buffersByUrl.size;
+        debug(`[AUDIO] Sounds loaded. Success: ${buffersByUrl.size}, Failed: ${failed}`);
+        if (failed > 0) {
+            showNotification(translate('audio.loadFailures', { count: failed }), 'warning');
         }
-
-        return {
-            buffersByUrl,
-            total,
-            successful: stats.successful,
-            failed: stats.failed,
-            failureDetails: stats.failureDetails
-        };
+        return buffersByUrl;
     }
 
-
     /**
-     * Plays an AudioBuffer connected to the AnalyserNode with restart logic.
+     * Plays an AudioBuffer through the AnalyserNode. Playing a key that is
+     * still sounding restarts it (re-pressing a pad).
      * @param {AudioBuffer|null} buffer - The buffer to play.
-     * @param {string|number} key - Identifier to track and restart previous playback on the same slot.
-     * @returns {number} Duration of the sound in seconds, or 0 if playback failed.
+     * @param {string} key - Playback slot, e.g. 'project:0:12'.
+     * @returns {number} Duration of the sound in seconds, or 0 if nothing played.
      */
-    playBuffer(buffer, key = 'default') {
+    playBuffer(buffer, key) {
+        if (!buffer || !this.audioContext) return 0;
+
+        // Browsers suspend the context until a user gesture.
+        if (this.audioContext.state === 'suspended') {
+            this.audioContext.resume().catch((error) => {
+                logger.warn('[AUDIO] Failed to resume AudioContext:', error);
+            });
+        }
+
+        this.stopSound(key);
         try {
-            if (!buffer) return 0;
-
-            // Ensure AudioContext exists
-            if (!this.audioContext) {
-                logger.warn(`[AUDIO] Cannot play sound: AudioContext not initialized.`);
-                return 0;
-            }
-
-            // Ensure AudioContext is running (browsers suspend it if no user gesture)
-            if (this.audioContext.state === 'suspended') {
-                this.audioContext.resume().catch((error) => {
-                    logger.warn('[AUDIO] Failed to resume AudioContext:', error);
-                });
-            }
-
-            // Validate the buffer before attempting playback
-            const validation = validateAudioBuffer(buffer);
-            if (!validation.isValid) {
-                logger.warn(`[AUDIO] Invalid audio buffer for key ${key}: ${validation.error}`);
-                return 0;
-            }
-
-            // STOP PREVIOUS SOUND (RESTART LOGIC)
-            if (this.activeSources.has(key)) {
-                try {
-                    const oldSource = this.activeSources.get(key);
-                    oldSource.stop();
-                } catch (_e) {
-                    // Ignore errors if the source has already finished or hasn't started
-                }
-                this.activeSources.delete(key);
-            }
-
-            // Create a new AudioBufferSourceNode for playback
-            let source;
-            try {
-                source = this.audioContext.createBufferSource();
-            } catch (error) {
-                logger.error('[AUDIO] Failed to create buffer source:', error);
-                return 0;
-            }
-
-            try {
-                source.buffer = buffer;
-                source.connect(this.analyser);
-                this.activeSources.set(key, source);
-
-                source.onended = () => {
-                    if (this.activeSources.get(key) === source) {
-                        this.activeSources.delete(key);
-                    }
-                };
-
-                source.onerror = (error) => {
-                    logger.error(`[AUDIO] Playback error for key ${key}:`, error);
-                    this.activeSources.delete(key);
-                };
-
-                source.start();
-                return source.buffer.duration;
-
-            } catch (error) {
-                logger.error(`[AUDIO] Error during playback setup for key ${key}:`, error);
-                this.activeSources.delete(key);
-                try {
-                    source.disconnect();
-                } catch (_e) {}
-                return 0;
-            }
-
+            const source = this.audioContext.createBufferSource();
+            source.buffer = buffer;
+            source.connect(this.analyser);
+            source.onended = () => {
+                if (this.activeSources.get(key) === source) this.activeSources.delete(key);
+            };
+            source.start();
+            this.activeSources.set(key, source);
+            return buffer.duration;
         } catch (error) {
-            logger.error('[AUDIO] Unexpected error in playBuffer:', error);
+            logger.error(`[AUDIO] Unable to play ${key}:`, error);
             return 0;
         }
     }
 
     /**
-     * Stops any currently playing sound for the specified key.
-     * @param {string|number} key
+     * Stops the sound playing on a key, if any.
+     * @param {string} key
      */
     stopSound(key) {
-        if (this.activeSources.has(key)) {
-            try {
-                this.activeSources.get(key).stop();
-            } catch (_e) {}
-            this.activeSources.delete(key);
+        const source = this.activeSources.get(key);
+        if (!source) return;
+        this.activeSources.delete(key);
+        try {
+            source.stop();
+        } catch (_) {
+            // It had already ended.
         }
     }
 
@@ -347,10 +201,8 @@ class AudioEngine {
      * @param {string} prefix
      */
     stopSoundsWithPrefix(prefix) {
-        for (const key of Array.from(this.activeSources.keys())) {
-            if (typeof key === 'string' && key.startsWith(prefix)) {
-                this.stopSound(key);
-            }
+        for (const key of [...this.activeSources.keys()]) {
+            if (key.startsWith(prefix)) this.stopSound(key);
         }
     }
 
@@ -358,7 +210,7 @@ class AudioEngine {
      * Stops all currently playing sounds across all keys.
      */
     stopAllSounds() {
-        for (const key of Array.from(this.activeSources.keys())) {
+        for (const key of [...this.activeSources.keys()]) {
             this.stopSound(key);
         }
     }
@@ -376,13 +228,7 @@ class AudioEngine {
         if (this.audioContext.state === 'suspended') {
             await this.audioContext.resume().catch(() => {});
         }
-        const arrayBuffer = await file.arrayBuffer();
-        const audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer);
-        const validation = validateAudioBuffer(audioBuffer);
-        if (!validation.isValid) {
-            throw new Error(validation.error);
-        }
-        return audioBuffer;
+        return this.decode(await file.arrayBuffer());
     }
 
     /**
@@ -392,11 +238,7 @@ class AudioEngine {
     getAnalyser() {
         return this.analyser;
     }
-
 }
 
-// SINGLETON EXPORT
-// Singleton instance of the `AudioEngine` class.
-// Pattern ensures a single audio engine instance throughout
-// the application, preventing conflicts and optimizing resource usage.
+/** The single audio engine of the application. */
 export const audioEngine = new AudioEngine();

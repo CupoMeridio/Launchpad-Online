@@ -14,15 +14,16 @@ import {
     getPadStepCursor,
     resetPadStepCounters,
     setPadSource,
-    syncPerformanceModeButtons,
-    syncPerformancePageButtons,
-    updatePhysicalPageLights
+    showActivePage,
+    syncPerformancePageButtons
 } from '../interaction.js';
 import { restoreProjectAppearance } from '../project.js';
 import { setCustomAnimations } from '../customAnimations.js';
+import { closeDialog, openDialog } from '../dialog.js';
 import { creatorSession } from '../projectCreatorState.js';
-import { getPadElement, updatePageButtonHighlight } from '../webInterface.js';
-import { listen, setProps } from './dom.js';
+import { setSidebarOpen } from '../sidebarNavigator.js';
+import { getPadElement } from '../webInterface.js';
+import { bindMetadataFields, listen, setProps } from './dom.js';
 import {
     clearAnimationCanvas,
     initAnimationEditorListeners,
@@ -38,6 +39,7 @@ import {
     syncTextAnimationBox
 } from './lightPicker.js';
 import {
+    clearPadDecorations,
     initPadEditorListeners,
     renderPadGrid,
     renderPageTabs,
@@ -66,7 +68,7 @@ const creatorPadSource = {
         if (isPaintingFrames()) {
             creatorSession.paintPad(index % LAUNCHPAD_COLS, Math.floor(index / LAUNCHPAD_COLS));
         } else if (creatorSession.getStudioSubMode() === 'edit') {
-            selectProjectPad(index, false);
+            selectProjectPad(index);
         }
     },
     // Dragging with the button down paints a stroke across the pads.
@@ -74,9 +76,7 @@ const creatorPadSource = {
         if (isPaintingFrames()) creatorSession.continueStroke(index % LAUNCHPAD_COLS, Math.floor(index / LAUNCHPAD_COLS));
     },
     onDragEnd: () => creatorSession.endStroke(),
-    onPageChange: (pageIndex) => {
-        selectProjectPage(pageIndex);
-    }
+    onPageChange: selectProjectPage
 };
 
 /**
@@ -113,9 +113,7 @@ function renderEditor() {
  * Highlights the active draft page on the virtual and physical page buttons.
  */
 function syncCreatorPageButtons() {
-    const activePage = creatorSession.getActivePageIndex();
-    updatePageButtonHighlight(activePage);
-    updatePhysicalPageLights(activePage);
+    showActivePage(creatorSession.getActivePageIndex());
 }
 
 /**
@@ -135,11 +133,6 @@ function planAnimationChange({ field }) {
         ...(['pads', 'frames', 'list'].includes(field) ? ['warnings'] : [])];
 }
 
-/**
- * Translates one session change into the reactions and renders it requires.
- * @param {import('./projectCreatorState.js').SessionChange} change
- * @param {Set<string>} plan
- */
 /**
  * Reactions and renders for each type of session change.
  * @type {Record<string, function(import('../projectCreatorState.js').SessionChange, boolean): string[]>}
@@ -219,34 +212,15 @@ function handleSessionChanges(changes) {
 
 function requestCloseCreator() {
     if (!creatorSession.isEditorActive()) return;
-    if (!creatorSession.isDirty()) {
-        forceCloseCreator();
-        return;
-    }
-    const dialog = document.getElementById('creator-unsaved-dialog');
-    if (dialog) {
-        if (dialog.open) return;
-        if (typeof dialog.showModal === 'function') {
-            dialog.showModal();
-        } else {
-            dialog.setAttribute('open', '');
-        }
+    if (creatorSession.isDirty()) {
+        openDialog(document.getElementById('creator-unsaved-dialog')); // save, discard or cancel
     } else {
-        if (window.confirm(getTranslation('creator.unsavedMessage'))) {
-            forceCloseCreator();
-        }
+        forceCloseCreator();
     }
 }
 
 function closeUnsavedDialog() {
-    const dialog = document.getElementById('creator-unsaved-dialog');
-    if (dialog) {
-        if (typeof dialog.close === 'function') {
-            dialog.close();
-        } else {
-            dialog.removeAttribute('open');
-        }
-    }
+    closeDialog(document.getElementById('creator-unsaved-dialog'));
 }
 
 function forceCloseCreator() {
@@ -259,39 +233,19 @@ function forceCloseCreator() {
     setPadSource(null);
     resetPadStepCounters();
 
-    const layout = document.querySelector('.layout');
-    if (layout) {
-        delete layout.dataset.studio;
-    }
-
-    // Clean up Launchpad pads visual classes
-    for (let index = 0; index < LAUNCHPAD_PADS; index++) {
-        const pad = getPadElement(index);
-        if (pad) {
-            pad.classList.remove('creator-pad-assigned', 'creator-pad-selected', 'active');
-            delete pad.dataset.creatorLed;
-            delete pad.dataset.steps;
-            pad.style.removeProperty('--creator-led-color');
-            pad.removeAttribute('aria-pressed');
-            pad.removeAttribute('aria-label');
-        }
-    }
+    // Clean up Launchpad pads visual classes (the same decorations renderPadGrid sets).
+    clearPadDecorations();
 
     // Restore performance page visuals, physical lights and original appearance
     syncPerformancePageButtons();
-    syncPerformanceModeButtons();
     applyCreatorViewUi();
-    applyStudioModeUi();
+    applyStudioModeUi(); // also drops the layout's studio mode
 
     setProps('creator-bg-file', { value: '' });
     setProps('creator-skin-file', { value: '' });
     setProps('creator-icon-file', { value: '' });
 
     restoreProjectAppearance();
-}
-
-function closeCreator() {
-    requestCloseCreator();
 }
 
 export function openCreator() {
@@ -302,10 +256,7 @@ export function openCreator() {
 
     setPadSource(creatorPadSource);
 
-    const layout = document.querySelector('.layout');
-    if (layout) {
-        layout.classList.remove('sidebar-open');
-    }
+    setSidebarOpen(false);
 
     // Fresh session: the 'draft' change renders the whole editor.
     creatorSession.open();
@@ -380,8 +331,6 @@ function applyStudioModeUi() {
     }
 }
 
-let initialized = false;
-
 /**
  * Editor shell: unsaved-changes dialog, studio modes, view tabs, project
  * metadata and reactions to Launchpad/device changes.
@@ -397,26 +346,24 @@ function initEditorShellListeners() {
     listen('studio-mode-live', 'click', () => setStudioSubMode('live'));
     listen('studio-exit-live', 'click', () => setStudioSubMode('edit'));
 
-    listen('creator-close', 'click', closeCreator);
+    listen('creator-close', 'click', requestCloseCreator);
     listen(window, 'keydown', event => {
         if (event.key !== 'Escape' || !creatorSession.isEditorActive()) return;
         if (creatorSession.getStudioSubMode() === 'live') {
             setStudioSubMode('edit');
         } else {
-            closeCreator();
+            requestCloseCreator();
         }
     });
 
-    listen('creator-tab-pads', 'click', () => creatorSession.setCreatorView('pads'));
-    listen('creator-tab-theme', 'click', () => creatorSession.setCreatorView('theme'));
-    listen('creator-tab-animations', 'click', () => creatorSession.setCreatorView('animations'));
+    CREATOR_VIEWS.forEach(({ view, tab }) => {
+        listen(tab, 'click', () => creatorSession.setCreatorView(view));
+    });
 
     listen('creator-target-device', 'change', event => {
         creatorSession.setTargetDevice(event.target.value);
     });
-    listen('project-creator-name', 'input', event => {
-        creatorSession.setName(event.target.value);
-    });
+    bindMetadataFields(creatorSession);
 
     listen(window, 'launchpad-view-changed', () => {
         if (creatorSession.isEditorActive()) {
@@ -427,18 +374,17 @@ function initEditorShellListeners() {
     listen(window, 'deviceprofilechange', () => {
         if (creatorSession.isEditorActive()) {
             updateTargetDeviceWarnings();
-            syncAnimationCanvas(); // A Launchpad just connected shows the frame being drawn
+            syncCreatorPageButtons(); // A Launchpad just connected shows the draft page
+            syncAnimationCanvas(); // and the frame being drawn
         }
     });
 }
 
 /**
- * Wires the Studio Creator once. The editor itself opens with openCreator().
+ * Wires the Studio Creator. Called once, by creatorLoader.js on first use; the
+ * editor itself opens with openCreator().
  */
 export function initializeProjectCreator() {
-    if (initialized) return;
-    initialized = true;
-
     if (!document.getElementById('project-inspector')) return;
 
     creatorSession.subscribe(handleSessionChanges);

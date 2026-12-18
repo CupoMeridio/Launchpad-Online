@@ -14,12 +14,14 @@ export class DeviceProfile {
      * @param {MIDIInput|null} inputPort - The Web MIDI input port.
      * @param {string} name - Human-readable device profile name.
      * @param {'legacy'|'rgb'} type - Controller color capability type.
+     * @param {'classic'|'mk3'|'pro'|'pro-mk3'} modelType - Button layout, shown by the virtual Launchpad.
      */
-    constructor(outputPort, inputPort, name = 'Generic Device', type = 'legacy') {
+    constructor(outputPort, inputPort, name, type, modelType) {
         this.midiOut = outputPort;
         this.midiIn = inputPort;
         this.name = name;
         this.type = type;
+        this.modelType = modelType;
     }
 
     /**
@@ -86,31 +88,23 @@ export class DeviceProfile {
     }
 
     /**
-     * Resolves the base color object for a given color name from palette or fallbacks.
+     * The MIDI velocity of each brightness level of a colour, from the palette.
      * @param {string} colorName
-     * @returns {object|null}
+     * @returns {{full: number, medium: number, low: number}|null}
      */
     resolveColorBase(colorName) {
         return this.colorPalette?.[colorName] || null;
     }
 
     /**
-     * Resolves a color name and brightness level to a model-specific color descriptor.
+     * The MIDI velocity that shows a colour at a brightness level on this model.
      * @param {string} colorName - e.g. 'red', 'green', 'amber', 'yellow', 'orange', 'blue', etc.
-     * @param {'full'|'medium'|'low'|null} [level] - Optional brightness level.
-     * @returns {{ code: number, full?: { code: number }, medium?: { code: number }, low?: { code: number } }|null}
+     * @param {'full'|'medium'|'low'|null} [level] - Full brightness when omitted.
+     * @returns {number|null}
      */
     getColor(colorName, level = null) {
-        const base = this.resolveColorBase(colorName);
-        if (level && base && base[level]) {
-            return base[level];
-        }
-        return base;
+        const levels = this.resolveColorBase(colorName);
+        if (!levels) return null;
+        return levels[level] ?? levels.full;
     }
-
-    /**
-     * Switches hardware internal layout (e.g. User 1 vs Session) if supported.
-     * @param {number} modeIndex - Mode index (e.g. 4-7).
-     */
-    setLayout(_modeIndex) {}
 }

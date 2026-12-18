@@ -4,7 +4,7 @@ import test from 'node:test';
 import { DeviceProfile } from '../js/midi-profiles/DeviceProfile.js';
 import { LaunchpadLegacy } from '../js/midi-profiles/LaunchpadLegacy.js';
 import { LaunchpadRGB } from '../js/midi-profiles/LaunchpadRGB.js';
-import { ProfileRegistry } from '../js/midi-profiles/ProfileRegistry.js';
+import { createDeviceProfile, findLaunchpadPorts } from '../js/midi-profiles/ProfileRegistry.js';
 import { setDeviceProfile, setPhysicalColor, flushPhysicalColors, getLpColor } from '../js/physicalInterface.js';
 
 test('ProfileRegistry correctly pairs ports and filters out DAW ports', () => {
@@ -19,62 +19,62 @@ test('ProfileRegistry correctly pairs ports and filters out DAW ports', () => {
         { name: 'Other Synth', type: 'output' }
     ];
 
-    const result = ProfileRegistry.findLaunchpadPorts(inputs.values(), outputs.values());
+    const result = findLaunchpadPorts(inputs.values(), outputs.values());
     assert.ok(result.input);
     assert.ok(result.output);
     assert.equal(result.input.name, 'Launchpad Mini MK3 LPMiniMK3 MIDI');
     assert.equal(result.output.name, 'Launchpad Mini MK3 LPMiniMK3 MIDI');
 
     // When no Launchpad is connected
-    const emptyResult = ProfileRegistry.findLaunchpadPorts([].values(), [].values());
+    const emptyResult = findLaunchpadPorts([].values(), [].values());
     assert.equal(emptyResult.input, null);
     assert.equal(emptyResult.output, null);
 });
 
 test('ProfileRegistry resolves Legacy vs RGB profile based on device name', () => {
-    const legacyDevice = ProfileRegistry.getProfile('Launchpad S', null, null);
+    const legacyDevice = createDeviceProfile('Launchpad S', null, null);
     assert.ok(legacyDevice instanceof LaunchpadLegacy);
     assert.equal(legacyDevice.type, 'legacy');
 
-    const legacyMini = ProfileRegistry.getProfile('Launchpad Mini', null, null);
+    const legacyMini = createDeviceProfile('Launchpad Mini', null, null);
     assert.ok(legacyMini instanceof LaunchpadLegacy);
 
-    const miniMk2Device = ProfileRegistry.getProfile('Launchpad Mini MK2', null, null);
+    const miniMk2Device = createDeviceProfile('Launchpad Mini MK2', null, null);
     assert.ok(miniMk2Device instanceof LaunchpadLegacy, 'Mini Mk2 must resolve to Legacy bicolor profile');
 
-    const mk2Device = ProfileRegistry.getProfile('Launchpad MK2', null, null);
+    const mk2Device = createDeviceProfile('Launchpad MK2', null, null);
     assert.ok(mk2Device instanceof LaunchpadRGB);
     assert.equal(mk2Device.type, 'rgb');
     assert.equal(mk2Device.productId, 0x18);
 
-    const mk3Device = ProfileRegistry.getProfile('Launchpad Mini MK3 MIDI', null, null);
+    const mk3Device = createDeviceProfile('Launchpad Mini MK3 MIDI', null, null);
     assert.ok(mk3Device instanceof LaunchpadRGB);
     assert.equal(mk3Device.productId, 0x0D);
 
-    const xDevice = ProfileRegistry.getProfile('Launchpad X LPX MIDI', null, null);
+    const xDevice = createDeviceProfile('Launchpad X LPX MIDI', null, null);
     assert.ok(xDevice instanceof LaunchpadRGB);
     assert.equal(xDevice.productId, 0x0C);
 
-    const plainXDevice = ProfileRegistry.getProfile('Launchpad X', null, null);
+    const plainXDevice = createDeviceProfile('Launchpad X', null, null);
     assert.ok(plainXDevice instanceof LaunchpadRGB, 'Launchpad X without LPX in string must resolve to RGB profile');
     assert.equal(plainXDevice.productId, 0x0C);
 
-    const proDevice = ProfileRegistry.getProfile('Launchpad Pro MK3', null, null);
+    const proDevice = createDeviceProfile('Launchpad Pro MK3', null, null);
     assert.ok(proDevice instanceof LaunchpadRGB);
     assert.equal(proDevice.isPro, true);
 
-    // Test getModelType classification
-    assert.equal(ProfileRegistry.getModelType('Launchpad S'), 'classic');
-    assert.equal(ProfileRegistry.getModelType('Launchpad Mini'), 'classic');
-    assert.equal(ProfileRegistry.getModelType('Launchpad Mini MK2'), 'classic');
-    assert.equal(ProfileRegistry.getModelType('Launchpad MK2'), 'classic');
-    assert.equal(ProfileRegistry.getModelType('Launchpad Mini MK3 MIDI'), 'mk3');
-    assert.equal(ProfileRegistry.getModelType('Launchpad X'), 'mk3');
-    assert.equal(ProfileRegistry.getModelType('Launchpad X LPX MIDI'), 'mk3');
-    assert.equal(ProfileRegistry.getModelType('LPX MIDI'), 'mk3');
-    assert.equal(ProfileRegistry.getModelType('MIDIIN2 (LPMiniMK3 MIDI)'), 'mk3');
-    assert.equal(ProfileRegistry.getModelType('Launchpad Pro'), 'pro');
-    assert.equal(ProfileRegistry.getModelType('Launchpad Pro MK3'), 'pro-mk3');
+    // Button layout of each model
+    assert.equal(createDeviceProfile('Launchpad S').modelType, 'classic');
+    assert.equal(createDeviceProfile('Launchpad Mini').modelType, 'classic');
+    assert.equal(createDeviceProfile('Launchpad Mini MK2').modelType, 'classic');
+    assert.equal(createDeviceProfile('Launchpad MK2').modelType, 'classic');
+    assert.equal(createDeviceProfile('Launchpad Mini MK3 MIDI').modelType, 'mk3');
+    assert.equal(createDeviceProfile('Launchpad X').modelType, 'mk3');
+    assert.equal(createDeviceProfile('Launchpad X LPX MIDI').modelType, 'mk3');
+    assert.equal(createDeviceProfile('LPX MIDI').modelType, 'mk3');
+    assert.equal(createDeviceProfile('MIDIIN2 (LPMiniMK3 MIDI)').modelType, 'mk3');
+    assert.equal(createDeviceProfile('Launchpad Pro').modelType, 'pro');
+    assert.equal(createDeviceProfile('Launchpad Pro MK3').modelType, 'pro-mk3');
 });
 
 test('LaunchpadLegacy maps notes, CCs and colors accurately', () => {
@@ -97,12 +97,12 @@ test('LaunchpadLegacy maps notes, CCs and colors accurately', () => {
     assert.deepEqual(profile.buildColorMessage(0, 8, 51), [0xB0, 104, 51]);
 
     // Color resolution with fallbacks
-    assert.equal(profile.getColor('red').code, 3);
-    assert.equal(profile.getColor('green').code, 48);
-    assert.equal(profile.getColor('amber').code, 51);
-    assert.equal(profile.getColor('blue').code, 48); // Fallback to green
-    assert.equal(profile.getColor('purple').code, 3); // Fallback to red
-    assert.equal(profile.getColor('white').code, 51); // Fallback to amber
+    assert.equal(profile.getColor('red'), 3);
+    assert.equal(profile.getColor('green'), 48);
+    assert.equal(profile.getColor('amber'), 51);
+    assert.equal(profile.getColor('blue'), 48); // Fallback to green
+    assert.equal(profile.getColor('purple'), 3); // Fallback to red
+    assert.equal(profile.getColor('white'), 51); // Fallback to amber
 });
 
 test('LaunchpadRGB maps programmer layout and 127-color palette accurately', async () => {
@@ -110,7 +110,7 @@ test('LaunchpadRGB maps programmer layout and 127-color palette accurately', asy
     const mockOutput = {
         send: (bytes) => sentMessages.push(Array.from(bytes))
     };
-    const profile = new LaunchpadRGB(mockOutput, null, 'Launchpad Mini MK3');
+    const profile = createDeviceProfile('Launchpad Mini MK3', mockOutput, null);
 
     // SysEx initialization
     await profile.initialize();
@@ -140,21 +140,21 @@ test('LaunchpadRGB maps programmer layout and 127-color palette accurately', asy
     // Launchpad MK2 uses CC 104-111 and Session Mode SysEx (layout 0x00)
     const mk2Messages = [];
     const mk2MockOutput = { send: (bytes) => mk2Messages.push(Array.from(bytes)) };
-    const mk2Profile = new LaunchpadRGB(mk2MockOutput, null, 'Launchpad MK2');
+    const mk2Profile = createDeviceProfile('Launchpad MK2', mk2MockOutput, null);
     await mk2Profile.initialize();
     assert.deepEqual(mk2Messages[0], [0xF0, 0x00, 0x20, 0x29, 0x02, 0x18, 0x22, 0x00, 0xF7]);
     assert.deepEqual(mk2Profile.parseMessage([0xB0, 104, 127]), { x: 0, y: 8, pressed: true }); // Top Automap 0 on MK2
     assert.deepEqual(mk2Profile.buildColorMessage(0, 8, 13), [0xB0, 104, 13]); // Automap 0 on MK2
 
     // Native RGB colors: amber and orange must be distinct
-    assert.equal(profile.getColor('orange').code, 9);
-    assert.equal(profile.getColor('amber').code, 11);
-    assert.notEqual(profile.getColor('amber').code, profile.getColor('orange').code);
-    assert.equal(profile.getColor('blue').code, 45);
-    assert.equal(profile.getColor('cyan').code, 37);
-    assert.equal(profile.getColor('purple').code, 53);
-    assert.equal(profile.getColor('pink').code, 95);
-    assert.equal(profile.getColor('white').code, 3);
+    assert.equal(profile.getColor('orange'), 9);
+    assert.equal(profile.getColor('amber'), 11);
+    assert.notEqual(profile.getColor('amber'), profile.getColor('orange'));
+    assert.equal(profile.getColor('blue'), 45);
+    assert.equal(profile.getColor('cyan'), 37);
+    assert.equal(profile.getColor('purple'), 53);
+    assert.equal(profile.getColor('pink'), 95);
+    assert.equal(profile.getColor('white'), 3);
 });
 
 test('physicalInterface delegates to active DeviceProfile with batching', () => {
@@ -167,11 +167,11 @@ test('physicalInterface delegates to active DeviceProfile with batching', () => 
 
     // Resolve color
     const red = getLpColor('red', 'full');
-    assert.equal(red.code, 3);
+    assert.equal(red, 3);
 
     // Buffer updates
-    setPhysicalColor(red, [0, 0], false);
-    setPhysicalColor(red, [1, 0], false);
+    setPhysicalColor(red, [0, 0]);
+    setPhysicalColor(red, [1, 0]);
     assert.equal(batches.length, 0, 'No messages sent before flush');
 
     // Flush batch
@@ -179,10 +179,16 @@ test('physicalInterface delegates to active DeviceProfile with batching', () => 
     assert.equal(batches.length, 1);
     assert.deepEqual(batches[0], [0x90, 0x00, 3, 0x90, 0x01, 3]);
 
-    // Immediate send
-    setPhysicalColor(red, [2, 0], true);
+    // A newer colour for the same LED replaces the queued one
+    const green = getLpColor('green', 'full');
+    setPhysicalColor(red, [2, 0]);
+    setPhysicalColor(green, [2, 0]);
+    flushPhysicalColors();
     assert.equal(batches.length, 2);
-    assert.deepEqual(batches[1], [0x90, 0x02, 3]);
+    assert.deepEqual(batches[1], [0x90, 0x02, green]);
+
+    flushPhysicalColors();
+    assert.equal(batches.length, 2, 'nothing left to send');
 
     setDeviceProfile(null);
 });
@@ -228,4 +234,31 @@ test('DeviceProfile.readStatusBytes extracts status and data bytes with boundary
         data1: 0x20,
         data2: 0x00
     });
+});
+
+test('LaunchpadRGB reads and lights the Pro MK3 left column (CC 80 at the top to CC 10), and only there', async () => {
+    const sent = [];
+    const proMk3 = createDeviceProfile('Launchpad Pro MK3', { send: bytes => sent.push(Array.from(bytes)) }, null);
+    assert.deepEqual(proMk3.parseMessage([0xB0, 80, 127]), { x: -1, y: 0, pressed: true }, 'Up');
+    assert.deepEqual(proMk3.parseMessage([0xB0, 70, 0]), { x: -1, y: 1, pressed: false }, 'Down released');
+    assert.deepEqual(proMk3.parseMessage([0xB0, 10, 127]), { x: -1, y: 7, pressed: true }, 'bottom of the column');
+    assert.equal(proMk3.parseMessage([0xB0, 75, 127]), null, 'not a left-column CC');
+    assert.deepEqual(proMk3.parseMessage([0xB0, 91, 127]), { x: 0, y: 8, pressed: true }, 'the top row is unchanged');
+    assert.deepEqual(proMk3.buildColorMessage(-1, 0, 21), [0xB0, 80, 21]);
+    assert.deepEqual(proMk3.buildColorMessage(-1, 1, 21), [0xB0, 70, 21]);
+    assert.equal(proMk3.buildColorMessage(-1, 8, 21), null);
+
+    proMk3.clear();
+    const cleared = sent.at(-1);
+    for (let cc = 10; cc <= 80; cc += 10) {
+        assert.ok(cleared.some((byte, i) => i % 3 === 0 && byte === 0xB0 && cleared[i + 1] === cc && cleared[i + 2] === 0), `CC ${cc} cleared`);
+    }
+
+    for (const name of ['Launchpad X', 'Launchpad Mini MK3', 'Launchpad Pro', 'Launchpad MK2']) {
+        const other = createDeviceProfile(name, null, null);
+        assert.equal(other.parseMessage([0xB0, 80, 127]), null, `${name} has no left-column arrows`);
+        assert.equal(other.buildColorMessage(-1, 0, 21), null, `${name} lights nothing at x = -1`);
+    }
+    const legacy = new LaunchpadLegacy(null, null, 'Launchpad S');
+    assert.equal(legacy.buildColorMessage(-1, 0, 48), null, 'nor do legacy models');
 });

@@ -115,3 +115,68 @@ test('MIDI system does not reinitialize if the page is hidden again before the t
         console.log('SCENARIO_OK');
     `);
 });
+
+test('hiding the page while a Launchpad is connecting: MIDI still starts again on return', () => {
+    runScenario(`
+        const { getActiveDeviceProfile } = await import('./js/physicalInterface.js');
+        const { setLogSink } = await import('./js/logger.js');
+        const errors = [];
+        setLogSink({ log() {}, warn() {}, error: (...args) => errors.push(args.join(' ')) });
+        await initMidi();
+
+        // A Launchpad is plugged in, and the page is hidden while it connects.
+        const input = { id: 'in', name: 'Launchpad S', type: 'input', state: 'connected', onmidimessage: null };
+        const output = { id: 'out', name: 'Launchpad S', type: 'output', state: 'connected', send() {} };
+        accesses[0].inputs.set(input.id, input);
+        accesses[0].outputs.set(output.id, output);
+        accesses[0].onstatechange({ port: input });
+        document.visibilityState = 'hidden';
+        dispatchDocumentEvent('visibilitychange');
+        await new Promise(resolve => setTimeout(resolve, 50));
+        assert.equal(getActiveDeviceProfile(), null, 'nothing stays connected while hidden');
+        assert.deepEqual(errors.filter(e => e.includes('[MIDI]')), [], 'the abandoned connection just stops');
+
+        document.visibilityState = 'visible';
+        dispatchDocumentEvent('visibilitychange');
+        await new Promise(resolve => setTimeout(resolve, 700));
+        assert.equal(requestCount, 2, 'MIDI access requested again when the page is back');
+
+        console.log('SCENARIO_OK');
+    `);
+});
+
+test('a Launchpad announcing several ports at once is set up only once', () => {
+    runScenario(`
+        await initMidi();
+        const sent = [];
+        const input = { id: 'in', name: 'Launchpad S', type: 'input', state: 'connected', onmidimessage: null };
+        const output = { id: 'out', name: 'Launchpad S', type: 'output', state: 'connected', send: bytes => sent.push([...bytes]) };
+        accesses[0].inputs.set(input.id, input);
+        accesses[0].outputs.set(output.id, output);
+
+        accesses[0].onstatechange({ port: input });
+        accesses[0].onstatechange({ port: { ...input, id: 'in-2' } }); // e.g. its second (DAW) port
+        await new Promise(resolve => setTimeout(resolve, 50));
+
+        const xyLayout = sent.filter(bytes => bytes.join() === '176,0,1');
+        assert.equal(xyLayout.length, 1, 'the device is initialized once');
+        console.log('SCENARIO_OK');
+    `);
+});
+
+test('a connected Launchpad sets the layout the virtual Launchpad shows', () => {
+    runScenario(`
+        const { getEffectiveModel } = await import('./js/launchpadView.js');
+        await initMidi();
+        const input = { id: 'in', name: 'Launchpad Mini MK3 MIDI', type: 'input', state: 'connected', onmidimessage: null };
+        const output = { id: 'out', name: 'Launchpad Mini MK3 MIDI', type: 'output', state: 'connected', send() {} };
+        accesses[0].inputs.set(input.id, input);
+        accesses[0].outputs.set(output.id, output);
+
+        accesses[0].onstatechange({ port: input });
+        await new Promise(resolve => setTimeout(resolve, 50));
+
+        assert.equal(getEffectiveModel(), 'mk3');
+        console.log('SCENARIO_OK');
+    `);
+});

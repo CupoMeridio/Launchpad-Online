@@ -122,10 +122,10 @@ export function buildClassicHtml() {
       <div id="a2" class="grid-item-menu"></div>
       <div id="a3" class="grid-item-menu"></div>
       <div id="a4" class="grid-item-menu"></div>
-      <div id="a5" class="grid-item-menu" data-mode="4"></div>
-      <div id="a6" class="grid-item-menu" data-mode="5"></div>
-      <div id="a7" class="grid-item-menu" data-mode="6"></div>
-      <div id="a8" class="grid-item-menu" data-mode="7"></div>
+      <div id="a5" class="grid-item-menu"></div>
+      <div id="a6" class="grid-item-menu"></div>
+      <div id="a7" class="grid-item-menu"></div>
+      <div id="a8" class="grid-item-menu"></div>
 `;
 
     for (let r = 0; r < 8; r++) {
@@ -264,7 +264,7 @@ export function buildProMk3Html() {
     // Rows 2..9: Left button + 8 central pads + Right scene button
     for (let r = 0; r < 8; r++) {
         const leftItem = PRO_MK3_LEFT_BUTTONS[r];
-        html += `      <div class="grid-item-pro-aux grid-item-pro-left pro-squircle-btn" title="${buttonTitle(leftItem)}">${renderMk3ButtonContent(leftItem)}</div>\n`;
+        html += `      <div id="l${r + 1}" class="grid-item-pro-aux grid-item-pro-left pro-squircle-btn" title="${buttonTitle(leftItem)}">${renderMk3ButtonContent(leftItem)}</div>\n`;
 
         // 8 central pads
         html += renderPadRow(r);
@@ -396,8 +396,6 @@ function syncModelSelectUI() {
  */
 export function initLaunchpadView() {
     currentPreference = getModelPreferenceSetting(Object.values(LAUNCHPAD_MODELS));
-    const effective = getEffectiveModel();
-    setWebModel(effective);
-    renderLaunchpad(effective);
+    renderLaunchpad(getEffectiveModel());
     syncModelSelectUI();
 }

@@ -1,9 +1,17 @@
 {
   "id": "virtual-riot-idols",
   "name": "Virtual Riot - Idols",
-  "coverImage": "",
+  "coverImage": "cover.webp",
   "iconImage": "icon.png",
   "backgroundMedia": "assets/videos/Neon Tunnel.webm",
+  "artist": "Virtual Riot",
+  "title": "Idols",
+  "creator": "Noah Myers",
+  "difficulty": "easy",
+  "origin": "ableton",
+  "targetDevice": "legacy",
+  "description": "Launchpad project by Noah Myers, with the video performed by CML PoP. Several Launchpad versions of this track exist, but the specific Ableton project this conversion is based on seems to have disappeared: it is now very hard to find online, and this PWA conversion is one of the few ways to play it.",
+  "video": "https://www.youtube.com/watch?v=Uo4sSDPqs9o",
   "pages": [
     {
       "name": "Page 1",

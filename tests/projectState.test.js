@@ -17,18 +17,15 @@ test('projectState commits a project as a single object and resets cleanly', () 
     state.resetProjectState();
     assert.equal(state.getActiveProject(), null);
     assert.equal(state.getCurrentPage(), null);
-    assert.equal(state.getCurrentMode(), null);
     assert.equal(state.isProjectReady(), false);
 
     const project = runtimeProject('A');
     state.commitProject(project);
     state.setCurrentPage(0);
-    state.setCurrentMode(5);
 
     assert.equal(state.getActiveProject(), project);
     assert.equal(state.isProjectReady(), true, 'a committed project is ready to play');
     assert.equal(state.getCurrentPage(), 0);
-    assert.equal(state.getCurrentMode(), 5);
 
     state.resetProjectState();
     assert.equal(state.getActiveProject(), null);
@@ -42,7 +39,7 @@ test('a project is not ready while another one is loading', () => {
     assert.equal(state.isProjectReady(), false);
 });
 
-test('a failed load returns to READY when the previous project is still active', () => {
+test('a failed load leaves the previous project active and playable', () => {
     state.resetProjectState();
     state.commitProject(runtimeProject('A'));
     state.beginLoadingProject();
@@ -51,7 +48,7 @@ test('a failed load returns to READY when the previous project is still active',
     assert.equal(state.getActiveProject().project.name, 'A');
 });
 
-test('a failed load without a previous project stays in ERROR', () => {
+test('a failed load without a previous project leaves nothing to play', () => {
     state.resetProjectState();
     state.beginLoadingProject();
     state.markProjectLoadError(new Error('boom'));

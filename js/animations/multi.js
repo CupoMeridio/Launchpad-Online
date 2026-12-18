@@ -1,5 +1,9 @@
 import { fader, activeAnimations } from '../animationEngine.js';
 import { PrecomputedAnimation, StrobeBurstMultiAnimation, MatrixRainMultiAnimation, maxCornerDistance, buildCrossEvents, buildReverseCrossEvents, buildWaveEvents } from '../animationClasses.js';
+import { RAIN_VECTORS, buildRainEvents } from './directional.js';
+
+/** Matrix rain directions and the name suffix of each (down is the plain name). */
+const MATRIX_RAIN_SUFFIXES = { down: '', up: '_up', left: '_left', right: '_right' };
 
 export function register(animations, _colors) {
     const multiColorConfigs = [
@@ -131,94 +135,28 @@ export function register(animations, _colors) {
             type: 'fixed'
         };
 
-        // MATRIX_RAIN_MULTI
-        animations[`matrix_rain_multi_${config.name}`] = {
-            on: (_x, _y, duration) => {
-                activeAnimations.add(new MatrixRainMultiAnimation(config, duration, 'down'));
-            },
-            type: 'fixed'
-        };
+        // MATRIX_RAIN_MULTI (down, up, left, right)
+        Object.entries(MATRIX_RAIN_SUFFIXES).forEach(([direction, suffix]) => {
+            animations[`matrix_rain_multi${suffix}_${config.name}`] = {
+                on: (_x, _y, duration) => {
+                    activeAnimations.add(new MatrixRainMultiAnimation(config, duration, direction));
+                },
+                type: 'fixed'
+            };
+        });
 
-        animations[`matrix_rain_multi_up_${config.name}`] = {
-            on: (_x, _y, duration) => {
-                activeAnimations.add(new MatrixRainMultiAnimation(config, duration, 'up'));
-            },
-            type: 'fixed'
-        };
-
-        animations[`matrix_rain_multi_left_${config.name}`] = {
-            on: (_x, _y, duration) => {
-                activeAnimations.add(new MatrixRainMultiAnimation(config, duration, 'left'));
-            },
-            type: 'fixed'
-        };
-
-        animations[`matrix_rain_multi_right_${config.name}`] = {
-            on: (_x, _y, duration) => {
-                activeAnimations.add(new MatrixRainMultiAnimation(config, duration, 'right'));
-            },
-            type: 'fixed'
-        };
-
-        // RAIN_UP/DOWN/LEFT/RIGHT MULTI
-        animations[`rain_down_multi_${config.name}`] = {
-            on: (x, y, duration) => {
-                activeAnimations.add(new PrecomputedAnimation(null, duration, (dur) => {
-                    const stepDelay = dur ? dur / 12 : 80;
-                    const fadeDuration = dur ? stepDelay * 4.5 : 450;
-                    const events = [];
-                    for (let ty = y; ty < 8; ty++) {
-                        events.push({ p: [x, ty], time: (ty - y) * stepDelay, dur: fadeDuration });
-                    }
-                    return events;
-                }, triggerMultiFade));
-            },
-            type: 'fixed'
-        };
-
-        animations[`rain_up_multi_${config.name}`] = {
-            on: (x, y, duration) => {
-                activeAnimations.add(new PrecomputedAnimation(null, duration, (dur) => {
-                    const stepDelay = dur ? dur / 12 : 80;
-                    const fadeDuration = dur ? stepDelay * 4.5 : 450;
-                    const events = [];
-                    for (let ty = y; ty >= 0; ty--) {
-                        events.push({ p: [x, ty], time: (y - ty) * stepDelay, dur: fadeDuration });
-                    }
-                    return events;
-                }, triggerMultiFade));
-            },
-            type: 'fixed'
-        };
-
-        animations[`rain_left_multi_${config.name}`] = {
-            on: (x, y, duration) => {
-                activeAnimations.add(new PrecomputedAnimation(null, duration, (dur) => {
-                    const stepDelay = dur ? dur / 12 : 80;
-                    const fadeDuration = dur ? stepDelay * 4.5 : 450;
-                    const events = [];
-                    for (let tx = x; tx >= 0; tx--) {
-                        events.push({ p: [tx, y], time: (x - tx) * stepDelay, dur: fadeDuration });
-                    }
-                    return events;
-                }, triggerMultiFade));
-            },
-            type: 'fixed'
-        };
-
-        animations[`rain_right_multi_${config.name}`] = {
-            on: (x, y, duration) => {
-                activeAnimations.add(new PrecomputedAnimation(null, duration, (dur) => {
-                    const stepDelay = dur ? dur / 12 : 80;
-                    const fadeDuration = dur ? stepDelay * 4.5 : 450;
-                    const events = [];
-                    for (let tx = x; tx < 8; tx++) {
-                        events.push({ p: [tx, y], time: (tx - x) * stepDelay, dur: fadeDuration });
-                    }
-                    return events;
-                }, triggerMultiFade));
-            },
-            type: 'fixed'
-        };
+        // RAIN_DOWN/UP/LEFT/RIGHT MULTI
+        Object.entries(RAIN_VECTORS).forEach(([name, [dx, dy]]) => {
+            animations[`${name}_multi_${config.name}`] = {
+                on: (x, y, duration) => {
+                    activeAnimations.add(new PrecomputedAnimation(null, duration, (dur) => {
+                        const stepDelay = dur ? dur / 12 : 80;
+                        const fadeDuration = dur ? stepDelay * 4.5 : 450;
+                        return buildRainEvents({ x, y, dx, dy, stepDelay, fadeDuration });
+                    }, triggerMultiFade));
+                },
+                type: 'fixed'
+            };
+        });
     });
 }

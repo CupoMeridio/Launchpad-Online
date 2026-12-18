@@ -62,7 +62,7 @@ const { animations } = await import('../js/lights.js');
 const { setPadSource, getPadSource, triggerPad, releasePad } = await import('../js/interaction.js');
 const { setWebColor, webColorMap, setWebModel, isLegacyModeActive, getWebColor, getEffectiveWebColorName } = await import('../js/webInterface.js');
 const { setDeviceProfile, getActiveDeviceProfile } = await import('../js/physicalInterface.js');
-const { createProjectPage, assignPadStepSample, removePadStepSample, createDraft, assignSampleGuarded, getPadSteps } = await import('../js/projectCreatorModel.js');
+const { createProjectPage, assignPadStepSample, removePadStepSample, getPadSteps } = await import('../js/projectCreatorModel.js');
 
 test('all registered animations are pre-tagged with correct metadata', () => {
     const keys = Object.keys(animations);
@@ -128,31 +128,6 @@ test('pad source provider correctly routes pad presses and releases', () => {
 
     setPadSource(null);
     assert.equal(getPadSource(), null, 'setPadSource(null) restores default provider');
-});
-
-test('audioEngine stopSoundsWithPrefix isolates draft sounds from performance sounds', async () => {
-    const { audioEngine } = await import('../js/audio.js');
-
-    const stopped = [];
-    audioEngine.activeSources.set('draft:0:1', { stop: () => stopped.push('draft:0:1') });
-    audioEngine.activeSources.set('draft:1:5', { stop: () => stopped.push('draft:1:5') });
-    audioEngine.activeSources.set(0, { stop: () => stopped.push(0) });
-    audioEngine.activeSources.set(64, { stop: () => stopped.push(64) });
-    audioEngine.activeSources.set('preview', { stop: () => stopped.push('preview') });
-
-    audioEngine.stopSoundsWithPrefix('draft:');
-
-    assert.deepEqual(stopped, ['draft:0:1', 'draft:1:5']);
-    assert.equal(audioEngine.activeSources.has('draft:0:1'), false);
-    assert.equal(audioEngine.activeSources.has('draft:1:5'), false);
-    assert.equal(audioEngine.activeSources.has(0), true);
-    assert.equal(audioEngine.activeSources.has(64), true);
-    assert.equal(audioEngine.activeSources.has('preview'), true);
-
-    // Clean up
-    audioEngine.stopSound(0);
-    audioEngine.stopSound(64);
-    audioEngine.stopSound('preview');
 });
 
 test('creator sample token logic rejects superseded or canceled audio decodes', async () => {
@@ -298,41 +273,4 @@ test('setDeviceProfile updates active profile and dispatches deviceprofilechange
     setDeviceProfile(null);
     assert.equal(getActiveDeviceProfile(), null);
     assert.equal(receivedEvent?.detail?.profile, null);
-});
-
-test('assignSampleGuarded discards decode results if the active draft changed during decoding', async () => {
-    const draftA = createDraft('Draft A');
-    const draftB = createDraft('Draft B');
-    const page = draftA.pages[0];
-
-    let activeDraft = draftA;
-    let resolveDecode = null;
-    const decodePromise = new Promise(resolve => { resolveDecode = resolve; });
-
-    const assignment = assignSampleGuarded({
-        targetDraft: draftA,
-        page,
-        padIndex: 0,
-        stepIndex: 0,
-        file: { name: 'delayed.wav' },
-        decoder: () => decodePromise,
-        getActiveDraft: () => activeDraft
-    });
-
-    // While decode is in-flight, the user switches to Draft B
-    activeDraft = draftB;
-
-    // Decode finishes late for Draft A
-    resolveDecode('decodedAudioBuffer');
-    const status = await assignment;
-
-    assert.equal(status, 'stale', 'Stale draft must be reported as stale');
-
-    // Draft B must remain pristine (never mutated by Draft A's late decode)
-    assert.equal(draftB.changeCount, 0, 'New draft changeCount must not increment');
-    assert.equal(getPadSteps(draftB.pages[0], 0)[0].sample, null, 'New draft pad 0 must not receive sample');
-    assert.equal(getPadSteps(draftB.pages[0], 0)[0].buffer, null, 'New draft pad 0 must not receive buffer');
-
-    // Draft A must not be flagged modified either
-    assert.equal(draftA.changeCount, 0, 'Stale draft changeCount must not be incremented');
 });

@@ -5,13 +5,17 @@ import {
     DEFAULT_LIGHT_DURATION_SEC, 
     ANIMATION_COLORS,
     DEFAULT_TARGET_DEVICE,
+    PROJECT_DIFFICULTIES,
+    PROJECT_ORIGINS,
+    ANIMATION_COLOR_TIERS,
     normalizeTargetDevice,
+    getColorFromAnimationName,
     isAppAssetPath
 } from './constants.js';
-import { validateProject, countRgbOnlyLights } from './projectValidator.js';
+import { validateProject } from './projectValidator.js';
 import { normalizeAppearance, normalizeVisualizer, createDefaultAppearance, isFileAsset } from './appearanceModel.js';
 import { createPadStep, readPagePads, writePagePads } from './projectModel.js';
-import { normalizeCustomAnimations } from './customAnimationModel.js';
+import { normalizeCustomAnimations, parseCustomLightName, usesRgbOnlyColors } from './customAnimationModel.js';
 
 /**
  * Drops the color variants a target device cannot display.
@@ -43,6 +47,10 @@ export function resolveLightColors(anim = {}) {
     if (anim.sequence) return anim.sequence === 'red_to_green' ? ['red', 'green'] : ['green', 'red'];
     return anim.color ? [anim.color] : [];
 }
+
+/** Where a variant sits in its group: the two colour sequences, then the palette order. */
+const SEQUENCE_ORDER = { red_to_green: 0, green_to_red: 1 };
+const variantOrder = variant => SEQUENCE_ORDER[variant.sequence] ?? ANIMATION_COLORS.indexOf(variant.color) + 2;
 
 export function buildAnimationCatalog(animationRegistry, targetDevice = DEFAULT_TARGET_DEVICE) {
     const groups = new Map();
@@ -76,13 +84,7 @@ export function buildAnimationCatalog(animationRegistry, targetDevice = DEFAULT_
         .map(group => ({
             ...group,
             label: group.id.split('_').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(' '),
-            variants: group.variants.sort((first, second) => {
-                const firstOrder = first.sequence === 'red_to_green' ? 0 : first.sequence === 'green_to_red'
-                    ? 1 : ANIMATION_COLORS.indexOf(first.color) + 2;
-                const secondOrder = second.sequence === 'red_to_green' ? 0 : second.sequence === 'green_to_red'
-                    ? 1 : ANIMATION_COLORS.indexOf(second.color) + 2;
-                return firstOrder - secondOrder;
-            })
+            variants: group.variants.sort((first, second) => variantOrder(first) - variantOrder(second))
         }))
         .sort((first, second) => first.label.localeCompare(second.label));
 }
@@ -119,25 +121,23 @@ export function createProjectPage(pageNumber) {
 /**
  * Returns a pad's mutable step list. `padSteps` is the single source of truth:
  * the legacy page-level mirrors (samples, lights, ...) are derived only when
- * exporting, so there is nothing to reconcile here.
- * @param {object} page
+ * exporting, so there is nothing to reconcile here. Every draft page holds all
+ * its pads with at least one step (createProjectPage, buildDraftFromProject).
+ * @param {object|null} page
  * @param {number} padIndex
- * @returns {Array<object>}
+ * @returns {Array<object>} Empty for a missing page or pad.
  */
 export function getPadSteps(page, padIndex) {
-    if (!page) return [];
-    if (!page.padSteps) {
-        page.padSteps = Array.from({ length: LAUNCHPAD_PADS }, () => [createDraftStep()]);
-    }
-    if (!page.padSteps[padIndex] || page.padSteps[padIndex].length === 0) {
-        page.padSteps[padIndex] = [createDraftStep()];
-    }
-    return page.padSteps[padIndex];
+    return page?.padSteps?.[padIndex] ?? [];
 }
 
+/**
+ * Appends an empty step to a pad.
+ * @returns {number} The new step's index, or -1 if the pad already has MAX_PAD_STEPS.
+ */
 export function addPadStep(page, padIndex) {
     const steps = getPadSteps(page, padIndex);
-    if (steps.length >= MAX_PAD_STEPS) return steps.length - 1;
+    if (steps.length >= MAX_PAD_STEPS) return -1;
     steps.push(createDraftStep());
     return steps.length - 1;
 }
@@ -147,34 +147,30 @@ export function removePadStep(page, padIndex, stepIndex) {
     if (steps.length <= 1) return false;
     if (stepIndex < 0 || stepIndex >= steps.length) return false;
     const [removedStep] = steps.splice(stepIndex, 1);
-    if (removedStep) {
-        removedStep.sampleToken = (removedStep.sampleToken || 0) + 1;
-    }
+    removedStep.sampleToken++; // A sample still decoding for it is discarded
     return true;
 }
 
-export async function assignPadStepSample(page, padIndex, stepIndex, file, decoder = null) {
-    if (!page || typeof padIndex !== 'number' || padIndex < 0 || padIndex >= LAUNCHPAD_PADS || !file) {
-        return 'failed';
-    }
-    const steps = getPadSteps(page, padIndex);
-    if (stepIndex < 0 || stepIndex >= steps.length) {
-        return 'failed';
-    }
-
-    const targetStep = steps[stepIndex];
-    if (!targetStep.sampleToken) {
-        targetStep.sampleToken = 0;
-    }
+/**
+ * Decodes `file` and assigns it to a pad step. A later assignment or removal
+ * of that step's sample, or the removal of the step, supersedes this one.
+ * @param {object} page
+ * @param {number} padIndex
+ * @param {number} stepIndex
+ * @param {File|Blob} file
+ * @param {function(File|Blob): Promise<AudioBuffer>} decoder
+ * @returns {Promise<'assigned'|'failed'|'superseded'>}
+ */
+export async function assignPadStepSample(page, padIndex, stepIndex, file, decoder) {
+    const targetStep = getPadSteps(page, padIndex)[stepIndex];
+    if (!targetStep) return 'failed';
     const token = ++targetStep.sampleToken;
 
     let buffer = null;
-    if (typeof decoder === 'function') {
-        try {
-            buffer = await decoder(file);
-        } catch (_) {
-            buffer = null;
-        }
+    try {
+        buffer = await decoder(file);
+    } catch (_) {
+        // Undecodable: reported as 'failed' below
     }
 
     const currentSteps = getPadSteps(page, padIndex);
@@ -193,16 +189,11 @@ export async function assignPadStepSample(page, padIndex, stepIndex, file, decod
 }
 
 export function removePadStepSample(page, padIndex, stepIndex = 0) {
-    if (!page || typeof padIndex !== 'number' || padIndex < 0 || padIndex >= LAUNCHPAD_PADS) return;
-    const steps = getPadSteps(page, padIndex);
-    if (stepIndex >= 0 && stepIndex < steps.length) {
-        const step = steps[stepIndex];
-        if (step) {
-            step.sampleToken = (step.sampleToken || 0) + 1;
-            step.sample = null;
-            step.buffer = null;
-        }
-    }
+    const step = getPadSteps(page, padIndex)[stepIndex];
+    if (!step) return;
+    step.sampleToken++; // A sample still decoding for it is discarded
+    step.sample = null;
+    step.buffer = null;
 }
 
 /**
@@ -246,41 +237,37 @@ export function setPadStepLightDuration(page, padIndex, stepIndex, duration) {
 }
 
 /**
- * Decodes `file` and assigns it to a pad step, guarding against the editor
- * swapping drafts while the decode is in flight. Deliberately free of DOM and
- * UI concerns so the guard is testable without touching the creator module.
- *
- * @param {object} options
- * @param {object} options.targetDraft - Draft captured when the decode started.
- * @param {object} options.page - Page (owned by `targetDraft`) that holds the pad.
- * @param {number} options.padIndex
- * @param {number} options.stepIndex
- * @param {File|Blob} options.file
- * @param {Function|null} options.decoder - Async (file) => AudioBuffer.
- * @param {Function} options.getActiveDraft - Returns the currently active draft.
- * @returns {Promise<'assigned'|'failed'|'superseded'|'stale'>} 'stale' when the
- *   active draft changed, so the caller must not re-render or mark it modified.
+ * Counts lights that need an RGB device: built-in lights with an RGB-only
+ * colour, and custom animations whose frames use one.
+ * @param {Iterable<string|null|undefined>} lightNames
+ * @param {object[]} [customAnimations] - The project's custom animations.
+ * @returns {number}
  */
-export async function assignSampleGuarded({ targetDraft, page, padIndex, stepIndex, file, decoder, getActiveDraft }) {
-    if (!file || !page) return 'failed';
-    const result = await assignPadStepSample(page, padIndex, stepIndex, file, decoder);
-    if (getActiveDraft() !== targetDraft) return 'stale';
-    return result;
+function countRgbOnlyLights(lightNames, customAnimations = []) {
+    const rgbCustomIds = new Set(customAnimations.filter(usesRgbOnlyColors).map(animation => animation.id));
+    let count = 0;
+    for (const light of lightNames) {
+        if (typeof light !== 'string' || !light) continue;
+        const customId = parseCustomLightName(light);
+        const color = customId === null ? getColorFromAnimationName(light) : null;
+        if (customId !== null ? rgbCustomIds.has(customId) : (color && ANIMATION_COLOR_TIERS[color] === 'rgb')) count++;
+    }
+    return count;
 }
 
 /**
- * Counts RGB-only lights in a draft that targets legacy hardware (see
- * checkProjectDeviceConsistency for the project-file equivalent).
+ * Counts RGB-only lights in a draft that targets legacy hardware. Not an
+ * error: those pads fall back to bicolor LEDs, and the editor warns about it.
  * @param {object|null} draft
- * @returns {{ rgbLightCount: number }}
+ * @returns {number} How many RGB-only lights (0 unless the target is legacy).
  */
 export function checkDraftDeviceConsistency(draft) {
-    if (!draft || normalizeTargetDevice(draft.targetDevice) !== 'legacy') return { rgbLightCount: 0 };
+    if (!draft || normalizeTargetDevice(draft.targetDevice) !== 'legacy') return 0;
     const lightNames = draft.pages.flatMap(page => (page.padSteps || []).flat().map(step => step.light));
-    return { rgbLightCount: countRgbOnlyLights(lightNames, draft.animations || []) };
+    return countRgbOnlyLights(lightNames, draft.animations || []);
 }
 
-export function createProjectId(name) {
+function createProjectId(name) {
     const id = name
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
@@ -307,6 +294,39 @@ export function normalizeZipPath(rawPath) {
 }
 
 /**
+ * Splits a display name into artist and title. A name without " - " is all
+ * title, so well-known projects keep their full name when shown alone.
+ * @param {string} name
+ * @returns {{artist: string, title: string}}
+ */
+export function splitProjectName(name) {
+    const value = typeof name === 'string' ? name : '';
+    const match = /^(.*?)\s+-\s+(.*)$/.exec(value);
+    return match ? { artist: match[1], title: match[2] } : { artist: '', title: value };
+}
+
+/**
+ * Normalises the catalog metadata a draft carries into its project file.
+ * `artist`/`title` fall back to splitting `name`, and unknown difficulty/origin
+ * values are dropped instead of being written to the export.
+ * @param {object} [source]
+ * @returns {{artist: string, title: string, creator: string, difficulty: string, origin: string, description: string, video: string}}
+ */
+export function normalizeProjectMetadata(source = {}) {
+    const text = value => (typeof value === 'string' ? value.trim() : '');
+    const split = splitProjectName(text(source.name));
+    return {
+        artist: text(source.artist) || split.artist,
+        title: text(source.title) || split.title,
+        creator: text(source.creator),
+        difficulty: PROJECT_DIFFICULTIES.includes(source.difficulty) ? source.difficulty : '',
+        origin: PROJECT_ORIGINS.includes(source.origin) ? source.origin : '',
+        description: text(source.description),
+        video: text(source.video)
+    };
+}
+
+/**
  * Creates a new blank or initialized Studio Creator draft object.
  *
  * @param {string} [name=''] - Project name.
@@ -316,11 +336,15 @@ export function normalizeZipPath(rawPath) {
  * @param {object} [options.appearance] - Canonical appearance (see appearanceModel.js);
  *   each asset is a catalog path string, an uploaded File, or null.
  * @param {object[]} [options.animations] - Custom light animations (see customAnimationModel.js).
+ * @param {object} [options.metadata] - Catalog metadata (artist, title, creator, difficulty,
+ *   origin, description, video); missing artist/title derive from `name`.
  * @returns {object} Draft object with changeCount and savedChangeCount tracking.
  */
-export function createDraft(name = '', pages = null, { targetDevice, appearance, animations } = {}) {
+export function createDraft(name = '', pages = null, { targetDevice, appearance, animations, metadata = {} } = {}) {
+    const projectName = typeof name === 'string' ? name.trim() : '';
     return {
-        name: typeof name === 'string' ? name.trim() : '',
+        name: projectName,
+        ...normalizeProjectMetadata({ ...metadata, name: projectName }),
         targetDevice: normalizeTargetDevice(targetDevice),
         changeCount: 0,
         savedChangeCount: 0,
@@ -343,11 +367,7 @@ export function createDraft(name = '', pages = null, { targetDevice, appearance,
  * @returns {boolean} True if the draft contains unsaved modifications.
  */
 export function isDraftDirty(draft) {
-    if (!draft) return false;
-    if (typeof draft.changeCount === 'number' && typeof draft.savedChangeCount === 'number') {
-        return draft.changeCount !== draft.savedChangeCount;
-    }
-    return false;
+    return Boolean(draft) && draft.changeCount !== draft.savedChangeCount;
 }
 
 /**
@@ -356,7 +376,7 @@ export function isDraftDirty(draft) {
  * @param {Map<string, Blob|File>|Record<string, Blob|File>} fileMap
  * @returns {{getFile: (path: string) => (File|Blob|null), missingAssets: string[]}}
  */
-function createArchiveLookup(fileMap) {
+export function createArchiveLookup(fileMap) {
     const inputMap = fileMap instanceof Map ? fileMap : new Map(Object.entries(fileMap || {}));
     const missingAssets = [];
     const samplesRelative = (norm) => {
@@ -385,6 +405,30 @@ function createArchiveLookup(fileMap) {
     };
 
     return { getFile, missingAssets };
+}
+
+/**
+ * Lists the assets a manifest declares that are absent from its archive,
+ * without building an editor draft. Used by the performance player, which only
+ * needs the manifest and the files.
+ * @param {object} projectData - Project configuration object.
+ * @param {Map<string, Blob|File>|Record<string, Blob|File>} fileMap
+ * @returns {string[]} Declared paths missing from the archive.
+ */
+export function findMissingAssets(projectData, fileMap = new Map()) {
+    const { getFile, missingAssets } = createArchiveLookup(fileMap);
+
+    (projectData.pages || []).forEach(page => {
+        readPagePads(page).forEach(steps => {
+            steps.forEach(({ soundUrl }) => {
+                if (soundUrl) getFile(soundUrl);
+            });
+        });
+    });
+
+    // Resolve the same appearance fields the draft builder resolves.
+    normalizeAppearance(projectData, path => (isAppAssetPath(path) ? path : getFile(path)));
+    return missingAssets;
 }
 
 /**
@@ -421,7 +465,8 @@ export function buildDraftFromProject(projectData, fileMap = new Map()) {
     const draft = createDraft(projectData.name, draftPages, {
         targetDevice: projectData.targetDevice,
         appearance: normalizeAppearance(projectData, path => (isAppAssetPath(path) ? path : getFile(path))),
-        animations: projectData.animations
+        animations: projectData.animations,
+        metadata: projectData
     });
     draft.missingAssets = missingAssets;
     return draft;
@@ -431,7 +476,7 @@ export function buildDraftFromProject(projectData, fileMap = new Map()) {
  * Where each packaged appearance asset is written, and the project field that references it.
  */
 const APPEARANCE_ASSET_EXPORTS = [
-    { key: 'skin', field: 'coverImage', baseName: 'cover', defaultExtension: 'png' },
+    { key: 'skin', field: 'skinImage', baseName: 'skin', defaultExtension: 'png' },
     { key: 'icon', field: 'iconImage', baseName: 'icon', defaultExtension: 'png' },
     { key: 'background', field: 'backgroundMedia', baseName: 'background', defaultExtension: 'mp4' }
 ];
@@ -481,7 +526,7 @@ function getSamplePath(sample, pageIndex, padIndex, stepIndex, stepCount) {
 /**
  * Converts a draft into a project file plus the list of files to package.
  * @param {object} draft
- * @returns {{id: string, folderName: string, configFileName: string, files: Array<{path: string, file: Blob}>, project: object}}
+ * @returns {{id: string, files: Array<{path: string, file: Blob}>, project: object}}
  */
 export function buildProjectExport(draft) {
     const name = typeof draft?.name === 'string' ? draft.name.trim() : '';
@@ -511,7 +556,13 @@ export function buildProjectExport(draft) {
     });
 
     const id = createProjectId(name);
-    const project = { id, name, targetDevice: normalizeTargetDevice(draft?.targetDevice), pages };
+    const metadata = normalizeProjectMetadata({ ...draft, name });
+    const project = { id, name };
+    ['artist', 'title', 'creator', 'difficulty', 'origin', 'description', 'video'].forEach(field => {
+        if (metadata[field]) project[field] = metadata[field];
+    });
+    project.targetDevice = normalizeTargetDevice(draft?.targetDevice);
+    project.pages = pages;
     exportAppearance(draft.appearance || createDefaultAppearance(), project, files);
     if (draft.animations?.length > 0) {
         project.animations = normalizeCustomAnimations(draft.animations);
@@ -524,8 +575,6 @@ export function buildProjectExport(draft) {
 
     return {
         id,
-        folderName: id,
-        configFileName: `${id}.json`,
         files,
         project
     };

@@ -8,13 +8,13 @@
 
 import { debug, logger } from './logger.js';
 
-let listeners = new Map();
+const listeners = new Set();
 let visibilityListenerAdded = false;
 
 function handleVisibilityChange() {
     const isVisible = document.visibilityState === 'visible';
 
-    for (const [_subscriber, callback] of listeners) {
+    for (const callback of listeners) {
         try {
             callback(isVisible);
         } catch (e) {
@@ -34,12 +34,6 @@ export function initVisibilityManager() {
 export function onVisibilityChange(callback) {
     if (typeof callback !== 'function') return;
 
-    const subscriber = Symbol('subscriber');
-    listeners.set(subscriber, callback);
-
-    const unsubscribe = () => {
-        listeners.delete(subscriber);
-    };
-
-    return unsubscribe;
+    listeners.add(callback);
+    return () => listeners.delete(callback);
 }

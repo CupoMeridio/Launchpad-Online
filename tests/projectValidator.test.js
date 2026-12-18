@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { validateProject, checkProjectDeviceConsistency } from '../js/projectValidator.js';
+import { validateProject } from '../js/projectValidator.js';
 import { MAX_PAD_STEPS } from '../js/constants.js';
 
 const workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -116,6 +116,7 @@ test('built-in projects pass validation and reference existing assets', (t) => {
         const assets = [
             ...project.pages.flatMap(page => page.sounds.flat()),
             project.coverImage,
+            project.skinImage,
             project.iconImage,
             project.backgroundMedia
         ];
@@ -190,7 +191,7 @@ test('validates visualizer configuration options', () => {
 
     project.visualizer = { mode: 123 };
     errors = validateProject(project).errors.join('\n');
-    assert.match(errors, /Visualizer field "mode" must be a string/);
+    assert.match(errors, /Visualizer field "mode" must be one of/);
 });
 
 test('validates launchpad layout configuration options (rotation and size)', () => {
@@ -256,17 +257,30 @@ test('validates optional targetDevice configuration option', () => {
     assert.match(errors, /"targetDevice" must be one of: universal, legacy, rgb/);
 });
 
-test('checkProjectDeviceConsistency counts RGB animations on legacy projects', () => {
+test('validates optional catalog metadata fields', () => {
     const project = createValidProject();
-    project.targetDevice = 'universal';
-    project.pages[0].lights[0] = ['fade_blue'];
-    assert.deepEqual(checkProjectDeviceConsistency(project), { rgbLightCount: 0 });
+    project.artist = 'M4SONIC';
+    project.title = 'Weapon';
+    project.creator = 'Launchpad PWA';
+    project.difficulty = 'easy';
+    project.origin = 'ableton';
+    project.description = 'Vocal and rhythmic samples.';
+    project.video = 'https://youtu.be/abcdefghijk';
+    assert.equal(validateProject(project).isValid, true);
 
-    project.targetDevice = 'legacy';
-    assert.deepEqual(checkProjectDeviceConsistency(project), { rgbLightCount: 1 });
+    project.difficulty = 'expert';
+    let errors = validateProject(project).errors.join('\n');
+    assert.match(errors, /"difficulty" must be one of: easy, medium, hard/);
 
-    project.pages[0].lights[0] = ['fade_red'];
-    assert.deepEqual(checkProjectDeviceConsistency(project), { rgbLightCount: 0 });
+    project.difficulty = 'hard';
+    project.origin = 'remix';
+    errors = validateProject(project).errors.join('\n');
+    assert.match(errors, /"origin" must be one of: ableton, original/);
+
+    project.origin = 'original';
+    project.description = 42;
+    errors = validateProject(project).errors.join('\n');
+    assert.match(errors, /"description" must be a string/);
 });
 
 function withCustomAnimation(animation = {}) {
@@ -304,6 +318,11 @@ test('custom animations: malformed fields are reported precisely', () => {
     assert.match(errors, /Frame 1, pad "2,2": level must be one of: full, medium, low/);
     assert.match(errors, /Animation 1, Frame 2: "pads" must be an object/);
 
+    for (const duration of ['100', null, Number.NaN, Infinity]) {
+        const frames = [{ duration, pads: {} }];
+        assert.match(validateProject(withCustomAnimation({ frames })).errors.join('\n'), /Frame 1: duration must be between/, String(duration));
+    }
+
     const empty = withCustomAnimation({ frames: [] });
     assert.match(validateProject(empty).errors.join('\n'), /must have between 1 and 256 frames/);
 
@@ -319,12 +338,4 @@ test('custom animations: duplicate ids and dangling references are errors', () =
     const errors = validateProject(project).errors.join('\n');
     assert.match(errors, /Animation 2: duplicate id "intro"/);
     assert.match(errors, /Page 1, Light 6, Step 0: custom animation "missing" is not defined/);
-});
-
-test('custom animations with RGB-only colours count for legacy targets', () => {
-    const project = withCustomAnimation({ frames: [{ duration: 100, pads: { '0,0': { color: 'blue', level: 'full' } } }] });
-    project.targetDevice = 'legacy';
-    assert.deepEqual(checkProjectDeviceConsistency(project), { rgbLightCount: 1 });
-    project.targetDevice = 'rgb';
-    assert.deepEqual(checkProjectDeviceConsistency(project), { rgbLightCount: 0 });
 });

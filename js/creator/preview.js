@@ -13,12 +13,14 @@ import { creatorSession } from '../projectCreatorState.js';
 import { getPadElement } from '../webInterface.js';
 import { listen } from './dom.js';
 
+/** The momentary light playing while the preview button is held, or null. */
+let heldLight = null;
+
 export function stopPreview() {
     audioEngine.stopSound('preview');
-    const momentary = creatorSession.getActiveMomentaryPreview();
-    if (momentary) {
-        releaseAnimation(momentary.animation, momentary.x, momentary.y);
-        creatorSession.setActiveMomentaryPreview(null);
+    if (heldLight) {
+        releaseAnimation(heldLight.animation, heldLight.x, heldLight.y);
+        heldLight = null;
     }
 }
 
@@ -58,7 +60,7 @@ function startHoldPreview(index = creatorSession.getActivePadIndex()) {
         audioEngine.playBuffer(ctx.buffer, 'preview');
     }
     if (ctx.animation) {
-        creatorSession.setActiveMomentaryPreview({ animation: ctx.animation, x: ctx.x, y: ctx.y });
+        heldLight = { animation: ctx.animation, x: ctx.x, y: ctx.y };
         triggerAnimation(ctx.animation, ctx.x, ctx.y);
     }
 }
@@ -95,9 +97,7 @@ export function initPreviewListeners() {
     if (!previewBtn) return;
 
     const handleHoldRelease = () => {
-        if (creatorSession.getActiveMomentaryPreview()) {
-            stopPreview();
-        }
+        if (heldLight) stopPreview();
     };
 
     listen(previewBtn, 'pointerdown', (e) => {

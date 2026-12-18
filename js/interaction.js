@@ -1,20 +1,15 @@
 import { audioEngine } from './audio.js';
-import { getActiveProject, getCurrentPage, setCurrentPage, getCurrentMode, setCurrentMode, isProjectReady } from './projectState.js';
+import { getActiveProject, getCurrentPage, setCurrentPage, isProjectReady } from './projectState.js';
 import { triggerAnimation, releaseAnimation, resolveStepLightDuration } from './lights.js';
 import { setPhysicalColor, getLpColor, flushPhysicalColors } from './physicalInterface.js';
-import { getPadElement, updatePageButtonHighlight, updateModeButtonHighlight } from './webInterface.js';
-import { registerListener } from './eventCleanup.js';
+import { getPadElement, updatePageButtonHighlight } from './webInterface.js';
 import { debug, logger } from './logger.js';
 import { createPadStep } from './projectModel.js';
-import { 
-    LAUNCHPAD_COLS, 
-    SCENE_BUTTONS_X, 
-    AUTOMAP_BUTTONS_Y, 
-    ERROR_SHAKE_DURATION_MS, 
-    TOTAL_PAGES, 
-    TOTAL_MODES, 
-    FIRST_MODE_INDEX, 
-    TOTAL_AUTOMAP_BUTTONS
+import {
+    LAUNCHPAD_COLS,
+    SCENE_BUTTONS_X,
+    ERROR_SHAKE_DURATION_MS,
+    TOTAL_PAGES
 } from './constants.js';
 
 /** @typedef {import('./projectModel.js').PadStep} PadStep */
@@ -38,10 +33,9 @@ import {
  * @property {function(number): void} [onPadDrag] - The pointer, still pressed, moved onto another pad
  *   (e.g. painting a stroke). Without it, dragging does nothing.
  * @property {function(): void} [onDragEnd] - The press that started a drag ended.
- * @property {function(number, boolean): void} [onPageChange] - Handles page buttons (replaces project paging).
+ * @property {function(number): void} [onPageChange] - Handles page buttons (replaces project paging).
  */
 
-let interactionInitialized = false; // Track if listeners have been set up
 /** Pad under a pressed pointer (mouse button or touch), or null when nothing is pressed. */
 let dragPadIndex = null;
 let shakeTimeoutId = null; // Track error shake timeout to prevent stacking
@@ -62,9 +56,50 @@ const pressedPads = new Set();
  * Resets pad step round-robin counters (e.g. on project load).
  */
 export function resetPadStepCounters() {
-    padStepCounters.clear();
+    restartPadSequences();
     activePressAnimations.clear();
     pressedPads.clear();
+}
+
+/**
+ * Puts every multi-step pad back on its first step (the "restart sequences"
+ * button). Pads being held keep their press state, so their release still
+ * turns their light off.
+ */
+export function restartPadSequences() {
+    padStepCounters.clear();
+}
+
+/** Functions of the top-row buttons (see topRowControls.js), registered by app.js. */
+let topRowHandlers = null;
+
+/**
+ * @param {{press: function(number): *, pressLeft?: function(number): *, sync: function(): void}|null} handlers
+ */
+export function setTopRowHandlers(handlers) {
+    topRowHandlers = handlers;
+}
+
+/**
+ * A top-row button was pressed, on screen or on the Launchpad.
+ * @param {number} index - 0 (leftmost) to 7.
+ */
+export function pressTopRowButton(index) {
+    topRowHandlers?.press(index);
+}
+
+/**
+ * A left-column button was pressed (only the Pro MK3 has one, with Up / Down
+ * at the top), on screen or on the Launchpad.
+ * @param {number} row - 0 (top) to 7.
+ */
+export function pressLeftColumnButton(row) {
+    topRowHandlers?.pressLeft?.(row);
+}
+
+/** Re-applies the top-row lights (after a re-render or a reconnection). */
+export function syncTopRowButtons() {
+    topRowHandlers?.sync();
 }
 
 /**
@@ -200,31 +235,24 @@ function endDrag() {
  * @param {HTMLElement} launchpad
  */
 function initPadDrag(launchpad) {
-    registerListener(launchpad, 'mouseover', (e) => {
+    launchpad.addEventListener('mouseover', (e) => {
         if (e.buttons === 1) dragOver(padIndexOf(e.target));
     });
-    registerListener(launchpad, 'touchmove', (e) => {
+    launchpad.addEventListener('touchmove', (e) => {
         const touch = e.touches[0];
         if (touch) dragOver(padIndexOf(document.elementFromPoint(touch.clientX, touch.clientY)));
     }, { passive: true });
     // Released anywhere, even outside the Launchpad.
-    registerListener(window, 'mouseup', endDrag);
-    registerListener(window, 'touchend', endDrag);
-    registerListener(window, 'touchcancel', endDrag);
+    window.addEventListener('mouseup', endDrag);
+    window.addEventListener('touchend', endDrag);
+    window.addEventListener('touchcancel', endDrag);
 }
 
 /**
  * Initializes interaction listeners for the grid pads using event delegation.
- * Only initializes once to prevent duplicate listeners.
+ * Called once, at startup.
  */
 export function initInteraction() {
-    // Prevent multiple initializations
-    if (interactionInitialized) {
-        debug("[Interaction] Already initialized, skipping duplicate setup");
-        return;
-    }
-    interactionInitialized = true;
-
     const launchpad = document.getElementById('Launchpad');
     if (!launchpad) return;
 
@@ -234,7 +262,7 @@ export function initInteraction() {
             e.preventDefault(); // Prevent default behavior for touch events
         }
 
-        const target = e.target.closest('.grid-item, .grid-item-menu');
+        const target = e.target.closest('.grid-item, .grid-item-menu, .grid-item-pro-left');
         if (!target) return;
 
         if (target.dataset.index !== undefined) {
@@ -242,8 +270,11 @@ export function initInteraction() {
             triggerPad(dragPadIndex);
         } else if (target.dataset.page !== undefined) {
             changeSoundSet(parseInt(target.dataset.page, 10));
-        } else if (target.dataset.mode !== undefined) {
-            changeMode(parseInt(target.dataset.mode, 10));
+        } else {
+            // Top row a1 (leftmost) to a8, on every model; left column l1 (top) to l8, Pro MK3 only.
+            const [, row, number] = /^([al])([1-8])$/.exec(target.id || '') ?? [];
+            if (row === 'a') pressTopRowButton(Number(number) - 1);
+            if (row === 'l') pressLeftColumnButton(Number(number) - 1);
         }
     };
 
@@ -264,67 +295,49 @@ export function initInteraction() {
     };
 
     // Add delegated listeners to the Launchpad container using tracked event system
-    registerListener(launchpad, 'mousedown', handlePress);
-    registerListener(launchpad, 'touchstart', handlePress, { passive: false });
+    launchpad.addEventListener('mousedown', handlePress);
+    launchpad.addEventListener('touchstart', handlePress, { passive: false });
 
-    registerListener(launchpad, 'mouseup', handleRelease);
-    registerListener(launchpad, 'touchend', handleRelease);
-    registerListener(launchpad, 'touchcancel', handleRelease);
+    launchpad.addEventListener('mouseup', handleRelease);
+    launchpad.addEventListener('touchend', handleRelease);
+    launchpad.addEventListener('touchcancel', handleRelease);
 
-    registerListener(launchpad, 'mouseout', handleMouseOut);
+    launchpad.addEventListener('mouseout', handleMouseOut);
     initPadDrag(launchpad);
 
-    registerListener(window, 'launchpad-view-changed', () => {
-        if (currentPadSource) return;
+    window.addEventListener('launchpad-view-changed', () => {
+        syncTopRowButtons();
         syncPerformancePageButtons();
-        syncPerformanceModeButtons();
     });
 
     debug("[Interaction] Interaction listeners initialized");
 }
 
 /**
- * Lights one physical button orange and the others off, in a single flush.
- * @param {Array<[number, number]>} coordinates - Physical [x, y] of each button in the row.
- * @param {number} activeIndex - Index (into `coordinates`) of the button to highlight.
+ * Shows which page is active on the page buttons (the scene buttons on the
+ * right, x = SCENE_BUTTONS_X): highlighted on screen, orange on the Launchpad.
+ * Used for the performance project and, while editing, the Studio Creator draft.
+ * @param {number} pageIndex
  */
-function lightPhysicalButtonRow(coordinates, activeIndex) {
+export function showActivePage(pageIndex) {
+    updatePageButtonHighlight(pageIndex);
     const orange = getLpColor('orange');
-    if (!orange) return; // Physical launchpad not connected or colors not ready
+    if (orange === null) return; // No Launchpad connected
     const off = getLpColor('off');
-
-    coordinates.forEach((position, i) => {
-        setPhysicalColor(i === activeIndex ? orange : off, position, false);
-    });
+    for (let page = 0; page < TOTAL_PAGES; page++) {
+        setPhysicalColor(page === pageIndex ? orange : off, [SCENE_BUTTONS_X, page]);
+    }
     flushPhysicalColors();
 }
 
-// Page buttons are the scene buttons on the right side (x = SCENE_BUTTONS_X).
-const PAGE_BUTTON_COORDINATES = Array.from({ length: TOTAL_PAGES }, (_, i) => [SCENE_BUTTONS_X, i]);
-// Mode buttons are the official modes (4-7) on the top automap row.
-const MODE_BUTTON_COORDINATES = Array.from(
-    { length: TOTAL_AUTOMAP_BUTTONS - FIRST_MODE_INDEX },
-    (_, i) => [FIRST_MODE_INDEX + i, AUTOMAP_BUTTONS_Y]
-);
-
 /**
- * Updates the lights for the page buttons on the physical Launchpad.
- * @param {number} activeIndex - The index of the currently active page.
- */
-export function updatePhysicalPageLights(activeIndex) {
-    lightPhysicalButtonRow(PAGE_BUTTON_COORDINATES, activeIndex);
-}
-
-/**
- * Synchronizes the visual state and physical lights of Launchpad side page buttons
- * with the active performance page.
- * @param {number} pageIndex
+ * Shows the active performance page on the page buttons. Does nothing while
+ * the Studio Creator (or another pad source) owns them, or before any project.
+ * @param {number|null} [pageIndex]
  */
 export function syncPerformancePageButtons(pageIndex = getCurrentPage()) {
-    if (currentPadSource) return; // Prevent highlighting performance page during Creator editing
-    if (pageIndex === null || pageIndex === undefined) return;
-    updatePageButtonHighlight(pageIndex);
-    updatePhysicalPageLights(pageIndex);
+    if (currentPadSource || pageIndex === null) return;
+    showActivePage(pageIndex);
 }
 
 /**
@@ -336,11 +349,10 @@ export function syncPerformancePageButtons(pageIndex = getCurrentPage()) {
  * Invalid page selection triggers ERROR-SHAKE feedback for user awareness.
  * 
  * @param {number} index - The index of the page to load (0 to project.pages.length-1).
- * @param {boolean} updateVisuals - Whether to update the visual state (default: true).
  */
-export function changeSoundSet(index, updateVisuals = true) {
+export function changeSoundSet(index) {
     if (currentPadSource?.onPageChange) {
-        currentPadSource.onPageChange(index, updateVisuals);
+        currentPadSource.onPageChange(index);
         return;
     }
 
@@ -351,16 +363,9 @@ export function changeSoundSet(index, updateVisuals = true) {
 
     const active = getActiveProject();
     if (active && index < active.project.pages.length) {
-        const pageChanged = (index !== getCurrentPage());
+        if (index !== getCurrentPage()) debug(`Page changed: ${index}`);
         setCurrentPage(index);
-        
-        if (pageChanged) {
-            debug(`Page changed: ${index}`);
-        }
-
-        if (updateVisuals) {
-            syncPerformancePageButtons(index);
-        }
+        syncPerformancePageButtons(index);
     } else {
         const launchpadElement = document.getElementById('Launchpad');
         if (launchpadElement) {
@@ -376,60 +381,5 @@ export function changeSoundSet(index, updateVisuals = true) {
                 shakeTimeoutId = null;
             }, ERROR_SHAKE_DURATION_MS);
         }
-    }
-}
-
-/**
- * Updates the lights for the mode buttons on the physical Launchpad.
- * @param {number} activeIndex - The index of the currently active mode (4-7).
- */
-function updatePhysicalModeLights(activeIndex) {
-    lightPhysicalButtonRow(MODE_BUTTON_COORDINATES, activeIndex - FIRST_MODE_INDEX);
-}
-
-/**
- * Synchronizes the visual state and physical lights of Launchpad mode buttons
- * with the active mode.
- * @param {number} modeIndex
- */
-export function syncPerformanceModeButtons(modeIndex = getCurrentMode()) {
-    if (modeIndex === null || modeIndex === undefined) return;
-    updateModeButtonHighlight(modeIndex);
-    updatePhysicalModeLights(modeIndex);
-}
-
-/**
- * Changes the current Launchpad mode.
- * 
- * IMPORTANT: Modes are HARDWARE-DEPENDENT and FIXED
- * The Launchpad hardware has 8 automap buttons (0-7).
- * Official modes are 4-7: Session, User 1, User 2, Mixer.
- * Navigation buttons 0-3 are currently ignored.
- * 
- * @param {number} index - The index of the mode to set (4-7).
- * @param {boolean} updateVisuals - Whether to update the visual state (default: true).
- */
-export function changeMode(index, updateVisuals = true) {
-    // Only allow official modes (4-7)
-    if (index < FIRST_MODE_INDEX || index >= FIRST_MODE_INDEX + TOTAL_MODES) {
-        logger.warn(`[Interaction] Mode index ${index} is not an official mode (4-7). Ignoring.`);
-        return;
-    }
-
-    const modeChanged = (index !== getCurrentMode());
-
-    setCurrentMode(index);
-    if (modeChanged) {
-        debug(`Mode changed: ${index}`);
-    }
-
-    // Always dispatch event to ensure hardware layout is synced with current state
-    // even if the internal mode didn't change (e.g. on MIDI reconnection)
-    window.dispatchEvent(new CustomEvent('midi:setHardwareLayout', { 
-        detail: { mode: index } 
-    }));
-
-    if (updateVisuals) {
-        syncPerformanceModeButtons(index);
     }
 }

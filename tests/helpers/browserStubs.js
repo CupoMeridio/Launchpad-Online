@@ -49,10 +49,20 @@ export function createElement(tagName = 'div', { id = '', className = '', datase
         getAttribute: name => (attributes.has(name) ? attributes.get(name) : null),
         removeAttribute: name => attributes.delete(name),
         appendChild(child) {
+            // Like the DOM, appending a node already in a tree moves it.
+            if (child.parentElement) {
+                const previous = child.parentElement;
+                previous.children = previous.children.filter(node => node !== child);
+            }
             child.parentElement = element;
             element.children.push(child);
             return child;
         },
+        append(...children) {
+            children.forEach(child => element.appendChild(child));
+        },
+        focus() {},
+        blur() {},
         remove() {
             const parent = element.parentElement;
             if (!parent) return;
@@ -100,11 +110,33 @@ export function createElement(tagName = 'div', { id = '', className = '', datase
             }
             return event;
         },
+        /** Dispatches a ready-made event (e.g. new Event('change', { bubbles: true })). */
+        dispatchEvent(event) {
+            for (let node = element; node; node = event.bubbles ? node.parentElement : null) {
+                node.fire(event.type, event);
+            }
+            return true;
+        },
+        click() {
+            element.dispatch('click');
+        },
+        // <dialog>: like the browser, `open` mirrors the attribute and close()
+        // reports 'close' only when the dialog was open.
+        showModal() {
+            attributes.set('open', '');
+        },
+        close() {
+            if (!attributes.has('open')) return;
+            attributes.delete('open');
+            element.dispatch('close');
+        },
         fire(type, event) {
             // Like the DOM, `this` inside a listener is the element it was added to.
             listeners.get(type)?.forEach(handler => handler.call(element, event));
         }
     };
+
+    Object.defineProperty(element, 'open', { get: () => attributes.has('open') });
 
     // Like the DOM, `className` and `classList` are two views of the same classes.
     Object.defineProperty(element, 'className', {
@@ -133,7 +165,7 @@ export function createElement(tagName = 'div', { id = '', className = '', datase
 
 /**
  * Builds a Launchpad: a container with 64 pads (`.grid-item[data-index]`),
- * 8 page buttons and the mode buttons, wired as children so events bubble.
+ * 8 page buttons and the 8 top-row buttons, wired as children so events bubble.
  */
 export function createLaunchpad() {
     const launchpad = createElement('div', { id: 'Launchpad' });
@@ -143,15 +175,16 @@ export function createLaunchpad() {
     const pageButtons = Array.from({ length: 8 }, (_, page) =>
         launchpad.appendChild(createElement('div', { className: 'grid-item-menu', dataset: { page: String(page) } }))
     );
-    const modeButtons = Array.from({ length: 8 }, (_, mode) =>
-        launchpad.appendChild(createElement('div', { className: 'grid-item-menu', dataset: { mode: String(mode) } }))
+    // The top row: a1 (leftmost) to a8, as on every rendered Launchpad model.
+    const topButtons = Array.from({ length: 8 }, (_, index) =>
+        launchpad.appendChild(createElement('div', { id: `a${index + 1}`, className: 'grid-item-menu' }))
     );
-    return { launchpad, pads, pageButtons, modeButtons };
+    return { launchpad, pads, pageButtons, topButtons };
 }
 
 /**
  * Installs `document`, `window` and related globals.
- * @returns {{ elements: Map<string, object>, windowEvents: object[], launchpad: ReturnType<typeof createLaunchpad> }}
+ * @returns {{ elements: Map<string, object>, windowEvents: object[], launchpad: ReturnType<typeof createLaunchpad>, layout: object, sidebar: object }}
  */
 export function installBrowserStubs() {
     const elements = new Map();
@@ -159,6 +192,10 @@ export function installBrowserStubs() {
     const windowListeners = new Map();
     const launchpad = createLaunchpad();
     elements.set('Launchpad', launchpad.launchpad);
+    // The page layout and its side menu (js/sidebarNavigator.js finds them by class).
+    const layout = createElement('div', { className: 'layout' });
+    const sidebar = layout.appendChild(createElement('div', { className: 'sidebar' }));
+    launchpad.topButtons.forEach(button => elements.set(button.id, button));
 
     const getElementById = (id) => {
         if (!elements.has(id)) elements.set(id, createElement('div', { id }));
@@ -193,12 +230,11 @@ export function installBrowserStubs() {
         createDocumentFragment: () => createElement('fragment'),
         querySelector(selector) {
             if (selector.startsWith('#')) return getElementById(selector.slice(1));
-            return null;
+            return [layout, sidebar].find(element => element.closest(selector) === element) ?? null;
         },
         querySelectorAll(selector) {
             if (selector === '.grid-item') return launchpad.pads;
             if (selector.includes('[data-page]')) return launchpad.pageButtons;
-            if (selector.includes('[data-mode]')) return launchpad.modeButtons;
             return [];
         }
     };
@@ -212,7 +248,7 @@ export function installBrowserStubs() {
     globalThis.cancelAnimationFrame = () => {};
     globalThis.CSS = { escape: value => String(value) };
 
-    return { elements, windowEvents, launchpad };
+    return { elements, windowEvents, launchpad, layout, sidebar };
 }
 
 /** Logger sink that records instead of printing. */
