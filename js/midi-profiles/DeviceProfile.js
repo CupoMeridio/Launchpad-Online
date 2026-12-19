@@ -53,10 +53,10 @@ export class DeviceProfile {
 
     /**
      * Parses an incoming raw MIDI message into normalized Launchpad coordinates.
-     * Normalized coordinates:
+     * Normalized coordinates (see the button constants in constants.js):
      * - Main grid: x: 0..7 (columns left-to-right), y: 0..7 (rows top-to-bottom)
      * - Scene/Page buttons: x: 8, y: 0..7
-     * - Automap/Mode buttons: x: 0..7, y: 8
+     * - Automap/Mode buttons: x: 0..7, y: -1
      * 
      * @param {Uint8Array|number[]} msg - Raw MIDI message [status, data1, data2].
      * @returns {{ x: number, y: number, pressed: boolean }|null}

@@ -14,7 +14,7 @@
  */
 
 import { DeviceProfile } from './DeviceProfile.js';
-import { LEFT_BUTTONS_X } from '../constants.js';
+import { AUTOMAP_BUTTONS_Y, BOTTOM_BUTTONS_Y, LEFT_BUTTONS_X } from '../constants.js';
 import { debug, logger } from '../logger.js';
 
 export class LaunchpadRGB extends DeviceProfile {
@@ -107,9 +107,10 @@ export class LaunchpadRGB extends DeviceProfile {
             for (let cc = this.topRowFirstCc; cc <= this.topRowFirstCc + 7; cc++) {
                 batch.push(0xB0, cc, 0x00);
             }
-            // Pro MK3 left column: CC 80 (top) to 10 (bottom)
-            if (this.hasLeftColumn()) {
+            // Pro: left column, CC 80 (top) to 10 (bottom), and bottom row, CC 1-8
+            if (this.isPro) {
                 for (let cc = 10; cc <= 80; cc += 10) batch.push(0xB0, cc, 0x00);
+                for (let cc = 1; cc <= 8; cc++) batch.push(0xB0, cc, 0x00);
             }
             this.midiOut.send(new Uint8Array(batch));
         } catch (_) {}
@@ -160,33 +161,43 @@ export class LaunchpadRGB extends DeviceProfile {
      */
     parseTopRowControl(cc, pressed) {
         const x = cc - this.topRowFirstCc;
-        return x >= 0 && x < 8 ? { x, y: 8, pressed } : null;
+        return x >= 0 && x < 8 ? { x, y: AUTOMAP_BUTTONS_Y, pressed } : null;
     }
 
     /**
-     * Builds MIDI bytes for RGB Launchpad.
+     * Builds MIDI bytes for RGB Launchpad. In Programmer mode each LED is
+     * numbered "row column" in decimal over a 10x10 layout, 0 at the bottom
+     * left: (8 - y) * 10 + (x + 1). Grid pads and scene buttons take notes, the
+     * other buttons CCs; the Mk2 top row keeps CC 104-111 (see topRowFirstCc).
      * @param {number} x
      * @param {number} y
      * @param {number} colorCode
-     * @returns {number[]}
+     * @returns {number[]|null} Null for a position this model has no LED at.
      */
     buildColorMessage(x, y, colorCode) {
-        if (x === LEFT_BUTTONS_X) return this.buildLeftColumnMessage(y, colorCode);
-        if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x > 8 || y < 0 || y > 8) {
-            return null;
-        }
-        if (y >= 8) {
-            // Automap button (top row) -> CC
-            return [0xB0, this.topRowFirstCc + x, colorCode];
-        }
-        if (x === 8) {
-            // Scene button (column 8) -> Note ((8 - y) * 10) + 9
-            const note = ((8 - y) * 10) + 9;
-            return [0x90, note, colorCode];
-        }
-        // Grid pad -> Note ((8 - y) * 10) + (x + 1)
-        const note = ((8 - y) * 10) + (x + 1);
-        return [0x90, note, colorCode];
+        if (!this.hasLedAt(x, y)) return null;
+        if (y === AUTOMAP_BUTTONS_Y) return [0xB0, this.topRowFirstCc + x, colorCode];
+        const led = (8 - y) * 10 + (x + 1);
+        const isNote = x >= 0 && y >= 0 && y <= 7; // grid pads and scene buttons
+        return [isNote ? 0x90 : 0xB0, led, colorCode];
+    }
+
+    /**
+     * Whether this model has an LED at a position: the grid, the scene column
+     * and the top row on every model, plus the left column and the bottom row
+     * on the Pro models. Corners excluded.
+     * @param {number} x
+     * @param {number} y
+     * @returns {boolean}
+     */
+    hasLedAt(x, y) {
+        if (!Number.isInteger(x) || !Number.isInteger(y)) return false;
+        const inRow = x >= 0 && x <= 7;
+        const inColumn = y >= 0 && y <= 7;
+        if (inColumn && x >= 0 && x <= 8) return true;           // grid and scene column
+        if (inRow && y === AUTOMAP_BUTTONS_Y) return true;      // top row
+        if (!this.isPro) return false;
+        return (inColumn && x === LEFT_BUTTONS_X) || (inRow && y === BOTTOM_BUTTONS_Y);
     }
 
     /**
@@ -201,19 +212,8 @@ export class LaunchpadRGB extends DeviceProfile {
     }
 
     /**
-     * Pro MK3 left column -> CC 80 (top) to 10 (bottom); no such buttons elsewhere.
-     * @param {number} y
-     * @param {number} colorCode
-     * @returns {number[]|null}
-     */
-    buildLeftColumnMessage(y, colorCode) {
-        if (!this.hasLeftColumn() || !Number.isInteger(y) || y < 0 || y > 7) return null;
-        return [0xB0, (8 - y) * 10, colorCode];
-    }
-
-    /**
-     * Only the Launchpad Pro MK3 has a lit left column (Up, Down, Clear...) that
-     * reports its presses in Programmer mode.
+     * Only the Launchpad Pro MK3 reads its left column (Up, Down, Clear...) as
+     * buttons: its first two are the Up / Down arrows (see topRowControls.js).
      * @returns {boolean}
      */
     hasLeftColumn() {

@@ -205,6 +205,29 @@ test('a registered pad source replaces the project for presses and paging', (t) 
     assert.equal(getCurrentPage(), 0, 'the project page is untouched while a source is active');
 });
 
+test('on screen a pad source can take the buttons around the grid, and drags cross them', (t) => {
+    loadTestProject([{ sounds: emptyPads() }, { sounds: emptyPads() }]);
+    const claimed = [];
+    const dragged = [];
+    interaction.setPadSource({
+        getPadPlayback: () => null,
+        onSideButtonPress: (x, y) => { claimed.push([x, y]); return true; },
+        onPadDrag: (x, y) => dragged.push([x, y]),
+        onDragEnd: () => dragged.push('end')
+    });
+    t.after(() => interaction.setPadSource(null));
+
+    launchpad.pageButtons[1].dispatch('mousedown');
+    assert.deepEqual(claimed, [[8, 1]]);
+    assert.equal(getCurrentPage(), 0, 'the page does not change');
+
+    launchpad.topButtons[3].dispatch('mouseover', { buttons: 1 }); // the stroke goes on over the top row
+    launchpad.pads[2].dispatch('mouseover', { buttons: 1 }); // and onto pad (2,0)
+    launchpad.pads[2].dispatch('mouseover', { buttons: 1 }); // the same pad again: nothing new
+    globalThis.window.dispatchEvent({ type: 'mouseup' });
+    assert.deepEqual(dragged, [[3, -1], [2, 0], 'end']);
+});
+
 test('a re-rendered Launchpad shows the project page again, unless a pad source owns the page buttons', (t) => {
     loadTestProject([{ sounds: emptyPads() }, { sounds: emptyPads() }]);
     interaction.changeSoundSet(1);

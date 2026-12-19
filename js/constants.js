@@ -14,21 +14,43 @@
  * Grid dimensions (standard Novation Launchpad: 8x8)
  * - Main playable pad grid: 8 columns x 8 rows = 64 pads
  * - Scene/Page buttons are in column 8 (to the right)
- * - Automap/Mode buttons are in row 8 (at the top)
+ * - Automap/Mode buttons are in the row above the grid
  */
 export const LAUNCHPAD_COLS = 8;
 export const LAUNCHPAD_ROWS = 8;
 export const LAUNCHPAD_PADS = LAUNCHPAD_COLS * LAUNCHPAD_ROWS; // 64
 
 /**
- * Coordinate constants for special button rows/columns
- * - Scene buttons (page selection) are at x=8, y=0-7
- * - Top-row (Automap) buttons are at y=8, x=0-7
- * - Left-column buttons (Launchpad Pro MK3 only) are at x=-1, y=0-7
+ * The buttons around the grid continue its coordinates, so a position says
+ * where a button is (y = 0 is the top row of the grid):
+ * - Scene buttons (page selection), on the right: x = 8, y = 0-7
+ * - Top-row (Automap) buttons, above the grid: y = -1, x = 0-7
+ * - Left-column buttons (Launchpad Pro only): x = -1, y = 0-7
+ * - Bottom-row buttons (Launchpad Pro only): y = 8, x = 0-7
+ * The corners hold no such button.
  */
 export const SCENE_BUTTONS_X = 8;
-export const AUTOMAP_BUTTONS_Y = 8;
+export const AUTOMAP_BUTTONS_Y = -1;
 export const LEFT_BUTTONS_X = -1;
+export const BOTTOM_BUTTONS_Y = 8;
+
+/**
+ * Whether a position holds a light on the largest Launchpad (the Pro): a grid
+ * pad or a button around the grid. Corners excluded.
+ * @param {number} x
+ * @param {number} y
+ * @returns {boolean}
+ */
+export function isLightPosition(x, y) {
+    const inGrid = v => Number.isInteger(v) && v >= 0 && v < LAUNCHPAD_COLS;
+    const onEdge = v => v === -1 || v === LAUNCHPAD_COLS;
+    return (inGrid(x) && (inGrid(y) || onEdge(y))) || (onEdge(x) && inGrid(y));
+}
+
+/** Every position of a button around the grid (32, as on the Pro models). */
+export const SIDE_BUTTON_POSITIONS = Object.freeze(Array.from({ length: 8 }, (_, i) => [
+    [i, AUTOMAP_BUTTONS_Y], [SCENE_BUTTONS_X, i], [LEFT_BUTTONS_X, i], [i, BOTTOM_BUTTONS_Y]
+]).flat());
 
 /**
  * Total number of scene/page buttons (one per row)

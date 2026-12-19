@@ -83,6 +83,37 @@ class FadeSystem {
         // Only the pads fading now. Key: "x,y", value: FadeState object.
         this.activeFades = new Map();
         this.pool = []; // Reuse state objects
+        // The colour a button shows on the hardware when no light plays on it
+        // (page and arrow indicators). Key: "x,y", value: colour name.
+        // On screen those indicators are CSS classes under the LED layer.
+        this.restingLights = new Map();
+        // False while something else draws on the buttons (the Studio's frame
+        // editor): their resting colours are kept but not shown.
+        this.restingShown = true;
+    }
+
+    /**
+     * Sets the colour a button returns to on the hardware when no light plays
+     * on it, and shows it now unless a light is playing there.
+     * @param {[number, number]} p
+     * @param {string|null} colorName - Null: off.
+     */
+    setResting(p, colorName) {
+        const key = `${p[0]},${p[1]}`;
+        if (colorName) this.restingLights.set(key, colorName);
+        else this.restingLights.delete(key);
+        if (this.restingShown && !this.activeFades.has(key)) setPhysicalColor(getLpColor(colorName ?? 'off'), p);
+    }
+
+    /**
+     * Shows a position with no light playing: off on screen, its resting colour
+     * (off for the pads) on the hardware.
+     * @param {[number, number]} p
+     */
+    rest(p) {
+        setWebColor('off', p);
+        const resting = this.restingShown ? this.restingLights.get(`${p[0]},${p[1]}`) : null;
+        setPhysicalColor(getLpColor(resting ?? 'off'), p);
     }
 
     /**
@@ -193,10 +224,9 @@ class FadeSystem {
         setPhysicalColor(getLpColor(state.color, level), state.p);
     }
 
-    /** Turns the pad off and releases the fade. */
+    /** Ends the light (see rest()) and releases the fade. */
     _finish(key, state) {
-        setWebColor('off', state.p);
-        setPhysicalColor(getLpColor('off'), state.p);
+        this.rest(state.p);
         this._recycle(key, state);
     }
 

@@ -295,7 +295,7 @@ function validateFrame(frame, label, errors) {
         return;
     }
     Object.entries(frame.pads).forEach(([key, cell]) => {
-        const message = parsePadKey(key) ? frameCellRule(cell) : 'is not a pad of the 8x8 grid ("x,y" with 0-7)';
+        const message = parsePadKey(key) ? frameCellRule(cell) : 'is not a pad of the grid nor a button around it ("x,y" with 0-7, or -1 / 8 on one side)';
         if (message) errors.push(`${label}, pad "${key}": ${message}`);
     });
 }

@@ -2,8 +2,10 @@
  * CUSTOM ANIMATION MODEL (customAnimationModel.js)
  *
  * User-drawn light animations: a list of frames, each a full snapshot of the
- * lit pads (pads not listed are off). Pure functions only: no DOM, timers or
- * LEDs, so everything here is testable headlessly.
+ * lit pads (pads not listed are off). Besides the grid, a frame can light the
+ * buttons around it (see the button constants in constants.js); a Launchpad
+ * without some of them just does not show those. Pure functions only: no DOM,
+ * timers or LEDs, so everything here is testable headlessly.
  *
  *   animation = {
  *     id, name,
@@ -19,7 +21,7 @@
  * `compileCustomAnimation`): one event per pad and run of identical colour.
  */
 
-import { ANIMATION_COLORS, ANIMATION_COLOR_TIERS } from './constants.js';
+import { ANIMATION_COLORS, ANIMATION_COLOR_TIERS, isLightPosition } from './constants.js';
 
 const CUSTOM_LIGHT_PREFIX = 'custom:';
 export const PLAYBACK_MODES = Object.freeze(['once', 'hold']);
@@ -51,20 +53,21 @@ export function parseCustomLightName(lightName) {
         : null;
 }
 
-/** @returns {string} The key of a pad in a frame ("x,y"). */
+/** @returns {string} The key of a pad (or of a button around the grid) in a frame ("x,y"). */
 export function padKey(x, y) {
     return `${x},${y}`;
 }
 
 /**
  * @param {string} key - "x,y"
- * @returns {[number, number]|null} Grid coordinates, or null if the key is not a pad of the 8x8 grid.
+ * @returns {[number, number]|null} The coordinates, or null if the key is neither
+ *   a pad of the grid nor a button around it (see isLightPosition).
  */
 export function parsePadKey(key) {
-    const match = /^(\d),(\d)$/.exec(key);
+    const match = /^(-?\d),(-?\d)$/.exec(key);
     if (!match) return null;
     const [x, y] = [Number(match[1]), Number(match[2])];
-    return x < GRID_SIZE && y < GRID_SIZE ? [x, y] : null;
+    return isLightPosition(x, y) ? [x, y] : null;
 }
 
 // ----------------------------------------------------------------------------
@@ -328,7 +331,8 @@ const sameOrOff = (a, b) => (a === null || b === null ? a === b : sameCell(a, b)
 
 /**
  * Paint bucket: fills the region of identical pads (same colour and level, or
- * all off) connected to (x, y) horizontally or vertically.
+ * all off) connected to (x, y) horizontally or vertically. It stays where it
+ * starts: on the grid, or on the buttons around it (along one row or column).
  * @param {{pads: object}} frame
  * @param {number} x
  * @param {number} y
@@ -338,12 +342,14 @@ const sameOrOff = (a, b) => (a === null || b === null ? a === b : sameCell(a, b)
 export function floodFillFrame(frame, x, y, cell) {
     const target = cellAt(frame.pads, x, y);
     if (sameOrOff(target, cell)) return false;
+    const inGrid = (px, py) => px >= 0 && py >= 0 && px < GRID_SIZE && py < GRID_SIZE;
+    const startsInGrid = inGrid(x, y);
     const pending = [[x, y]];
     const seen = new Set();
     while (pending.length > 0) {
         const [px, py] = pending.pop();
         const key = padKey(px, py);
-        if (px < 0 || py < 0 || px >= GRID_SIZE || py >= GRID_SIZE || seen.has(key)) continue;
+        if (!isLightPosition(px, py) || inGrid(px, py) !== startsInGrid || seen.has(key)) continue;
         seen.add(key);
         if (!sameOrOff(cellAt(frame.pads, px, py), target)) continue;
         setFrameCell(frame, px, py, cell);
@@ -353,17 +359,21 @@ export function floodFillFrame(frame, x, y, cell) {
 }
 
 const LAST = GRID_SIZE - 1;
-const wrap = n => (n + GRID_SIZE) % GRID_SIZE;
+/** Moves a coordinate along a line of eight, wrapping around; the side columns (or rows) stay put. */
+const shift = (n, delta) => (n >= 0 && n <= LAST ? (n + delta + GRID_SIZE) % GRID_SIZE : n);
 
 /**
  * Whole-frame transforms: each maps a pad to its new position. Shifts wrap
- * around the edges, so moving a drawing eight times brings it back.
+ * around the edges, so moving a drawing eight times brings it back: the grid
+ * and the buttons along the direction of the shift move (e.g. shifting left
+ * also moves the top and bottom rows), the others stay. Mirrors and rotations
+ * turn the whole Launchpad, buttons around the grid included.
  */
 export const FRAME_TRANSFORMS = Object.freeze({
-    shiftLeft: (x, y) => [wrap(x - 1), y],
-    shiftRight: (x, y) => [wrap(x + 1), y],
-    shiftUp: (x, y) => [x, wrap(y - 1)],
-    shiftDown: (x, y) => [x, wrap(y + 1)],
+    shiftLeft: (x, y) => [shift(x, -1), y],
+    shiftRight: (x, y) => [shift(x, 1), y],
+    shiftUp: (x, y) => [x, shift(y, -1)],
+    shiftDown: (x, y) => [x, shift(y, 1)],
     flipHorizontal: (x, y) => [LAST - x, y],
     flipVertical: (x, y) => [x, LAST - y],
     rotateClockwise: (x, y) => [LAST - y, x],
