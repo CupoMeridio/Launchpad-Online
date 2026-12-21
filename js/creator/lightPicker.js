@@ -37,7 +37,7 @@ const LIGHT_COLOR_SWATCHES = Object.fromEntries(
     ANIMATION_COLORS.map(color => [color, webColorMap[color].baseColor])
 );
 
-const LIGHT_CATEGORY_KEYS = ['all', 'custom', 'basic', 'geometric', 'directional', 'multicolor', 'characters', 'special', 'text'];
+const LIGHT_CATEGORY_KEYS = ['all', 'custom', 'basic', 'geometric', 'directional', 'multicolor', 'characters', 'special', 'side', 'text'];
 const DYNAMIC_TEXT_PRESETS = [
     { id: 'text', template: 'text', labelKey: 'creator.light.text' },
     { id: 'scroll', template: 'scroll', labelKey: 'creator.light.scroll' },

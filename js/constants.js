@@ -285,6 +285,18 @@ export function getColorFromAnimationName(animationName) {
     return ANIMATION_COLORS.find(color => animationName.endsWith(`_${color}`)) || null;
 }
 
+/** Multicolour lights that need an RGB device: no colour in their name says so. */
+const RGB_ONLY_LIGHTS = ['side_rainbow'];
+
+/**
+ * @param {string} animationName - A built-in light.
+ * @returns {boolean} True if it needs a device with RGB LEDs.
+ */
+export function isRgbOnlyLight(animationName) {
+    return RGB_ONLY_LIGHTS.includes(animationName)
+        || ANIMATION_COLOR_TIERS[getColorFromAnimationName(animationName)] === 'rgb';
+}
+
 // Fallback substitutions for colors not physically available on bi-color LEDs (Legacy Launchpad)
 export const LEGACY_COLOR_FALLBACKS = {
     blue: 'green',

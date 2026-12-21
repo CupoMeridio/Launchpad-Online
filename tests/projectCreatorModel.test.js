@@ -495,6 +495,9 @@ test('draft device check counts RGB-only lights on legacy targets', async () => 
     getPadSteps(draft.pages[0], 1)[0].light = 'fade_red';     // available on legacy
     getPadSteps(draft.pages[0], 2).push(createDraftStep({ light: 'fade_white' }));
     assert.equal(checkDraftDeviceConsistency(draft), 2);
+    getPadSteps(draft.pages[0], 5)[0].light = 'side_rainbow'; // RGB-only, though its name holds no colour
+    assert.equal(checkDraftDeviceConsistency(draft), 3);
+    getPadSteps(draft.pages[0], 5)[0].light = null;
 
     // Custom animations count when one of their frames uses an RGB-only colour.
     draft.animations = [

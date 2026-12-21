@@ -68,7 +68,7 @@ test('all registered animations are pre-tagged with correct metadata', () => {
     const keys = Object.keys(animations);
     assert.ok(keys.length > 50, 'Animation registry should contain all animations');
 
-    const validCategories = new Set(['basic', 'geometric', 'directional', 'multicolor', 'characters', 'special']);
+    const validCategories = new Set(['basic', 'geometric', 'directional', 'multicolor', 'characters', 'side', 'special']);
 
     for (const key of keys) {
         const anim = animations[key];
