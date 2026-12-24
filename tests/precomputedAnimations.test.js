@@ -12,9 +12,11 @@ let clock = 0;
 globalThis.performance = { now: () => clock };
 
 const { fader, activeAnimations, scheduler } = await import('../js/animationEngine.js');
-const { triggerAnimation } = await import('../js/lights.js');
+const { triggerAnimation, animations } = await import('../js/lights.js');
 const { PrecomputedAnimation } = await import('../js/animationClasses.js');
-const { webColorMap } = await import('../js/webInterface.js');
+const { buildHalfCrossEvents, buildMirrorEvents, buildCenterSquareEvents, buildCenterPulseEvents } = await import('../js/animations/geometric.js');
+const { buildHeldRunEvents } = await import('../js/animations/directional.js');
+const { webColorMap, LED_LEVELS } = await import('../js/webInterface.js');
 
 /** Advances the animation loop to time `t`, in the same order as lights.js. */
 function tick(t) {
@@ -26,20 +28,25 @@ function tick(t) {
     }
 }
 
+/** The indices (0-63) of the pads lit now. */
+const litPads = () => launchpad.pads.flatMap((pad, index) => (pad.classList.contains('active') ? [index] : []));
+
+/** The pads lit now, as "x,y x,y". */
+const litNow = () => litPads().map(index => `${index % 8},${Math.floor(index / 8)}`).sort().join(' ');
+
 /** Runs the loop frame by frame and returns the pads seen lit, with their colours. */
 function play(untilMs) {
     const seen = new Map();
     for (let t = clock; t <= untilMs; t += 16) {
         tick(t);
-        launchpad.pads.forEach((pad, index) => {
-            if (pad.classList.contains('active')) seen.set(index, pad.style['--led-color']);
-        });
+        litPads().forEach(index => seen.set(index, launchpad.pads[index].style['--led-color']));
     }
     return seen;
 }
 
 test.beforeEach(() => {
-    tick(clock + 1e7); // let everything finish
+    tick(clock + 1e7); // play the events still to come...
+    tick(clock + 1e7); // ...and let them finish
     activeAnimations.clear();
     clock = 0;
 });
@@ -86,4 +93,226 @@ test('the former heart names still play their red heart', () => {
     const seen = play(500);
     assert.ok(seen.size >= 10);
     assert.deepEqual([...new Set(seen.values())], [webColorMap.red.baseColor]);
+});
+
+test('a half cross sends one light along the row and one along the column, to the farther edges only', () => {
+    // The pads lit at each step (100 ms) of a light that lasts nine steps.
+    const steps = (x, y) => {
+        const events = buildHalfCrossEvents(x, y, 900);
+        return Array.from({ length: 9 }, (_, step) => events
+            .filter(({ time, dur }) => time <= step * 100 && time + dur > step * 100)
+            .map(({ p }) => p.join()).sort().join(' '));
+    };
+    assert.deepEqual(steps(0, 0).slice(0, 3), ['0,0', '0,0 0,1 1,0', '0,1 0,2 1,0 2,0'], 'from a corner');
+    assert.equal(steps(0, 0)[8], '0,7 7,0', 'it reaches the edges in the last step');
+    assert.equal(Math.max(...buildHalfCrossEvents(0, 0, 900).map(({ time, dur }) => time + dur)), 900, 'it lasts the given duration');
+    assert.deepEqual(steps(5, 6), [
+        '5,6', '4,6 5,5 5,6', '3,6 4,6 5,4 5,5', '2,6 3,6 5,3 5,4', '1,6 2,6 5,2 5,3', '0,6 1,6 5,1 5,2', '0,6 5,0 5,1', '5,0', ''
+    ], 'left and up from the bottom right; each light stops at its edge');
+});
+
+test('from any pad a half cross stays on the row and column of the pad, inside the grid', () => {
+    for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+            const pads = buildHalfCrossEvents(x, y).map(({ p }) => p);
+            assert.ok(pads.every(([px, py]) => (px === x || py === y) && Math.min(px, py) >= 0 && Math.max(px, py) < 8));
+            assert.equal(new Set(pads.map(String)).size, pads.length, 'each pad lights once');
+            assert.equal(pads.length, 1 + Math.max(x, 7 - x) + Math.max(y, 7 - y), 'both lights reach the farther edge');
+        }
+    }
+});
+
+test('the half cross is in the library and lights the pads at full brightness', () => {
+    triggerAnimation('half_cross_red', 7, 0, 0.9);
+    const seen = play(350);
+    assert.deepEqual([...seen.keys()].sort((a, b) => a - b), [4, 5, 6, 7, 15, 23, 31]);
+});
+
+/** The pads a light has lit at `ms` from its start, as "x,y x,y". */
+const litAt = (events, ms) => events
+    .filter(({ time, dur }) => time <= ms && time + dur > ms).map(({ p }) => p.join()).sort().join(' ');
+
+test('a run moves two pads at a time, then its last pads stay lit until the end', () => {
+    const events = buildHeldRunEvents([[[0, 0], [1, 0], [2, 0]], [[7, 7], [6, 7], [5, 7]]], 1000);
+    assert.equal(litAt(events, 0), '0,0 7,7');
+    assert.equal(litAt(events, 25), '0,0 1,0 6,7 7,7');
+    assert.equal(litAt(events, 50), '1,0 2,0 5,7 6,7');
+    assert.equal(litAt(events, 75), '2,0 5,7');
+    assert.equal(litAt(events, 999), '2,0 5,7');
+    assert.equal(litAt(events, 1000), '');
+});
+
+test('a short run speeds up to reach its last pads in time', () => {
+    const line = Array.from({ length: 8 }, (_, i) => [i, 0]);
+    const events = buildHeldRunEvents([line], 90);
+    assert.equal(events.at(-1).time, 70);
+    assert.equal(Math.max(...events.map(({ time, dur }) => time + dur)), 90);
+});
+
+test('runs start and end where their name says', () => {
+    const fullLine = make => Array.from({ length: 8 }, (_, i) => make(i)).sort().join(' ');
+    const ends = {
+        edge_runners_h: ['0,7 7,0', '0,0 7,7'],
+        edge_runners_v: ['0,0 7,7', '0,7 7,0'],
+        beam_top: ['3,0 4,0', '3,3 4,3'],
+        beam_bottom: ['3,7 4,7', '3,4 4,4'],
+        beam_left: ['0,3 0,4', '3,3 3,4'],
+        beam_right: ['7,3 7,4', '4,3 4,4'],
+        beam_top_left: ['0,0', '3,3'],
+        beam_top_right: ['7,0', '4,3'],
+        beam_bottom_left: ['0,7', '3,4'],
+        beam_bottom_right: ['7,7', '4,4'],
+        curtain_h: [`${fullLine(i => `${i},0`)} ${fullLine(i => `${i},7`)}`, `${fullLine(i => `${i},3`)} ${fullLine(i => `${i},4`)}`]
+            .map(pads => pads.split(' ').sort().join(' ')),
+        curtain_v: [`${fullLine(i => `0,${i}`)} ${fullLine(i => `7,${i}`)}`, `${fullLine(i => `3,${i}`)} ${fullLine(i => `4,${i}`)}`]
+    };
+    const startAndEnd = (name) => {
+        const start = clock;
+        triggerAnimation(name, 5, 2, 1);
+        tick(start + 1);
+        const first = litNow();
+        for (let t = 16; t <= 500; t += 16) tick(start + t);
+        const last = litNow();
+        for (let t = 500; t <= 1100; t += 16) tick(start + t);
+        assert.equal(litNow(), '', `${name} ends`);
+        return [first, last];
+    };
+    Object.entries(ends).forEach(([name, [from, to]]) => {
+        assert.deepEqual(startAndEnd(`${name}_red`), [from, to], name);
+        assert.deepEqual(startAndEnd(`${name}_reverse_red`), [to, from], `${name}_reverse`);
+    });
+});
+
+test('a diagonal runner leaves its last four pads lit; a line with gaps skips them', () => {
+    const line = Array.from({ length: 8 }, (_, i) => [i, i]);
+    assert.equal(litAt(buildHeldRunEvents([line], 1000, 4), 900), '4,4 5,5 6,6 7,7');
+    // Lit only at steps 1-3: it starts one step late, and its own last pad stays lit.
+    const events = buildHeldRunEvents([[null, [1, 0], [2, 0], [3, 0], null]], 1000);
+    assert.equal(litAt(events, 0), '');
+    assert.equal(litAt(events, 25), '1,0');
+    assert.equal(litAt(events, 999), '3,0');
+});
+
+test('a triangle sweep crosses its triangle and leaves the far side lit', () => {
+    const sides = {
+        triangle_sweep_top: '4,3 5,2 6,1 7,0',
+        triangle_sweep_top_reverse: '0,0 1,1 2,2 3,3',
+        triangle_sweep_bottom: '4,4 5,5 6,6 7,7',
+        triangle_sweep_bottom_reverse: '0,7 1,6 2,5 3,4'
+    };
+    Object.entries(sides).forEach(([name, side]) => {
+        const start = clock;
+        triggerAnimation(`${name}_red`, 0, 0, 1);
+        const lit = new Set();
+        for (let t = 0; t <= 500; t += 5) {
+            tick(start + t);
+            litPads().forEach(index => lit.add(index));
+        }
+        assert.equal(litNow(), side, name);
+        assert.equal(lit.size, 20, 'rows of 8, 6, 4 and 2 pads');
+        tick(start + 2000);
+    });
+});
+
+test('diagonal runners cross the grid from the corner their name says', () => {
+    Object.entries({ down: [0, 63], down_reverse: [63, 0], up: [56, 7], up_reverse: [7, 56] }).forEach(([name, [from, to]]) => {
+        const start = clock;
+        const isLit = index => litPads().includes(index);
+        triggerAnimation(`diagonal_runner_${name}_red`, 0, 0, 1);
+        tick(start + 1);
+        assert.deepEqual([isLit(from), isLit(to)], [true, false], `${name} starts`);
+        for (let t = 16; t <= 500; t += 16) tick(start + t);
+        assert.deepEqual([isLit(from), isLit(to)], [false, true], `${name} ends`);
+        assert.equal(litPads().length, 4, `${name} leaves four pads lit`);
+        tick(start + 2000);
+    });
+});
+
+test('mirror lights the pressed pad and the one across the middle for the whole duration', () => {
+    assert.equal(litAt(buildMirrorEvents(2, 1, 1000), 0), '2,1 2,6');
+    assert.equal(litAt(buildMirrorEvents(2, 1, 1000), 999), '2,1 2,6');
+    triggerAnimation('mirror_red', 5, 7, 1);
+    assert.deepEqual([...play(500).keys()].sort((a, b) => a - b), [5, 61]);
+});
+
+test('a beam fill leaves the whole trail lit, a beam only its end', () => {
+    const litAfterRun = (name) => {
+        const start = clock;
+        triggerAnimation(name, 0, 0, 1);
+        for (let t = 0; t <= 900; t += 16) tick(start + t);
+        const lit = litPads();
+        tick(start + 2000);
+        return lit;
+    };
+    assert.deepEqual(litAfterRun('beam_top_red'), [27, 28]);
+    assert.deepEqual(litAfterRun('beam_fill_top_red'), [3, 4, 11, 12, 19, 20, 27, 28]);
+    assert.deepEqual(litAfterRun('beam_fill_bottom_right_red'), [36, 45, 54, 63]);
+    assert.deepEqual(litAfterRun('beam_fill_bottom_right_reverse_red'), [36, 45, 54, 63]);
+});
+
+const CENTRE_PADS = [18, 19, 20, 21, 26, 27, 28, 29, 34, 35, 36, 37, 42, 43, 44, 45];
+
+test('center square lights the middle 4x4 for the whole duration, whatever pad is pressed', () => {
+    triggerAnimation('center_square_red', 7, 0, 0.1);
+    assert.deepEqual([...play(90).keys()].sort((a, b) => a - b), CENTRE_PADS);
+    tick(200);
+    assert.equal(fader.activeFades.size, 0);
+    assert.equal(buildCenterSquareEvents(800).every(event => event.time === 0 && event.dur === 800), true);
+});
+
+test('center pulse dims and brightens once per second, without ever going dark', () => {
+    triggerAnimation('center_pulse_red', 0, 0, 1.5);
+    const levels = [];
+    for (let t = 0; t < 1500; t += 10) {
+        tick(t);
+        assert.deepEqual(litPads(), CENTRE_PADS, `at ${t} ms`);
+        const level = Number(launchpad.pads[18].style['--led-level']);
+        if (level !== levels.at(-1)?.[1]) levels.push([t, level]);
+    }
+    const { full, medium, low } = LED_LEVELS;
+    assert.deepEqual(levels, [[0, full], [350, medium], [500, low], [850, medium], [1000, full], [1350, medium]]);
+    tick(1500);
+    assert.equal(fader.activeFades.size, 0);
+});
+
+test('a center pulse shorter than a second is one quicker beat', () => {
+    const starts = [...new Set(buildCenterPulseEvents(200).map(event => event.time))];
+    assert.deepEqual(starts, [0, 70, 100, 170]);
+});
+
+test('every colour sequence light starts with the first colour of its name and reaches the last', () => {
+    const names = Object.keys(animations).filter(name => animations[name].category === 'multicolor');
+    assert.ok(names.length >= 20, `${names.length} lights`);
+    names.forEach(name => {
+        const [first, last] = name.match(/(red|green)_to_(red|green)$/).slice(1).map(color => webColorMap[color].baseColor);
+        const start = clock;
+        const colors = [];
+        triggerAnimation(name, 3, 3, 1);
+        for (let t = 0; t <= 3000; t += 16) {
+            tick(start + t);
+            colors.push(...litPads().map(index => launchpad.pads[index].style['--led-color']));
+        }
+        assert.equal(colors[0], first, `${name} starts`);
+        assert.ok(colors.includes(last), `${name} ends`);
+        tick(start + 1e6);
+    });
+});
+
+test('the four held quadrants cover the grid without overlapping, and go off on release', () => {
+    const covered = [];
+    ['top_left', 'top_right', 'bottom_left', 'bottom_right'].forEach(corner => {
+        const start = clock + 1e6;
+        tick(start);
+        const name = `quadrant_${corner}_hold_red`;
+        triggerAnimation(name, 3, 3);
+        tick(start + 5000);
+        const lit = litPads();
+        assert.equal(lit.length, 16, corner);
+        assert.ok(lit.every(i => (i >> 3 < 4) === corner.startsWith('top') && (i % 8 < 4) === corner.endsWith('left')), corner);
+        covered.push(...lit);
+        animations[name].off(3, 3);
+        tick(start + 5100);
+        assert.deepEqual(litPads(), [], `${corner} released`);
+    });
+    assert.equal(new Set(covered).size, 64);
 });

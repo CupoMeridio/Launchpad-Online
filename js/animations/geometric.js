@@ -5,13 +5,14 @@
  * and momentary shape holds.
  */
 
-import { fader, activeAnimations } from '../animationEngine.js';
+import { activeAnimations } from '../animationEngine.js';
 import {
     PrecomputedAnimation,
     maxCornerDistance,
     buildCrossEvents,
     buildReverseCrossEvents,
-    buildWaveEvents
+    buildWaveEvents,
+    createMomentaryHold
 } from '../animationClasses.js';
 
 /**
@@ -44,6 +45,71 @@ export function buildSquareExpansionEvents(x, y, stepDelay, fadeDuration, revers
     }
     return events;
 }
+
+/** The pressed pad and its mirror image across the middle of the grid (above or below), lit for the whole duration. */
+export function buildMirrorEvents(x, y, dur = 500) {
+    return [[x, y], [x, 7 - y]].map(p => ({ p, time: 0, dur, mode: 'instant' }));
+}
+
+/** The 4x4 square in the middle of the grid. */
+const CENTER_SQUARE = [2, 3, 4, 5].flatMap(y => [2, 3, 4, 5].map(x => [x, y]));
+
+/** The square in the middle of the grid, lit for the whole duration. */
+export function buildCenterSquareEvents(dur = 500) {
+    return CENTER_SQUARE.map(p => ({ p, time: 0, dur, mode: 'instant' }));
+}
+
+/** Ms of one beat of the pulsing square, and when each brightness level starts within it (0-1). */
+const PULSE_BEAT_MS = 1000;
+const PULSE_LEVELS = [[0, 'full'], [0.35, 'medium'], [0.5, 'low'], [0.85, 'medium']];
+
+/** The square in the middle of the grid dims and brightens again, once per beat; a shorter duration has one quicker beat. */
+export function buildCenterPulseEvents(dur = PULSE_BEAT_MS) {
+    const beat = Math.min(PULSE_BEAT_MS, dur);
+    const events = [];
+    for (let start = 0; start < dur; start += beat) {
+        PULSE_LEVELS.forEach(([at, level]) => {
+            const time = start + at * beat;
+            // Each level lasts to the end: the next one takes over, with no gap between them.
+            if (time < dur) CENTER_SQUARE.forEach(p => events.push({ p, time, dur: dur - time, mode: 'steady', level }));
+        });
+    }
+    return events;
+}
+
+/** Steps a half cross lasts: seven moves to cross the grid, plus the two steps a pad stays lit. */
+const HALF_CROSS_STEPS = 9;
+
+/**
+ * Two lights that leave pad (x, y) together, one along its row and one along
+ * its column, each towards the farther edge of the grid, where it stops. Full
+ * brightness: every pad stays lit for two steps, so each light is two pads long.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} [dur]
+ * @returns {Array<{ p: [number, number], time: number, dur: number, mode: string }>}
+ */
+export function buildHalfCrossEvents(x, y, dur) {
+    const stepDelay = dur ? dur / HALF_CROSS_STEPS : 45;
+    const light = (p, step) => ({ p, time: step * stepDelay, dur: stepDelay * 2, mode: 'instant' });
+    const awayFromEdge = n => (n < 4 ? 1 : -1);
+    const events = [light([x, y], 0)];
+    for (let step = 1; step < 8; step++) {
+        const tx = x + awayFromEdge(x) * step;
+        const ty = y + awayFromEdge(y) * step;
+        if (tx >= 0 && tx < 8) events.push(light([tx, y], step));
+        if (ty >= 0 && ty < 8) events.push(light([x, ty], step));
+    }
+    return events;
+}
+
+/** Lights registered directly from their events: `build(x, y, dur)`. */
+const EVENT_BUILDERS = {
+    half_cross: buildHalfCrossEvents,
+    mirror: buildMirrorEvents,
+    center_square: (_x, _y, dur) => buildCenterSquareEvents(dur),
+    center_pulse: (_x, _y, dur) => buildCenterPulseEvents(dur)
+};
 
 const ROTATE_DIRECTIONS = {
     'cw_right': (tx, ty, x, y) => Math.atan2(ty - y, tx - x),
@@ -136,24 +202,6 @@ const GEOMETRIC_HOLD_GENERATORS = {
     }
 };
 
-function createMomentaryHold(colorName, getPoints) {
-    return {
-        on: (x, y) => {
-            const points = getPoints(x, y);
-            for (let i = 0; i < points.length; i++) {
-                fader.add(points[i], colorName, 999999, 'instant');
-            }
-        },
-        off: (x, y) => {
-            const points = getPoints(x, y);
-            for (let i = 0; i < points.length; i++) {
-                fader.add(points[i], 'off', 0, 'instant');
-            }
-        },
-        type: 'momentary'
-    };
-}
-
 export function register(animations, colors) {
     colors.forEach(colorName => {
         // EXPLODE: Outward square expansion
@@ -204,6 +252,16 @@ export function register(animations, colors) {
             },
             type: 'fixed'
         };
+
+        // Half cross, mirror, center square, center pulse
+        Object.entries(EVENT_BUILDERS).forEach(([name, build]) => {
+            animations[`${name}_${colorName}`] = {
+                on: (x, y, duration) => {
+                    activeAnimations.add(new PrecomputedAnimation(colorName, duration, dur => build(x, y, dur)));
+                },
+                type: 'fixed'
+            };
+        });
 
         // Momentary shape holds: cross_hold, x_hold, square_hold, row_hold, col_hold
         Object.entries(GEOMETRIC_HOLD_GENERATORS).forEach(([name, getPoints]) => {

@@ -1,4 +1,4 @@
-import { fader } from '../animationEngine.js';
+import { createMomentaryHold } from '../animationClasses.js';
 import { alphabetCoords, numberCoords, symbolCoords } from '../animationData.js';
 
 export function register(animations, colors) {
@@ -11,11 +11,7 @@ export function register(animations, colors) {
     colors.forEach(colorName => {
         characterGroups.forEach(({ prefix, coords }) => {
             Object.entries(coords).forEach(([char, charCoords]) => {
-                animations[`${prefix}_${char}_${colorName}`] = {
-                    on: () => charCoords.forEach(([tx, ty]) => fader.add([tx, ty], colorName, 999999, 'instant')),
-                    off: () => charCoords.forEach(([tx, ty]) => fader.add([tx, ty], 'off', 0, 'instant')),
-                    type: 'momentary'
-                };
+                animations[`${prefix}_${char}_${colorName}`] = createMomentaryHold(colorName, () => charCoords);
             });
         });
     });

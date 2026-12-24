@@ -367,7 +367,10 @@ export class ScrollingTextAnimation {
 
 /**
  * Generic class for animations that can be pre-calculated: `generatorFn(duration)`
- * returns the events, played in time order.
+ * returns the events, played in time order. An event may carry its own colour
+ * (multicolour lights such as the firework and the hearts) and, in 'steady'
+ * mode, its brightness level. `onTrigger` replaces the default playing of an
+ * event (used by the colour sequences).
  */
 export class PrecomputedAnimation {
     constructor(colorName, duration, generatorFn, onTrigger) {
@@ -385,14 +388,11 @@ export class PrecomputedAnimation {
         while (this.cursor < this.events.length) {
             const event = this.events[this.cursor];
             if (elapsed >= event.time) {
-                // Trigger event
                 if (this.onTrigger) {
                     this.onTrigger(event, this.colorName);
                 } else {
-                    // Default behavior: FadeSystem. An event may carry its own colour
-                    // (multicolour lights such as the firework and the hearts).
-                    let mode = event.mode || 'standard';
-                    fader.add(event.p, event.color ?? this.colorName, event.dur, mode);
+                    const config = event.level ? { level: event.level } : null;
+                    fader.add(event.p, event.color ?? this.colorName, event.dur, event.mode || 'standard', config);
                 }
                 this.cursor++;
             } else {
@@ -439,4 +439,20 @@ export function buildRealEqEvents(duration) {
         }
     }
     return events;
+}
+
+/** A random element of `list`. */
+export const pickRandom = list => list[Math.floor(Math.random() * list.length)];
+
+/**
+ * A light that keeps some pads lit as long as its pad is held.
+ * @param {string} colorName
+ * @param {(x: number, y: number) => Array<[number, number]>} getPoints - The pads to light when (x, y) is pressed.
+ */
+export function createMomentaryHold(colorName, getPoints) {
+    return {
+        on: (x, y) => getPoints(x, y).forEach(p => fader.add(p, colorName, 999999, 'instant')),
+        off: (x, y) => getPoints(x, y).forEach(p => fader.add(p, 'off', 0, 'instant')),
+        type: 'momentary'
+    };
 }

@@ -9,7 +9,7 @@
  */
 
 import { fader, activeAnimations } from '../animationEngine.js';
-import { PrecomputedAnimation } from '../animationClasses.js';
+import { PrecomputedAnimation, createMomentaryHold } from '../animationClasses.js';
 import { getLightElement } from '../webInterface.js';
 import {
     AUTOMAP_BUTTONS_Y, BOTTOM_BUTTONS_Y, LAUNCHPAD_COLS, LEFT_BUTTONS_X, SCENE_BUTTONS_X, SIDE_BUTTON_POSITIONS
@@ -283,15 +283,11 @@ const BUILDERS = {
     side_equalizer: buildEqualizerEvents
 };
 
-function playEvent(event, colorName) {
-    fader.add(event.p, event.color ?? colorName, event.dur, event.mode, event.level ? { level: event.level } : null);
-}
-
 /** A light playing the events of `build(dur, x, y)` for the duration asked. */
 const builtLight = (colorName, build) => ({
     on: (x, y, duration) => {
         activeAnimations.add(new PrecomputedAnimation(
-            colorName, duration || DEFAULT_DURATION_MS, dur => build(dur, x, y), playEvent
+            colorName, duration || DEFAULT_DURATION_MS, dur => build(dur, x, y)
         ));
     },
     type: 'fixed'
@@ -320,11 +316,7 @@ function loopLight(colorName, options) {
 export function register(animations, colors) {
     colors.forEach(colorName => {
         Object.entries(HOLDS).forEach(([name, positions]) => {
-            animations[`${name}_${colorName}`] = {
-                on: () => positions.forEach(p => fader.add(p, colorName, 999999, 'instant')),
-                off: () => positions.forEach(p => fader.add(p, 'off', 0, 'instant')),
-                type: 'momentary'
-            };
+            animations[`${name}_${colorName}`] = createMomentaryHold(colorName, () => positions);
         });
         Object.entries(LOOPS).forEach(([name, options]) => {
             animations[`${name}_${colorName}`] = loopLight(colorName, options);

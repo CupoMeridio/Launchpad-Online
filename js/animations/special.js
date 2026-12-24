@@ -5,8 +5,15 @@
  * EQ spectrums, matrix rain, strobe bursts, snakes, fireworks, and momentary holds.
  */
 
-import { fader, activeAnimations } from '../animationEngine.js';
-import { PrecomputedAnimation, buildRealEqEvents, MatrixRainAnimation, StrobeBurstAnimation } from '../animationClasses.js';
+import { activeAnimations } from '../animationEngine.js';
+import {
+    PrecomputedAnimation,
+    buildRealEqEvents,
+    MatrixRainAnimation,
+    StrobeBurstAnimation,
+    createMomentaryHold,
+    pickRandom
+} from '../animationClasses.js';
 
 const MATRIX_RAIN_DIRECTIONS = [
     ['matrix_rain', 'down'],
@@ -221,57 +228,24 @@ export function buildRandomFillEvents(dur) {
     return events;
 }
 
+/** Every pad of the grid, row by row. */
+const GRID = Array.from({ length: 64 }, (_, i) => [i % 8, i >> 3]);
+
 const STATIC_HOLD_SHAPES = {
-    grid_hold: (() => {
-        const pts = [];
-        for (let ty = 0; ty < 8; ty++) for (let tx = 0; tx < 8; tx++) pts.push([tx, ty]);
-        return pts;
-    })(),
-    border_hold: (() => {
-        const pts = [];
-        for (let i = 0; i < 8; i++) pts.push([i, 0], [i, 7], [0, i], [7, i]);
-        return pts;
-    })(),
-    checkerboard_hold: (() => {
-        const pts = [];
-        for (let ty = 0; ty < 8; ty++) for (let tx = 0; tx < 8; tx++) if ((tx + ty) % 2 === 0) pts.push([tx, ty]);
-        return pts;
-    })(),
-    inv_checkerboard_hold: (() => {
-        const pts = [];
-        for (let ty = 0; ty < 8; ty++) for (let tx = 0; tx < 8; tx++) if ((tx + ty) % 2 !== 0) pts.push([tx, ty]);
-        return pts;
-    })(),
-    half_up_hold: (() => {
-        const pts = [];
-        for (let ty = 0; ty < 4; ty++) for (let tx = 0; tx < 8; tx++) pts.push([tx, ty]);
-        return pts;
-    })(),
-    half_down_hold: (() => {
-        const pts = [];
-        for (let ty = 4; ty < 8; ty++) for (let tx = 0; tx < 8; tx++) pts.push([tx, ty]);
-        return pts;
-    })(),
-    half_left_hold: (() => {
-        const pts = [];
-        for (let ty = 0; ty < 8; ty++) for (let tx = 0; tx < 4; tx++) pts.push([tx, ty]);
-        return pts;
-    })(),
-    half_right_hold: (() => {
-        const pts = [];
-        for (let ty = 0; ty < 8; ty++) for (let tx = 4; tx < 8; tx++) pts.push([tx, ty]);
-        return pts;
-    })(),
-    stripes_v_hold: (() => {
-        const pts = [];
-        for (let ty = 0; ty < 8; ty++) for (let tx = 0; tx < 8; tx += 2) pts.push([tx, ty]);
-        return pts;
-    })(),
-    stripes_h_hold: (() => {
-        const pts = [];
-        for (let ty = 0; ty < 8; ty += 2) for (let tx = 0; tx < 8; tx++) pts.push([tx, ty]);
-        return pts;
-    })()
+    quadrant_top_left_hold: GRID.filter(([x, y]) => x < 4 && y < 4),
+    quadrant_top_right_hold: GRID.filter(([x, y]) => x > 3 && y < 4),
+    quadrant_bottom_left_hold: GRID.filter(([x, y]) => x < 4 && y > 3),
+    quadrant_bottom_right_hold: GRID.filter(([x, y]) => x > 3 && y > 3),
+    grid_hold: GRID,
+    border_hold: GRID.filter(([x, y]) => x === 0 || x === 7 || y === 0 || y === 7),
+    checkerboard_hold: GRID.filter(([x, y]) => (x + y) % 2 === 0),
+    inv_checkerboard_hold: GRID.filter(([x, y]) => (x + y) % 2 !== 0),
+    half_up_hold: GRID.filter(([, y]) => y < 4),
+    half_down_hold: GRID.filter(([, y]) => y > 3),
+    half_left_hold: GRID.filter(([x]) => x < 4),
+    half_right_hold: GRID.filter(([x]) => x > 3),
+    stripes_v_hold: GRID.filter(([x]) => x % 2 === 0),
+    stripes_h_hold: GRID.filter(([, y]) => y % 2 === 0)
 };
 
 const HEART_POINTS = [
@@ -282,8 +256,6 @@ const HEART_POINTS = [
 
 /** Colours a multicolour firework picks from, one per rocket. */
 const FIREWORK_RANDOM_COLORS = ['red', 'green', 'amber'];
-
-const pickRandom = list => list[Math.floor(Math.random() * list.length)];
 
 /** A fixed light playing precomputed, self-coloured events. */
 const precomputedLight = build => ({
@@ -408,19 +380,7 @@ export function register(animations, colors) {
 
         // Static shape momentary hold animations
         Object.entries(STATIC_HOLD_SHAPES).forEach(([name, points]) => {
-            animations[`${name}_${colorName}`] = {
-                on: () => {
-                    for (let i = 0; i < points.length; i++) {
-                        fader.add(points[i], colorName, 999999, 'instant');
-                    }
-                },
-                off: () => {
-                    for (let i = 0; i < points.length; i++) {
-                        fader.add(points[i], 'off', 0, 'instant');
-                    }
-                },
-                type: 'momentary'
-            };
+            animations[`${name}_${colorName}`] = createMomentaryHold(colorName, () => points);
         });
     });
 

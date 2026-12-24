@@ -11,6 +11,7 @@ let clock = 0;
 globalThis.performance = { now: () => clock };
 
 const { fader } = await import('../js/animationEngine.js');
+const { triggerAnimation, releaseAnimation } = await import('../js/lights.js');
 const { LED_LEVELS } = await import('../js/webInterface.js');
 
 const pad = (x, y) => launchpad.pads[y * 8 + x];
@@ -50,6 +51,20 @@ test('an instant fade stays at full brightness for its whole duration', () => {
     run([300]);
     assert.equal(isLit(1, 0), false);
 });
+
+for (const [name, brightness] of [['stay_red', 'full'], ['stay_dim_red', 'low']]) {
+    test(`"${name}" keeps the pressed pad at ${brightness} brightness for its duration, even once released`, () => {
+        triggerAnimation(name, 4, 2, 1);
+        releaseAnimation(name, 4, 2);
+        for (const t of [0, 500, 999]) {
+            run([t]);
+            assert.equal(level(4, 2), LED_LEVELS[brightness], `at ${t} ms`);
+        }
+        assert.equal(fader.activeFades.size, 1, 'only that pad');
+        run([1000]);
+        assert.equal(isLit(4, 2), false);
+    });
+}
 
 test('a multi-colour fade shows one colour per third', () => {
     const config = { sequence: [{ color: 'red', level: 'full' }, { color: 'amber', level: 'medium' }, { color: 'green', level: 'low' }] };
@@ -100,4 +115,26 @@ test('a fade shorter than a frame is drawn at once, so it is seen for at least o
     assert.equal(isLit(5, 0), true);
     fader.add([5, 0], 'off', 0, 'instant');
     assert.equal(isLit(5, 0), false, '"off" still clears the pad at once');
+});
+
+test('hold_random lights only the pressed pad until release, in a colour that changes at every press', t => {
+    const added = t.mock.method(fader, 'add');
+    const shown = [];
+    for (let press = 0; press < 300; press++) {
+        triggerAnimation('hold_random', 5, 3);
+        run([press * 10000, press * 10000 + 5000]);
+        assert.equal(level(5, 3), LED_LEVELS.full);
+        assert.equal(fader.activeFades.size, 1, 'only that pad');
+        shown.push(pad(5, 3).style['--led-color']);
+        releaseAnimation('hold_random', 5, 3);
+        run([press * 10000 + 5050]);
+        assert.equal(isLit(5, 3), false);
+    }
+    const colors = added.mock.calls.map(call => call.arguments[1]).filter(color => color !== 'off');
+    const differs = list => list.every((color, i) => color !== list[i - 1]);
+    assert.ok(differs(colors), 'a new colour every time');
+    assert.equal(new Set(colors).size, 9, 'every colour comes up');
+    // The virtual Launchpad is a red/green one here: blue, cyan and green all look green.
+    assert.equal(new Set(shown).size, 5);
+    assert.ok(differs(shown), 'the change shows on a red/green Launchpad too');
 });
