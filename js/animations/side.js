@@ -9,7 +9,7 @@
  */
 
 import { fader, activeAnimations } from '../animationEngine.js';
-import { PrecomputedAnimation, createMomentaryHold } from '../animationClasses.js';
+import { PrecomputedAnimation, createHeldAnimation, createMomentaryHold } from '../animationClasses.js';
 import { getLightElement } from '../webInterface.js';
 import {
     AUTOMAP_BUTTONS_Y, BOTTOM_BUTTONS_Y, LAUNCHPAD_COLS, LEFT_BUTTONS_X, SCENE_BUTTONS_X, SIDE_BUTTON_POSITIONS
@@ -293,33 +293,13 @@ const builtLight = (colorName, build) => ({
     type: 'fixed'
 });
 
-/** A light looping while its pad is held: each pad has its own. */
-function loopLight(colorName, options) {
-    const running = new Map(); // "x,y" -> LoopAnimation
-    const stop = key => {
-        running.get(key)?.stop();
-        running.delete(key);
-    };
-    return {
-        on: (x, y) => {
-            const key = `${x},${y}`;
-            stop(key);
-            const loop = new LoopAnimation(colorName, options);
-            running.set(key, loop);
-            activeAnimations.add(loop);
-        },
-        off: (x, y) => stop(`${x},${y}`),
-        type: 'momentary'
-    };
-}
-
 export function register(animations, colors) {
     colors.forEach(colorName => {
         Object.entries(HOLDS).forEach(([name, positions]) => {
             animations[`${name}_${colorName}`] = createMomentaryHold(colorName, () => positions);
         });
         Object.entries(LOOPS).forEach(([name, options]) => {
-            animations[`${name}_${colorName}`] = loopLight(colorName, options);
+            animations[`${name}_${colorName}`] = createHeldAnimation(() => new LoopAnimation(colorName, options));
         });
         Object.entries(SWEEPS).forEach(([name, { steps, build }]) => {
             animations[`${name}_${colorName}`] = builtLight(colorName, dur => build(steps(), dur));

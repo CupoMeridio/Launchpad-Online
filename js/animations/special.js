@@ -5,12 +5,15 @@
  * EQ spectrums, matrix rain, strobe bursts, snakes, fireworks, and momentary holds.
  */
 
-import { activeAnimations } from '../animationEngine.js';
+import { fader, activeAnimations } from '../animationEngine.js';
+import { getLightElement } from '../webInterface.js';
+import { SIDE_BUTTON_POSITIONS } from '../constants.js';
 import {
     PrecomputedAnimation,
     buildRealEqEvents,
     MatrixRainAnimation,
     StrobeBurstAnimation,
+    createHeldAnimation,
     createMomentaryHold,
     pickRandom
 } from '../animationClasses.js';
@@ -248,6 +251,43 @@ const STATIC_HOLD_SHAPES = {
     stripes_h_hold: GRID.filter(([, y]) => y % 2 === 0)
 };
 
+/** Ms each spark stays lit: as soon as it goes off, the next one lights. */
+const SPARK_MS = 42;
+
+/** The pressed pad stays lit while single sparks light at random, on the grid and on the buttons around it. */
+class SparkleAnimation {
+    constructor(colorName, x, y) {
+        this.colorName = colorName;
+        this.pad = [x, y];
+        // Only the buttons of the Launchpad on screen take part, so no spark is lost.
+        this.places = [...GRID, ...SIDE_BUTTON_POSITIONS]
+            .filter(p => (p[0] !== x || p[1] !== y) && getLightElement(p[0], p[1]));
+        this.spark = null;
+        this.startTime = performance.now();
+        this.step = -1;
+        this.stopped = false;
+        fader.add(this.pad, colorName, 999999, 'instant');
+    }
+
+    update(now) {
+        if (this.stopped) return true;
+        const current = Math.floor((now - this.startTime) / SPARK_MS);
+        if (current > this.step) {
+            this.step = current;
+            if (this.spark) fader.add(this.spark, 'off', 0, 'instant'); // it may have a frame left
+            this.spark = pickRandom(this.places.filter(p => p !== this.spark));
+            fader.add(this.spark, this.colorName, SPARK_MS, 'instant');
+        }
+        return false;
+    }
+
+    stop() {
+        if (this.stopped) return;
+        this.stopped = true;
+        [this.pad, this.spark].forEach(p => p && fader.add(p, 'off', 0, 'instant'));
+    }
+}
+
 const HEART_POINTS = [
     [1, 0], [2, 0], [5, 0], [6, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [7, 1],
     [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [7, 2], [0, 3], [1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [6, 3], [7, 3],
@@ -382,6 +422,11 @@ export function register(animations, colors) {
         Object.entries(STATIC_HOLD_SHAPES).forEach(([name, points]) => {
             animations[`${name}_${colorName}`] = createMomentaryHold(colorName, () => points);
         });
+    });
+
+    // SPARKLE HOLD: random sparks while the pad is held
+    colors.forEach(colorName => {
+        animations[`sparkle_hold_${colorName}`] = createHeldAnimation((x, y) => new SparkleAnimation(colorName, x, y));
     });
 
     // FIREWORK and HEARTS in every colour (e.g. firework_blue, heart_fill_pink).

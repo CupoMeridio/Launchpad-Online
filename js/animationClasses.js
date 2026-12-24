@@ -4,7 +4,7 @@
  * Contains various animation logic classes.
  */
 
-import { fader } from './animationEngine.js';
+import { fader, activeAnimations } from './animationEngine.js';
 import { alphabetCoords, numberCoords, symbolCoords } from './animationData.js';
 
 /**
@@ -453,6 +453,29 @@ export function createMomentaryHold(colorName, getPoints) {
     return {
         on: (x, y) => getPoints(x, y).forEach(p => fader.add(p, colorName, 999999, 'instant')),
         off: (x, y) => getPoints(x, y).forEach(p => fader.add(p, 'off', 0, 'instant')),
+        type: 'momentary'
+    };
+}
+
+/**
+ * A light that plays an endless animation as long as its pad is held: each pad has its own.
+ * @param {(x: number, y: number) => { update: (now: number) => boolean, stop: () => void }} create
+ */
+export function createHeldAnimation(create) {
+    const running = new Map(); // "x,y" -> animation
+    const stop = key => {
+        running.get(key)?.stop();
+        running.delete(key);
+    };
+    return {
+        on: (x, y) => {
+            const key = `${x},${y}`;
+            stop(key);
+            const animation = create(x, y);
+            running.set(key, animation);
+            activeAnimations.add(animation);
+        },
+        off: (x, y) => stop(`${x},${y}`),
         type: 'momentary'
     };
 }

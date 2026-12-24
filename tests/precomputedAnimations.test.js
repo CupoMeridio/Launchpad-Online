@@ -12,7 +12,7 @@ let clock = 0;
 globalThis.performance = { now: () => clock };
 
 const { fader, activeAnimations, scheduler } = await import('../js/animationEngine.js');
-const { triggerAnimation, animations } = await import('../js/lights.js');
+const { triggerAnimation, releaseAnimation, animations } = await import('../js/lights.js');
 const { PrecomputedAnimation } = await import('../js/animationClasses.js');
 const { buildHalfCrossEvents, buildMirrorEvents, buildCenterSquareEvents, buildCenterPulseEvents } = await import('../js/animations/geometric.js');
 const { buildHeldRunEvents } = await import('../js/animations/directional.js');
@@ -315,4 +315,32 @@ test('the four held quadrants cover the grid without overlapping, and go off on 
         assert.deepEqual(litPads(), [], `${corner} released`);
     });
     assert.equal(new Set(covered).size, 64);
+});
+
+test('sparkle_hold keeps the pressed pad lit with one random spark at a time, until release', t => {
+    const added = t.mock.method(fader, 'add');
+    triggerAnimation('sparkle_hold_amber', 2, 5);
+    const sparks = [];
+    for (let time = 0; time <= 60000; time += 16) {
+        tick(time);
+        const lit = litPads();
+        assert.ok(lit.includes(42), 'the pressed pad never goes off');
+        assert.ok(lit.length <= 2, 'one spark at most');
+    }
+    added.mock.calls.slice(1).forEach(({ arguments: [p, color] }) => {
+        if (color === 'amber') sparks.push(p.join());
+    });
+    assert.ok(sparks.length > 1200, `${sparks.length} sparks in a minute`);
+    assert.ok(sparks.every((p, i) => p !== sparks[i - 1]), 'never twice in a row in the same place');
+    const places = new Set(sparks);
+    assert.equal(places.has('2,5'), false);
+    assert.equal([...places].filter(p => p.split(',').every(n => n >= 0 && n < 8)).length, 63, 'the whole grid');
+
+    const count = added.mock.callCount();
+    tick(clock + 600000); // hidden tab
+    assert.equal(added.mock.callCount(), count + 2, 'the last spark goes off, a new one lights: the missed sparks are not replayed');
+    releaseAnimation('sparkle_hold_amber', 2, 5);
+    tick(clock + 1); // at once, also the spark just lit
+    assert.deepEqual(litPads(), []);
+    assert.equal(activeAnimations.size, 0);
 });

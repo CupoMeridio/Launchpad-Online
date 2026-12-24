@@ -168,6 +168,7 @@ Sostituire `{char}` con la lettera, `{digit}` con il numero, o `{symbol}` con il
 | `half_down_hold_{color}` | Accende la metà inferiore della griglia. |
 | `half_left_hold_{color}` | Accende la metà sinistra della griglia. |
 | `half_right_hold_{color}` | Accende la metà destra della griglia. |
+| `sparkle_hold_{color}` | Il tasto premuto resta acceso mentre singole luci scintillano in punti casuali, anche sui tasti laterali. |
 | `quadrant_top_left_hold_{color}` | Accende il quarto 4x4 in alto a sinistra. |
 | `quadrant_top_right_hold_{color}` | Accende il quarto 4x4 in alto a destra. |
 | `quadrant_bottom_left_hold_{color}` | Accende il quarto 4x4 in basso a sinistra. |

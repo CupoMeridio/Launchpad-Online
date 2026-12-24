@@ -123,6 +123,26 @@ test('loops go round while held, survive a pause, and each pad has its own', (t)
     assert.deepEqual(lit(), []);
 });
 
+test('pressing a pad again without a release restarts its held light, it does not add a second one', (t) => {
+    t.after(stopAllLights);
+    for (const name of ['side_dot_loop_clockwise_red', 'sparkle_hold_red']) {
+        triggerAnimation(name, 3, 3);
+        triggerAnimation(name, 3, 3);
+        for (const anim of activeAnimations) if (anim.update(clock)) activeAnimations.delete(anim);
+        assert.equal(activeAnimations.size, 1, name);
+        releaseAnimation(name, 3, 3);
+        for (const anim of activeAnimations) if (anim.update(clock)) activeAnimations.delete(anim);
+        assert.equal(activeAnimations.size, 0, name);
+    }
+});
+
+test('the sparks of sparkle_hold also reach every button around the grid', (t) => {
+    t.after(stopAllLights);
+    const keys = new Set(record('sparkle_hold_red', 60).flatMap(state => state.split(' ')));
+    releaseAnimation('sparkle_hold_red', 3, 3);
+    assert.deepEqual([...topRow, ...rightColumn].filter(key => !keys.has(key)), []);
+});
+
 test('the cross lights the buttons in line with the pad, the ripple spreads from them', () => {
     triggerAnimation('side_cross_red', 2, 5, 1);
     for (const anim of activeAnimations) if (anim.update(clock)) activeAnimations.delete(anim);
