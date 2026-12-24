@@ -27,16 +27,22 @@ Queste animazioni vengono eseguite una volta quando il tasto viene premuto. Sost
 | `implode_{color}` | Contrazione a quadrato dai bordi verso il punto di pressione. |
 | `cross_{color}` | Croce che si espande dal punto di pressione. |
 | `cross_reverse_{color}` | Croce che si contrae verso il punto di pressione. |
+| `cross_short_{color}` | Piccola croce rapida: il tasto premuto, poi i quattro vicini, poi i quattro dopo, anche quelli laterali. |
+| `cross_short_neon` | Come sopra, in tre colori: azzurro, rosa e giallo. |
 | `half_cross_{color}` | Due luci partono dal pad, una lungo la riga e una lungo la colonna, verso il bordo più lontano. |
 | `flash_cross_{color}` | Il tasto premuto lampeggia di bianco e, a metà, i quattro tasti vicini lampeggiano nel colore scelto, anche quelli laterali. |
 | `mirror_{color}` | Il pad premuto e il suo specchio, sopra o sotto, restano accesi per tutta la durata. |
 | `center_square_{color}` | Il quadrato 4x4 al centro della griglia resta acceso per tutta la durata. |
-| `center_pulse_{color}` | Il quadrato 4x4 al centro della griglia pulsa, un battito al secondo. |
+| `corner_{top,bottom}_{left,right}_{color}` | Un quadratino 2x2 va dal centro della griglia a un angolo e lì resta acceso fino alla fine. |
 | `rings_{color}` | Cerchi che partono dal centro della griglia uno dopo l'altro; con una durata maggiore sono di più, non più lenti. |
 | `wave_{color}` | Onda circolare che si espande dal punto di pressione. |
 | `wave_reverse_{color}` | Onda circolare che si contrae verso il punto di pressione. |
 | `wave_center_{color}` | Onda circolare che si espande dal centro della griglia. |
 | `wave_center_reverse_{color}` | Onda circolare che si contrae verso il centro. |
+| `square_wave_{color}` | Un quadrato si allarga dal centro della griglia ai bordi. |
+| `square_wave_reverse_{color}` | Un quadrato si chiude dai bordi al centro della griglia, con una scia che sfuma. |
+| `square_frame_{2x2,4x4,6x6,8x8}_{color}` | Una cornice quadrata al centro della griglia si accende e poi sfuma; 8x8 è il bordo. |
+| `double_sweep_{color}` | Due luci con la scia percorrono la griglia riga per riga: una scende nella metà sinistra, l'altra sale nella destra. |
 | `rotate_cw_{color}` | Rotazione oraria (parte da sinistra). |
 | `rotate_ccw_{color}` | Rotazione antioraria (parte da sinistra). |
 | `rotate_cw_right_{color}` | Rotazione oraria partendo da destra. |
@@ -172,6 +178,8 @@ Sostituire `{char}` con la lettera, `{digit}` con il numero, o `{symbol}` con il
 | `square_hold_{color}` | Visualizza un quadrato 3x3 centrato sul tasto. |
 | `row_hold_{color}` | Accende l'intera riga del tasto finché è premuto. |
 | `col_hold_{color}` | Accende l'intera colonna del tasto finché è premuto. |
+| `row_blink_hold_{color}` | L'intera riga del tasto lampeggia velocissima, come uno strobo, finché è premuto. |
+| `col_blink_hold_{color}` | Come sopra, con la colonna del tasto. |
 | `grid_hold_{color}` | Accende l'intera griglia finché il tasto è premuto. |
 | `border_hold_{color}` | Accende solo la cornice esterna finché il tasto è premuto. |
 | `checkerboard_hold_{color}` | Visualizza una scacchiera statica finché il tasto è premuto. |

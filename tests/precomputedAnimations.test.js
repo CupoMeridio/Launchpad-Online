@@ -14,9 +14,9 @@ globalThis.performance = { now: () => clock };
 const { fader, activeAnimations, scheduler } = await import('../js/animationEngine.js');
 const { triggerAnimation, releaseAnimation, animations } = await import('../js/lights.js');
 const { PrecomputedAnimation } = await import('../js/animationClasses.js');
-const { buildHalfCrossEvents, buildFlashCrossEvents, buildRingsEvents, buildMirrorEvents, buildCenterSquareEvents, buildCenterPulseEvents } = await import('../js/animations/geometric.js');
+const { buildDoubleSweepEvents, buildSquareWaveEvents, buildSquareWaveReverseEvents, buildCornerEvents, buildShortCrossEvents, buildHalfCrossEvents, buildFlashCrossEvents, buildRingsEvents, buildMirrorEvents, buildCenterSquareEvents } = await import('../js/animations/geometric.js');
 const { buildHeldRunEvents, buildRowFillEvents } = await import('../js/animations/directional.js');
-const { webColorMap, LED_LEVELS } = await import('../js/webInterface.js');
+const { webColorMap } = await import('../js/webInterface.js');
 
 /** Advances the animation loop to time `t`, in the same order as lights.js. */
 function tick(t) {
@@ -126,6 +126,79 @@ test('the half cross is in the library and lights the pads at full brightness', 
     triggerAnimation('half_cross_red', 7, 0, 0.9);
     const seen = play(350);
     assert.deepEqual([...seen.keys()].sort((a, b) => a - b), [4, 5, 6, 7, 15, 23, 31]);
+});
+
+test('a square wave grows from the centre, or closes from the border with a trail', () => {
+    // level of each ring, seen on one pad per ring: centre, second, third, border
+    const rings = (events, ms) => [3, 2, 1, 0].map(x => {
+        const event = events.find(({ p, time, dur }) => p.join() === `${x},3` && time <= ms && time + dur > ms);
+        return event ? (event.level ?? 'full')[0] : '-';
+    }).join('');
+    const out = buildSquareWaveEvents(500);
+    assert.deepEqual([50, 150, 250, 350, 450, 500].map(ms => rings(out, ms)), ['f---', 'ff--', '-ff-', '--ff', '---f', '----']);
+    const back = buildSquareWaveReverseEvents(800);
+    assert.deepEqual([50, 150, 250, 350, 450, 550, 650, 750, 800].map(ms => rings(back, ms)),
+        ['---f', '--fm', '-fml', 'fmll', 'mlll', 'lll-', 'll--', 'l---', '----']);
+    assert.equal(litAt(out, 50), '3,3 3,4 4,3 4,4');
+    assert.equal(litAt(out, 450).split(' ').length, 28, 'the border');
+    assert.equal(new Set(back.map(({ p }) => p.join())).size, 64);
+    activeAnimations.clear();
+    triggerAnimation('square_wave_red', 6, 1, 0.5);
+    triggerAnimation('square_wave_reverse_red', 6, 1, 0.8);
+    const [grow, close] = [...activeAnimations].map(({ events }) => events);
+    assert.deepEqual([litAt(grow, 50), rings(close, 350)], ['3,3 3,4 4,3 4,4', 'fmll'], 'wherever the pressed pad is');
+    activeAnimations.clear();
+});
+
+test('a square frame lights up and gets dimmer', () => {
+    const sizes = { '2x2': [4, 3], '4x4': [12, 2], '6x6': [20, 1], '8x8': [28, 0] };
+    for (const [size, [count, edge]] of Object.entries(sizes)) {
+        activeAnimations.clear();
+        triggerAnimation(`square_frame_${size}_red`, 6, 1, 0.3);
+        const [{ events }] = activeAnimations;
+        for (const [ms, level] of [[50, 'full'], [150, 'medium'], [250, 'low']]) {
+            const lit = events.filter(({ time, dur }) => time <= ms && time + dur > ms);
+            assert.equal(lit.length, count);
+            assert.ok(lit.every(({ p: [x, y], level: seen }) => seen === level && (Math.min(x, y, 7 - x, 7 - y) === edge)));
+        }
+        assert.equal(litAt(events, 300), '');
+    }
+    activeAnimations.clear();
+});
+
+test('a double sweep runs down the left half and up the right half, with a trail', () => {
+    const events = buildDoubleSweepEvents(930);
+    const head = ms => events.filter(({ time }) => time <= ms + 0.01).slice(-2).map(({ p }) => p.join()).join(' ');
+    assert.deepEqual([10, 30, 70, 90, 630].map(head), ['4,7 3,0', '5,7 2,0', '7,7 0,0', '4,6 3,1', '7,0 0,7']);
+    assert.equal(new Set(events.map(({ p }) => p.join())).size, 64);
+    assert.equal(litAt(events, 400).split(' ').length, 30, 'the trail');
+    assert.equal(Math.round(Math.max(...events.map(({ time, dur }) => time + dur))), 930, 'fits the duration');
+    activeAnimations.clear();
+    triggerAnimation('double_sweep_blue', 6, 1, 0.93);
+    assert.equal(litAt([...activeAnimations][0].events, 5), '4,7');
+    activeAnimations.clear();
+});
+
+test('a square goes from the centre to its corner and stays there', () => {
+    const at = (name, ms) => { activeAnimations.clear(); triggerAnimation(`corner_${name}_red`, 5, 5, 1); return litAt([...activeAnimations].at(-1).events, ms); };
+    assert.deepEqual([10, 40, 60, 990, 1000].map(ms => at('top_left', ms)), ['2,3 3,2 3,3', '1,2 2,1 2,2', '0,0 0,1 1,0 1,1', '0,0 0,1 1,0 1,1', '']);
+    assert.deepEqual(['top_right', 'bottom_left', 'bottom_right'].map(name => at(name, 10)), ['4,2 4,3 5,3', '2,4 3,4 3,5', '4,4 4,5 5,4']);
+    assert.deepEqual(['top_right', 'bottom_left', 'bottom_right'].map(name => at(name, 500)), ['6,0 6,1 7,0 7,1', '0,6 0,7 1,6 1,7', '6,6 6,7 7,6 7,7']);
+    assert.equal(litAt(buildCornerEvents([0, 0], 60), 40), '0,0 0,1 1,0 1,1', 'a short one is faster');
+});
+
+test('a short cross leaves the pad in three moves, two of them lit at a time', () => {
+    const at = (x, y, ms) => litAt(buildShortCrossEvents(x, y, 100), ms);
+    const near = '2,4 3,3 3,5 4,4';
+    const far = '1,4 3,2 3,6 5,4';
+    const together = (...lists) => lists.join(' ').split(' ').sort().join(' ');
+    assert.deepEqual([10, 30, 60, 80, 100].map(ms => at(3, 4, ms)), ['3,4', together('3,4', near), together(near, far), far, '']);
+    assert.equal(at(7, 0, 80), '5,0 7,2', 'two buttons away there is nothing outside the grid');
+    assert.equal(at(7, 1, 80), '5,1 7,-1 7,3');
+    const colors = buildShortCrossEvents(3, 4, 100, ['cyan', 'pink', 'yellow']).map(({ color }) => color);
+    assert.deepEqual(colors, ['cyan', ...Array(4).fill('pink'), ...Array(4).fill('yellow')]);
+    triggerAnimation('cross_short_neon', 3, 4);
+    assert.deepEqual([...activeAnimations].at(-1).events.map(({ color }) => color), colors, 'the neon one has its own colours');
 });
 
 test('a flash cross flashes the pad white, and its neighbours in the middle third', () => {
@@ -347,26 +420,6 @@ test('center square lights the middle 4x4 for the whole duration, whatever pad i
     assert.equal(buildCenterSquareEvents(800).every(event => event.time === 0 && event.dur === 800), true);
 });
 
-test('center pulse dims and brightens once per second, without ever going dark', () => {
-    triggerAnimation('center_pulse_red', 0, 0, 1.5);
-    const levels = [];
-    for (let t = 0; t < 1500; t += 10) {
-        tick(t);
-        assert.deepEqual(litPads(), CENTRE_PADS, `at ${t} ms`);
-        const level = Number(launchpad.pads[18].style['--led-level']);
-        if (level !== levels.at(-1)?.[1]) levels.push([t, level]);
-    }
-    const { full, medium, low } = LED_LEVELS;
-    assert.deepEqual(levels, [[0, full], [350, medium], [500, low], [850, medium], [1000, full], [1350, medium]]);
-    tick(1500);
-    assert.equal(fader.activeFades.size, 0);
-});
-
-test('a center pulse shorter than a second is one quicker beat', () => {
-    const starts = [...new Set(buildCenterPulseEvents(200).map(event => event.time))];
-    assert.deepEqual(starts, [0, 70, 100, 170]);
-});
-
 test('every colour sequence light starts with the first colour of its name and reaches the last', () => {
     const names = Object.keys(animations).filter(name => animations[name].category === 'multicolor');
     assert.ok(names.length >= 20, `${names.length} lights`);
@@ -402,6 +455,32 @@ test('the four held quadrants cover the grid without overlapping, and go off on 
         assert.deepEqual(litPads(), [], `${corner} released`);
     });
     assert.equal(new Set(covered).size, 64);
+});
+
+test('row_blink_hold and col_blink_hold blink the line of the pad until release', () => {
+    const lines = { row_blink_hold_red: [40, 41, 42, 43, 44, 45, 46, 47], col_blink_hold_red: [2, 10, 18, 26, 34, 42, 50, 58] };
+    for (const [name, line] of Object.entries(lines)) {
+        triggerAnimation(name, 2, 5);
+        const start = clock;
+        const seen = [];
+        for (let time = 1; time <= 200; time += 1) {
+            tick(start + time);
+            const lit = litPads();
+            assert.ok(lit.length === 0 || lit.join() === line.join(), 'the whole line, or nothing');
+            seen.push(lit.length > 0);
+        }
+        const flashes = seen.filter((on, i) => on && !seen[i - 1]).length;
+        assert.equal(flashes, 3, 'one every 67 ms');
+        assert.ok(seen.filter(Boolean).length < 80, 'dark most of the time');
+        tick(start + 202);
+        assert.equal(litPads().length, 8);
+        releaseAnimation(name, 2, 5);
+        tick(clock + 1);
+        assert.deepEqual(litPads(), [], 'off at once, also in the middle of a flash');
+        tick(clock + 300);
+        assert.deepEqual(litPads(), []);
+        assert.equal(activeAnimations.size, 0);
+    }
 });
 
 test('sparkle_hold keeps the pressed pad lit with one random spark at a time, until release', t => {

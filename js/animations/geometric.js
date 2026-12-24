@@ -5,7 +5,7 @@
  * and momentary shape holds.
  */
 
-import { activeAnimations } from '../animationEngine.js';
+import { activeAnimations, fader } from '../animationEngine.js';
 import { isLightPosition } from '../constants.js';
 import {
     PrecomputedAnimation,
@@ -13,6 +13,7 @@ import {
     buildCrossEvents,
     buildReverseCrossEvents,
     buildWaveEvents,
+    createHeldAnimation,
     createMomentaryHold
 } from '../animationClasses.js';
 
@@ -60,22 +61,49 @@ export function buildCenterSquareEvents(dur = 500) {
     return CENTER_SQUARE.map(p => ({ p, time: 0, dur, mode: 'instant' }));
 }
 
-/** Ms of one beat of the pulsing square, and when each brightness level starts within it (0-1). */
-const PULSE_BEAT_MS = 1000;
-const PULSE_LEVELS = [[0, 'full'], [0.35, 'medium'], [0.5, 'low'], [0.85, 'medium']];
+/** The four square rings around the centre of the grid, from the 2x2 in the middle to the border. */
+const SQUARE_RINGS = [0, 1, 2, 3].map(ring => Array.from({ length: 64 }, (_, i) => [i % 8, i >> 3])
+    .filter(([x, y]) => Math.max(Math.abs(x - 3.5), Math.abs(y - 3.5)) - 0.5 === ring));
 
-/** The square in the middle of the grid dims and brightens again, once per beat; a shorter duration has one quicker beat. */
-export function buildCenterPulseEvents(dur = PULSE_BEAT_MS) {
-    const beat = Math.min(PULSE_BEAT_MS, dur);
-    const events = [];
-    for (let start = 0; start < dur; start += beat) {
-        PULSE_LEVELS.forEach(([at, level]) => {
-            const time = start + at * beat;
-            // Each level lasts to the end: the next one takes over, with no gap between them.
-            if (time < dur) CENTER_SQUARE.forEach(p => events.push({ p, time, dur: dur - time, mode: 'steady', level }));
-        });
-    }
-    return events;
+/** A square grows from the centre of the grid to the border, two rings at a time. */
+export function buildSquareWaveEvents(dur = 500) {
+    const step = dur / 5;
+    return SQUARE_RINGS.flatMap((pads, i) => pads.map(p => ({ p, time: i * step, dur: step * 2, mode: 'instant' })));
+}
+
+/** A square closes from the border to the centre of the grid; every ring leaves a trail that gets dimmer. */
+export function buildSquareWaveReverseEvents(dur = 500) {
+    const step = dur / 8;
+    return [...SQUARE_RINGS].reverse().flatMap((pads, i) => pads.flatMap(p => [
+        { p, time: i * step, dur: step, mode: 'instant', level: 'full' },
+        { p, time: (i + 1) * step, dur: step, mode: 'instant', level: 'medium' },
+        { p, time: (i + 2) * step, dur: step * 3, mode: 'instant', level: 'low' }
+    ]));
+}
+
+/**
+ * A square frame lights up, then gets dimmer in three equal steps.
+ * @param {Array<[number, number]>} pads - One of SQUARE_RINGS.
+ * @param {number} [dur=300]
+ */
+export function buildSquareFrameEvents(pads, dur = 300) {
+    const step = dur / 3;
+    return ['full', 'medium', 'low'].flatMap((level, i) =>
+        pads.map(p => ({ p, time: i * step, dur: step, mode: 'instant', level })));
+}
+
+/** Steps a light of the double sweep stays on: its trail. The two lights move in turn, one pad each step. */
+const SWEEP_TRAIL_STEPS = 30;
+
+/** Two lights with a trail run over the grid row by row: one goes down the left half, the other up the right half. */
+export function buildDoubleSweepEvents(dur = 900) {
+    const step = dur / (63 + SWEEP_TRAIL_STEPS);
+    return Array.from({ length: 64 }, (_, i) => {
+        const column = (i >> 1) % 4;
+        const row = i >> 3;
+        const p = i % 2 === 0 ? [4 + column, 7 - row] : [3 - column, row];
+        return { p, time: i * step, dur: step * SWEEP_TRAIL_STEPS, mode: 'instant' };
+    });
 }
 
 /** Rings: ms of one step, steps a ring takes to cross the grid, and steps between one ring and the next. */
@@ -155,6 +183,52 @@ function buildFlowEvents({ delayOf, maxDelay, round, stepMs, fade }, dur = 2000)
     return events;
 }
 
+/** The corners of the grid, as [x, y] of the pad in it. */
+const CORNERS = { top_left: [0, 0], top_right: [7, 0], bottom_left: [0, 7], bottom_right: [7, 7] };
+/** Ms a square spends on each of the two stops before its corner, unless a short duration needs it faster. */
+const CORNER_STEP_MS = 27;
+
+/**
+ * A 2x2 square leaves the centre for a corner and stays there until the end;
+ * on the way the pad pointing at the corner is off.
+ * @param {[number, number]} corner - One of CORNERS.
+ * @param {number} [dur=500]
+ */
+export function buildCornerEvents([cornerX, cornerY], dur = 500) {
+    const step = Math.min(CORNER_STEP_MS, dur / 4);
+    return [2, 1, 0].flatMap((fromCorner, i) => {
+        const time = i * step;
+        const lastStop = fromCorner === 0;
+        return [[0, 0], [1, 0], [0, 1], [1, 1]].filter(([dx, dy]) => lastStop || dx + dy > 0).map(([dx, dy]) => ({
+            p: [Math.abs(cornerX - fromCorner - dx), Math.abs(cornerY - fromCorner - dy)],
+            time,
+            dur: lastStop ? dur - time : step,
+            mode: 'instant'
+        }));
+    });
+}
+
+/** The buttons `distance` away from (x, y) along its row and column, also those around the grid. */
+const crossArms = (x, y, distance) => [[x + distance, y], [x - distance, y], [x, y + distance], [x, y - distance]]
+    .filter(p => isLightPosition(...p));
+
+/** The colours of a neon short cross: the pad, the buttons next to it, the ones after. */
+const NEON = ['cyan', 'pink', 'yellow'];
+
+/**
+ * Short cross: the pad, then the buttons next to it, then the ones after them,
+ * also those around the grid. Each stays lit for two of the four steps.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} [dur=110]
+ * @param {string[]} [colors] - One per distance from the pad (default: the animation's own).
+ */
+export function buildShortCrossEvents(x, y, dur = 110, colors = []) {
+    const step = dur / 4;
+    return [[[x, y]], crossArms(x, y, 1), crossArms(x, y, 2)].flatMap((buttons, i) =>
+        buttons.map(p => ({ p, time: i * step, dur: step * 2, mode: 'instant', color: colors[i] })));
+}
+
 /** Steps a half cross lasts: seven moves to cross the grid, plus the two steps a pad stays lit. */
 const HALF_CROSS_STEPS = 9;
 
@@ -187,21 +261,28 @@ export function buildHalfCrossEvents(x, y, dur) {
  * @returns {Array<{ p: [number, number], time: number, dur: number, mode: string, color?: string }>}
  */
 export function buildFlashCrossEvents(x, y, dur = 100) {
-    const arms = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].filter(p => isLightPosition(...p));
     return [
         { p: [x, y], time: 0, dur, mode: 'instant', color: 'white' },
-        ...arms.map(p => ({ p, time: dur / 3, dur: dur / 3, mode: 'instant' }))
+        ...crossArms(x, y, 1).map(p => ({ p, time: dur / 3, dur: dur / 3, mode: 'instant' }))
     ];
 }
 
 /** Lights registered directly from their events: `build(x, y, dur)`. */
 const EVENT_BUILDERS = {
     half_cross: buildHalfCrossEvents,
+    cross_short: buildShortCrossEvents,
     flash_cross: buildFlashCrossEvents,
     mirror: buildMirrorEvents,
     center_square: (_x, _y, dur) => buildCenterSquareEvents(dur),
-    center_pulse: (_x, _y, dur) => buildCenterPulseEvents(dur),
-    rings: (_x, _y, dur) => buildRingsEvents(dur)
+    rings: (_x, _y, dur) => buildRingsEvents(dur),
+    double_sweep: (_x, _y, dur) => buildDoubleSweepEvents(dur),
+    square_wave: (_x, _y, dur) => buildSquareWaveEvents(dur),
+    square_wave_reverse: (_x, _y, dur) => buildSquareWaveReverseEvents(dur),
+    // square_frame_2x2 in the middle, then 4x4, 6x6 and 8x8 around it
+    ...Object.fromEntries(SQUARE_RINGS.map((pads, i) =>
+        [`square_frame_${2 * i + 2}x${2 * i + 2}`, (_x, _y, dur) => buildSquareFrameEvents(pads, dur)])),
+    ...Object.fromEntries(Object.entries(CORNERS).map(([name, corner]) =>
+        [`corner_${name}`, (_x, _y, dur) => buildCornerEvents(corner, dur)]))
 };
 
 const ROTATE_DIRECTIONS = {
@@ -295,6 +376,37 @@ const GEOMETRIC_HOLD_GENERATORS = {
     }
 };
 
+/** Fast blink of the held lines: ms from one flash to the next, and ms a flash lasts. */
+const BLINK_MS = 67;
+const BLINK_ON_MS = 22;
+
+/** Some pads blink together, fast like a strobe, until stopped. */
+class BlinkAnimation {
+    constructor(colorName, points) {
+        this.colorName = colorName;
+        this.points = points;
+        this.startTime = performance.now();
+        this.step = -1;
+        this.stopped = false;
+    }
+
+    update(now) {
+        if (this.stopped) return true;
+        const current = Math.floor((now - this.startTime) / BLINK_MS);
+        if (current > this.step) {
+            this.step = current;
+            this.points.forEach(p => fader.add(p, this.colorName, BLINK_ON_MS, 'instant'));
+        }
+        return false;
+    }
+
+    stop() {
+        if (this.stopped) return;
+        this.stopped = true;
+        this.points.forEach(p => fader.add(p, 'off', 0, 'instant'));
+    }
+}
+
 export function register(animations, colors) {
     Object.entries(FLOWS).forEach(([name, flow]) => {
         animations[name] = {
@@ -305,6 +417,14 @@ export function register(animations, colors) {
             swatchColors: [...new Set(RAINBOW)]
         };
     });
+
+    animations['cross_short_neon'] = {
+        on: (x, y, duration) => {
+            activeAnimations.add(new PrecomputedAnimation(null, duration, dur => buildShortCrossEvents(x, y, dur, NEON)));
+        },
+        type: 'fixed',
+        swatchColors: NEON
+    };
 
     colors.forEach(colorName => {
         // EXPLODE: Outward square expansion
@@ -356,7 +476,7 @@ export function register(animations, colors) {
             type: 'fixed'
         };
 
-        // Half cross, mirror, center square, center pulse
+        // Lights registered directly from their events
         Object.entries(EVENT_BUILDERS).forEach(([name, build]) => {
             animations[`${name}_${colorName}`] = {
                 on: (x, y, duration) => {
@@ -369,6 +489,12 @@ export function register(animations, colors) {
         // Momentary shape holds: cross_hold, x_hold, square_hold, row_hold, col_hold
         Object.entries(GEOMETRIC_HOLD_GENERATORS).forEach(([name, getPoints]) => {
             animations[`${name}_${colorName}`] = createMomentaryHold(colorName, getPoints);
+        });
+
+        // The same row and column, blinking
+        ['row', 'col'].forEach(line => {
+            const getPoints = GEOMETRIC_HOLD_GENERATORS[`${line}_hold`];
+            animations[`${line}_blink_hold_${colorName}`] = createHeldAnimation((x, y) => new BlinkAnimation(colorName, getPoints(x, y)));
         });
 
         // WAVE: Expanding circle/diamond
