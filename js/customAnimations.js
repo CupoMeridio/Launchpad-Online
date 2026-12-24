@@ -51,7 +51,7 @@ class CustomAnimationPlayback {
             this.cursor = 0;
         }
         while (this.cursor < this.events.length && elapsed >= this.events[this.cursor].time) {
-            this.trigger(this.events[this.cursor]);
+            this.trigger(this.events[this.cursor], now);
             this.cursor++;
         }
         // Finished only once the whole duration has elapsed, so a restart during the
@@ -61,9 +61,9 @@ class CustomAnimationPlayback {
         return finished;
     }
 
-    trigger(event) {
+    trigger(event, now) {
         // Scheduled start, not "now": a late tick must not shift the rest of the animation.
-        fader.add(event.p, event.color, event.dur, 'steady', { level: event.level, start: this.startTime + event.time });
+        fader.add(event.p, event.color, event.dur, 'steady', { level: event.level, start: this.startTime + event.time, now });
         this.litPads.set(padKey(...event.p), event.p);
     }
 

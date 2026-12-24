@@ -67,6 +67,20 @@ test('a once animation plays its frames at natural speed, then turns everything 
     assert.equal(activeAnimations.size, 0, 'the playback ends');
 });
 
+test('a frame about to end when its tick comes still lights, even if the clock is already past it', () => {
+    const frames = [[0, RED], [1, GREEN_LOW], [2, RED]].map(([x, cell]) => ({ duration: 15, pads: { [`${x},0`]: cell } }));
+    setCustomAnimations('project', [{ ...TWO_FRAMES, frames }]);
+    triggerAnimation('custom:two', 0, 0);
+
+    clock = 31; // the tick is for 29 ms, but its work runs 2 ms later: frame 2 ends at 30
+    fader.update(29);
+    for (const anim of activeAnimations) anim.update(29);
+    assert.deepEqual([0, 1, 2].map(x => isLit(x, 0)), [false, true, false]);
+
+    tick(40);
+    assert.deepEqual([0, 1, 2].map(x => isLit(x, 0)), [false, false, true], 'and goes off at the next tick');
+});
+
 test('a requested duration stretches the animation, keeping proportions', () => {
     setCustomAnimations('project', [TWO_FRAMES]);
     triggerAnimation('custom:two', 0, 0, 1); // 1 s instead of 200 ms

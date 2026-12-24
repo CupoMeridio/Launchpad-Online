@@ -122,8 +122,10 @@ class FadeSystem {
      * @param {string} colorName - Color name key.
      * @param {number} duration - Total duration in ms.
      * @param {string} mode - 'standard', 'instant', 'multi' or 'steady'.
-     * @param {object|null} [config] - 'multi': { sequence }; 'steady': { level, start? }, where
-     *   `start` is the scheduled start time (defaults to now), so late ticks do not delay frames.
+     * @param {object|null} [config] - 'multi': { sequence }; 'steady': { level, start?, now? }, where
+     *   `start` is the scheduled start time (defaults to now), so late ticks do not delay frames, and
+     *   `now` the time of the tick that chose the light: by the clock, a few ms ahead, a light
+     *   shorter than a tick could be over already, and the pad would stay dark until the next one.
      */
     add(p, colorName, duration, mode = 'standard', config = null) {
         const key = `${p[0]},${p[1]}`;
@@ -147,7 +149,7 @@ class FadeSystem {
         // snake step synced to a short sample) would otherwise be over before the
         // next update ever draws it; and a steady frame (custom animations) that
         // replaces one ending in the same tick must not leave the pad dark.
-        this._updateFade(key, state, performance.now() - state.start);
+        this._updateFade(key, state, (config?.now ?? performance.now()) - state.start);
     }
 
     update(now) {
