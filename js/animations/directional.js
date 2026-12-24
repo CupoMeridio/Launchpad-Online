@@ -217,7 +217,39 @@ export function buildHeldRunEvents(lines, dur = 600, held = 1) {
     });
 }
 
+/** Ms between two pads of a row fill, unless a short duration needs it faster. */
+const ROW_FILL_STEP_MS = 15;
+/** The colours a rainbow row fill goes through; the last one stays. */
+const ROW_FILL_RAINBOW = ['red', 'orange', 'yellow', 'green', 'blue'];
+
+/**
+ * The row of pad (x, y) fills from the pad outwards and stays lit until the end.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} [dur=600] - Fill and final pause together, in ms.
+ * @param {string[]} [colors] - Colours each pad goes through, one per step (default: the animation's own).
+ * @returns {Array<{ p: [number, number], time: number, dur: number, mode: string, color?: string }>}
+ */
+export function buildRowFillEvents(x, y, dur = 600, colors = [undefined]) {
+    const stepDelay = Math.min(ROW_FILL_STEP_MS, dur / (8 + colors.length));
+    return row(y).flatMap(p => colors.map((color, i) => {
+        const time = (Math.abs(p[0] - x) + i) * stepDelay;
+        // Each colour lasts to the end: the next one takes over, with no gap between them.
+        return { p, time, dur: dur - time, mode: 'instant', color };
+    }));
+}
+
+/** The row fill of one colour or, without `colorName`, of the `colors` given. */
+const rowFill = (colorName, colors) => ({
+    on: (x, y, duration) => {
+        activeAnimations.add(new PrecomputedAnimation(colorName, duration, dur => buildRowFillEvents(x, y, dur, colors)));
+    },
+    type: 'fixed'
+});
+
 export function register(animations, colors) {
+    animations['row_fill_rainbow'] = { ...rowFill(null, ROW_FILL_RAINBOW), swatchColors: ROW_FILL_RAINBOW };
+
     colors.forEach(colorName => {
         // Rain animations (down, up, left, right)
         Object.entries(RAIN_VECTORS).forEach(([name, [dx, dy]]) => {
@@ -256,6 +288,9 @@ export function register(animations, colors) {
                 };
             });
         });
+
+        // The pressed row, filled from the pad
+        animations[`row_fill_${colorName}`] = rowFill(colorName);
 
         // Bounce animation
         animations[`bounce_${colorName}`] = {

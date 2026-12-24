@@ -14,8 +14,8 @@ globalThis.performance = { now: () => clock };
 const { fader, activeAnimations, scheduler } = await import('../js/animationEngine.js');
 const { triggerAnimation, releaseAnimation, animations } = await import('../js/lights.js');
 const { PrecomputedAnimation } = await import('../js/animationClasses.js');
-const { buildHalfCrossEvents, buildMirrorEvents, buildCenterSquareEvents, buildCenterPulseEvents } = await import('../js/animations/geometric.js');
-const { buildHeldRunEvents } = await import('../js/animations/directional.js');
+const { buildHalfCrossEvents, buildFlashCrossEvents, buildRingsEvents, buildMirrorEvents, buildCenterSquareEvents, buildCenterPulseEvents } = await import('../js/animations/geometric.js');
+const { buildHeldRunEvents, buildRowFillEvents } = await import('../js/animations/directional.js');
 const { webColorMap, LED_LEVELS } = await import('../js/webInterface.js');
 
 /** Advances the animation loop to time `t`, in the same order as lights.js. */
@@ -128,6 +128,67 @@ test('the half cross is in the library and lights the pads at full brightness', 
     assert.deepEqual([...seen.keys()].sort((a, b) => a - b), [4, 5, 6, 7, 15, 23, 31]);
 });
 
+test('a flash cross flashes the pad white, and its neighbours in the middle third', () => {
+    triggerAnimation('flash_cross_red', 2, 5, 0.09);
+    const seenAt = [0, 25, 35, 55, 65, 85, 95].map(ms => { tick(ms); return litNow(); });
+    const cross = '1,5 2,4 2,5 2,6 3,5';
+    assert.deepEqual(seenAt, ['2,5', '2,5', cross, cross, '2,5', '2,5', '']);
+
+    triggerAnimation('flash_cross_red', 2, 5);
+    const colors = play(clock + 60);
+    assert.equal(colors.get(42), webColorMap.amber.baseColor, 'white, on this red and green Launchpad');
+    assert.equal(colors.get(41), webColorMap.red.baseColor);
+});
+
+test('on the edges a flash cross also reaches the buttons around the grid', () => {
+    const arms = (x, y) => buildFlashCrossEvents(x, y).slice(1).map(({ p }) => p.join()).sort();
+    assert.deepEqual(arms(7, 0), ['6,0', '7,-1', '7,1', '8,0']);
+    assert.deepEqual(arms(0, 7), ['-1,7', '0,6', '0,8', '1,7']);
+});
+
+test('rings leave the centre one after the other, until the last one has crossed the grid', () => {
+    const at = (dur, ms) => buildRingsEvents(dur).filter(({ time, dur: d }) => time <= ms && time + d > ms).map(({ p }) => p.join());
+    const centre = ['3,3', '4,3', '3,4', '4,4'];
+    assert.deepEqual(at(420, 30), centre);
+    assert.deepEqual(at(420, 390), ['0,0', '7,0', '0,7', '7,7'], 'a single ring ends in the corners');
+    assert.deepEqual(at(420, 210).filter(p => centre.includes(p)), [], '420 ms: no second ring');
+    assert.deepEqual(at(600, 210).filter(p => centre.includes(p)), centre, '600 ms: a second one after three steps');
+    assert.equal(at(600, 210).length, 4 + 16);
+    for (const dur of [100, 420, 1990, 2500]) {
+        assert.ok(Math.abs(Math.max(...buildRingsEvents(dur).map(({ time, dur: d }) => time + d)) - dur) < 1e-6, 'it lasts the given duration');
+        assert.equal(at(dur, dur * 0.999).length, 4, 'and ends with the corners');
+    }
+});
+
+/** What one pad shows from its first light on, as "color level" step by step. */
+const padStory = (events, x, y) => events.filter(({ p }) => p[0] === x && p[1] === y).sort((a, b) => a.time - b.time);
+
+test('rainbow rings flow from the centre, with more rounds when they last longer', () => {
+    const flow = dur => { triggerAnimation('rings_rainbow', 0, 0, dur / 1000); return [...activeAnimations].at(-1).events; };
+    const events = flow(1200); // 20 steps: 6 to the corners, 2 rounds of 7 colours
+    assert.deepEqual(padStory(events, 3, 3).map(({ color }) => color).slice(0, 8), ['red', 'orange', 'yellow', 'green', 'green', 'blue', 'blue', 'red']);
+    assert.equal(padStory(events, 3, 3).length, 14);
+    assert.equal(padStory(events, 0, 7)[0].time, 360);
+    assert.equal(padStory(flow(2040), 3, 3).length, 28);
+    for (const { time, dur } of padStory(events, 7, 7)) assert.ok(Math.abs(time + dur - 1200) < 1e-6, 'every colour lasts until the next, the last one to the end');
+});
+
+test('fading rainbow rings spend a third of the time at each brightness', () => {
+    triggerAnimation('rings_rainbow_fade', 0, 0, 3.96); // 132 steps
+    const levels = padStory([...activeAnimations].at(-1).events, 4, 4).map(({ level }) => level);
+    assert.deepEqual(['full', 'medium', 'low'].map(level => levels.filter(l => l === level).length), [42, 42, 42]);
+    assert.deepEqual([levels[0], levels[41], levels[42], levels.at(-1)], ['full', 'full', 'medium', 'low']);
+});
+
+test('the diagonal rainbow enters from two facing edges and leaves from the other corners', () => {
+    triggerAnimation('diagonal_rainbow', 0, 0, 2.28); // 38 steps: one round of 28
+    const { events } = [...activeAnimations].at(-1);
+    const startOf = (x, y) => Math.round(padStory(events, x, y)[0].time / 60);
+    assert.deepEqual([[0, 4], [7, 3], [0, 7], [3, 4], [3, 7], [0, 3], [0, 0], [7, 7]].map(p => startOf(...p)), [0, 0, 3, 3, 6, 7, 10, 10]);
+    assert.deepEqual(padStory(events, 0, 0).slice(0, 5).map(({ color, level }) => `${color} ${level}`),
+        ['red full', 'red medium', 'red low', 'red medium', 'orange full']);
+});
+
 /** The pads a light has lit at `ms` from its start, as "x,y x,y". */
 const litAt = (events, ms) => events
     .filter(({ time, dur }) => time <= ms && time + dur > ms).map(({ p }) => p.join()).sort().join(' ');
@@ -191,6 +252,32 @@ test('a diagonal runner leaves its last four pads lit; a line with gaps skips th
     assert.equal(litAt(events, 0), '');
     assert.equal(litAt(events, 25), '1,0');
     assert.equal(litAt(events, 999), '3,0');
+});
+
+test('a row fill lights the row from the pad outwards and keeps it lit until the end', () => {
+    const events = buildRowFillEvents(2, 5, 1000);
+    assert.equal(litAt(events, 0), '2,5');
+    assert.equal(litAt(events, 15), '1,5 2,5 3,5');
+    assert.equal(litAt(events, 45), '0,5 1,5 2,5 3,5 4,5 5,5');
+    assert.equal(litAt(events, 999).split(' ').length, 8);
+    assert.equal(litAt(events, 1000), '');
+    assert.equal(litAt(buildRowFillEvents(0, 0, 90), 89).split(' ').length, 8, 'a short one is faster');
+});
+
+test('a rainbow row fill goes from red to blue, and stays blue', () => {
+    triggerAnimation('row_fill_rainbow', 0, 0, 2);
+    const colorsOf = () => litPads().map(index => launchpad.pads[index].style['--led-color']);
+    tick(1);
+    assert.deepEqual(colorsOf(), [webColorMap.red.baseColor]);
+    tick(46);
+    assert.deepEqual(colorsOf(), ['green', 'yellow', 'orange', 'red'].map(name => webColorMap[name].baseColor));
+    play(200);
+    assert.equal(animations.row_fill_rainbow.swatchColors.at(-1), 'blue'); // shown as green on this red and green Launchpad
+    assert.deepEqual(colorsOf(), Array(8).fill(webColorMap.green.baseColor));
+    tick(1990);
+    assert.equal(litPads().length, 8);
+    tick(2030);
+    assert.deepEqual(litPads(), []);
 });
 
 test('a triangle sweep crosses its triangle and leaves the far side lit', () => {

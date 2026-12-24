@@ -17,7 +17,7 @@ const { setDeviceProfile, getLpColor } = await import('../js/physicalInterface.j
 const { createDeviceProfile } = await import('../js/midi-profiles/ProfileRegistry.js');
 const { isLightPosition } = await import('../js/constants.js');
 const {
-    buildRunEvents, buildFillEvents, buildMeterEvents, buildChaseEvents, buildBreatheEvents,
+    buildRunEvents, buildOpenEvents, buildFillEvents, buildMeterEvents, buildChaseEvents, buildBreatheEvents,
     buildPingPongEvents, buildEqualizerEvents, buildRainbowEvents
 } = await import('../js/animations/side.js');
 
@@ -101,6 +101,20 @@ test('strip, fill and meter: how long each button stays lit', () => {
     assert.deepEqual(spans(buildRunEvents(steps, 600, 3, 'standard')), [[0, 300], [100, 400], [200, 500], [300, 600]]);
     assert.deepEqual(spans(buildFillEvents(steps, 800)), [[0, 400], [100, 500], [200, 600], [300, 700]], 'off in the same order');
     assert.deepEqual(spans(buildMeterEvents(steps, 800)), [[0, 800], [100, 700], [200, 600], [300, 500]], 'off backwards');
+});
+
+test('a side opens from its middle behind a white light, and closes the other way', () => {
+    const at = (events, x, step) => {
+        const now = events.filter(({ p, time, dur }) => p.join() === `${x},-1` && time <= step * 100 + 50 && time + dur > step * 100 + 50);
+        const { color = 'own', level } = now.sort((a, b) => a.time - b.time).at(-1) ?? {};
+        return level ? `${color} ${level}` : 'off';
+    };
+    const story = (closing, x) => Array.from({ length: 8 }, (_, step) => at(buildOpenEvents(700, closing), x, step));
+    const lights = ['white full', 'own full', 'own medium', 'own low'];
+    assert.deepEqual(story(false, 3), [...lights, 'off', 'off', 'off', 'off']);
+    assert.deepEqual(story(false, 7), ['off', 'off', 'off', ...lights, 'off']);
+    assert.deepEqual(story(true, 0), story(false, 3));
+    assert.deepEqual(story(true, 4), story(false, 7));
 });
 
 const pairs = events => events.map(({ p, time }) => `${p}@${time}`);

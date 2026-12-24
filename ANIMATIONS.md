@@ -28,9 +28,11 @@ Queste animazioni vengono eseguite una volta quando il tasto viene premuto. Sost
 | `cross_{color}` | Croce che si espande dal punto di pressione. |
 | `cross_reverse_{color}` | Croce che si contrae verso il punto di pressione. |
 | `half_cross_{color}` | Due luci partono dal pad, una lungo la riga e una lungo la colonna, verso il bordo più lontano. |
+| `flash_cross_{color}` | Il tasto premuto lampeggia di bianco e, a metà, i quattro tasti vicini lampeggiano nel colore scelto, anche quelli laterali. |
 | `mirror_{color}` | Il pad premuto e il suo specchio, sopra o sotto, restano accesi per tutta la durata. |
 | `center_square_{color}` | Il quadrato 4x4 al centro della griglia resta acceso per tutta la durata. |
 | `center_pulse_{color}` | Il quadrato 4x4 al centro della griglia pulsa, un battito al secondo. |
+| `rings_{color}` | Cerchi che partono dal centro della griglia uno dopo l'altro; con una durata maggiore sono di più, non più lenti. |
 | `wave_{color}` | Onda circolare che si espande dal punto di pressione. |
 | `wave_reverse_{color}` | Onda circolare che si contrae verso il punto di pressione. |
 | `wave_center_{color}` | Onda circolare che si espande dal centro della griglia. |
@@ -88,6 +90,8 @@ Queste animazioni vengono eseguite una volta quando il tasto viene premuto. Sost
 | `curtain_v_{color}` | Come sopra, con due colonne. |
 | `triangle_sweep_top_{color}` | Una colonna attraversa da sinistra a destra il triangolo in alto; il lato d'arrivo resta acceso. |
 | `triangle_sweep_bottom_{color}` | Come sopra, nel triangolo in basso. |
+| `row_fill_{color}` | La riga del tasto si riempie partendo dal tasto e resta accesa fino alla fine. |
+| `row_fill_rainbow` | Come sopra, ma ogni pad passa da rosso ad arancione, giallo e verde, e resta blu. |
 | `edge_runners_{h,v}_reverse_{color}`, `diagonal_runner_{down,up}_reverse_{color}`, `triangle_sweep_{top,bottom}_reverse_{color}` | Le luci corrono nel verso contrario. |
 | `beam_{lato o angolo}_reverse_{color}`, `beam_fill_{lato o angolo}_reverse_{color}`, `curtain_{h,v}_reverse_{color}` | Dal centro della griglia verso il bordo. |
 | `spiral_{color}` | Spirale che riempie la griglia verso l'interno. |
@@ -125,6 +129,14 @@ Sequenze disponibili: `red_to_green`, `green_to_red`.
 | `rain_up_multi_{seq}` | Singola goccia multicolore che sale verticalmente. |
 | `rain_left_multi_{seq}` | Singola goccia multicolore verso sinistra sulla riga. |
 | `rain_right_multi_{seq}` | Singola goccia multicolore verso destra sulla riga. |
+
+Arcobaleni (nomi senza sequenza); con una durata maggiore i colori fanno più giri, non più lenti:
+
+| Stringa JSON | Descrizione |
+|--------------|-------------|
+| `rings_rainbow` | Cerchi arcobaleno che escono in continuazione dal centro. |
+| `rings_rainbow_fade` | Come sopra, più veloci e sempre meno luminosi. |
+| `diagonal_rainbow` | Strisce arcobaleno diagonali che attraversano la griglia. |
 
 ---
 
@@ -207,6 +219,8 @@ Sostituire `{verso}` con `clockwise` (orario) o `counterclockwise` (antiorario).
 | `side_split_{color}` | Due luci partono da metà giro e vanno verso le estremità. |
 | `side_cross_{color}` | Si accendono i tasti in linea con il pad premuto. |
 | `side_ripple_{color}` | Dai tasti in linea con il pad premuto, due luci si allontanano verso le estremità. |
+| `side_open_{color}` | Ogni lato si apre dal centro verso le estremità: davanti una luce bianca, dietro una scia che sfuma. |
+| `side_close_{color}` | Come sopra, dalle estremità verso il centro. |
 | `side_blink_{color}` | Tutti i tasti lampeggiano quattro volte. |
 | `side_ping_pong_{color}` | File e colonne lampeggiano a turno. |
 | `side_breathe_{color}` | Tutti i tasti aumentano di luce, poi si affievoliscono. |

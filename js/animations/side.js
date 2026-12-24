@@ -67,6 +67,27 @@ export function buildRunEvents(steps, dur, length, mode) {
     return steps.flatMap((buttons, i) => buttons.map(p => ({ p, time: i * stepDelay, dur: length * stepDelay, mode })));
 }
 
+/** Steps an opening side takes: four to reach its ends, plus three for the tail to go off. */
+const OPEN_STEPS = 7;
+
+/**
+ * Each side opens from its middle to its ends, or closes: a white light goes
+ * ahead and leaves a tail that dims.
+ * @param {number} dur
+ * @param {boolean} [closing=false]
+ */
+export function buildOpenEvents(dur, closing = false) {
+    const step = dur / OPEN_STEPS;
+    return LINE.flatMap(i => {
+        const fromMiddle = i < 4 ? 3 - i : i - 4;
+        const start = closing ? 3 - fromMiddle : fromMiddle;
+        return [TOP_ROW, RIGHT_COLUMN, BOTTOM_ROW, LEFT_COLUMN].flatMap(side => [
+            { color: 'white', level: 'full' }, { level: 'full' }, { level: 'medium' }, { level: 'low' }
+        // Each light lasts to the end of the tail: the next one takes over, with no gap between them.
+        ].map((light, n) => ({ p: side[i], time: (start + n) * step, dur: (4 - n) * step, mode: 'steady', ...light })));
+    });
+}
+
 /** The steps light up one after the other, then go off in the same order. */
 export function buildFillEvents(steps, dur) {
     const stepDelay = dur / 2 / steps.length;
@@ -276,6 +297,8 @@ const BUILDERS = {
     side_split: dur => buildRunEvents(convergingSteps().reverse(), dur, COMET_LENGTH, 'standard'),
     side_cross: (dur, x, y) => buildRunEvents(rippleSteps(x, y).slice(0, 1), dur, 1, 'standard'),
     side_ripple: (dur, x, y) => buildRunEvents(rippleSteps(x, y), dur, COMET_LENGTH, 'standard'),
+    side_open: dur => buildOpenEvents(dur),
+    side_close: dur => buildOpenEvents(dur, true),
     side_blink: buildBlinkEvents,
     side_ping_pong: buildPingPongEvents,
     side_breathe: buildBreatheEvents,

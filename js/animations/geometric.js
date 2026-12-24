@@ -6,6 +6,7 @@
  */
 
 import { activeAnimations } from '../animationEngine.js';
+import { isLightPosition } from '../constants.js';
 import {
     PrecomputedAnimation,
     maxCornerDistance,
@@ -77,6 +78,83 @@ export function buildCenterPulseEvents(dur = PULSE_BEAT_MS) {
     return events;
 }
 
+/** Rings: ms of one step, steps a ring takes to cross the grid, and steps between one ring and the next. */
+const RING_STEP_MS = 60;
+const RING_STEPS = 7;
+const RING_GAP = 3;
+
+/** Steps from the centre of the grid to a pad, along rows and columns: 0 for the four in the middle, 6 in the corners. */
+const ringOf = (x, y) => Math.abs(x - 3.5) + Math.abs(y - 3.5) - 1;
+
+/** Diamond rings leave the centre one after the other; a longer duration has more rings, not slower ones. */
+export function buildRingsEvents(dur = 2000) {
+    const rings = 1 + Math.max(0, Math.round((dur / RING_STEP_MS - RING_STEPS) / RING_GAP));
+    const step = dur / (RING_STEPS + (rings - 1) * RING_GAP);
+    const events = [];
+    for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+            for (let ring = 0; ring < rings; ring++) {
+                events.push({ p: [x, y], time: (ring * RING_GAP + ringOf(x, y)) * step, dur: step, mode: 'instant' });
+            }
+        }
+    }
+    return events;
+}
+
+/** One round of the rainbow, a colour per step: green and blue last two. */
+const RAINBOW = ['red', 'orange', 'yellow', 'green', 'green', 'blue', 'blue'];
+
+/**
+ * Steps before the rainbow reaches a pad from the two edges facing each other:
+ * down the lower left half of the grid and back up the upper left one; the
+ * right half is the same, upside down.
+ */
+function stripeOf(x, y) {
+    if (x > 3) return stripeOf(7 - x, 7 - y);
+    return y > 3 ? x + y - 4 : 10 - x - y;
+}
+
+/**
+ * The lights the rainbow flows through: the steps before it reaches a pad, the
+ * most they can be, what each pad then goes through again and again, and the
+ * ms of a step. `fade`: a third of the time each at full, medium and low light.
+ */
+const FLOWS = {
+    rings_rainbow: { delayOf: ringOf, maxDelay: 6, round: RAINBOW.map(color => ({ color })), stepMs: 60 },
+    rings_rainbow_fade: { delayOf: ringOf, maxDelay: 6, round: RAINBOW.map(color => ({ color })), stepMs: 30, fade: true },
+    diagonal_rainbow: {
+        delayOf: stripeOf,
+        maxDelay: 10,
+        round: RAINBOW.flatMap(color => ['full', 'medium', 'low', 'medium'].map(level => ({ color, level }))),
+        stepMs: 60
+    }
+};
+
+/** A longer duration has more rounds of colours, not slower ones. */
+function buildFlowEvents({ delayOf, maxDelay, round, stepMs, fade }, dur = 2000) {
+    const rounds = Math.max(1, Math.round((dur / stepMs - maxDelay) / round.length));
+    const steps = rounds * round.length;
+    const step = dur / (steps + maxDelay);
+    const events = [];
+    for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+            const delay = delayOf(x, y);
+            for (let i = 0; i < steps; i++) {
+                const { color, level = 'full' } = round[i % round.length];
+                events.push({
+                    p: [x, y],
+                    time: (delay + i) * step,
+                    dur: (steps - i) * step, // to the end: the next colour takes over, with no gap between them
+                    mode: 'steady',
+                    color,
+                    level: fade ? ['full', 'medium', 'low'][Math.floor(i * 3 / steps)] : level
+                });
+            }
+        }
+    }
+    return events;
+}
+
 /** Steps a half cross lasts: seven moves to cross the grid, plus the two steps a pad stays lit. */
 const HALF_CROSS_STEPS = 9;
 
@@ -103,12 +181,27 @@ export function buildHalfCrossEvents(x, y, dur) {
     return events;
 }
 
+/**
+ * Flash cross: the pressed pad flashes white and, in the middle third, the four
+ * buttons next to it flash too, also those around the grid.
+ * @returns {Array<{ p: [number, number], time: number, dur: number, mode: string, color?: string }>}
+ */
+export function buildFlashCrossEvents(x, y, dur = 100) {
+    const arms = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].filter(p => isLightPosition(...p));
+    return [
+        { p: [x, y], time: 0, dur, mode: 'instant', color: 'white' },
+        ...arms.map(p => ({ p, time: dur / 3, dur: dur / 3, mode: 'instant' }))
+    ];
+}
+
 /** Lights registered directly from their events: `build(x, y, dur)`. */
 const EVENT_BUILDERS = {
     half_cross: buildHalfCrossEvents,
+    flash_cross: buildFlashCrossEvents,
     mirror: buildMirrorEvents,
     center_square: (_x, _y, dur) => buildCenterSquareEvents(dur),
-    center_pulse: (_x, _y, dur) => buildCenterPulseEvents(dur)
+    center_pulse: (_x, _y, dur) => buildCenterPulseEvents(dur),
+    rings: (_x, _y, dur) => buildRingsEvents(dur)
 };
 
 const ROTATE_DIRECTIONS = {
@@ -203,6 +296,16 @@ const GEOMETRIC_HOLD_GENERATORS = {
 };
 
 export function register(animations, colors) {
+    Object.entries(FLOWS).forEach(([name, flow]) => {
+        animations[name] = {
+            on: (_x, _y, duration) => {
+                activeAnimations.add(new PrecomputedAnimation(null, duration, dur => buildFlowEvents(flow, dur)));
+            },
+            type: 'fixed',
+            swatchColors: [...new Set(RAINBOW)]
+        };
+    });
+
     colors.forEach(colorName => {
         // EXPLODE: Outward square expansion
         animations[`explode_${colorName}`] = {
