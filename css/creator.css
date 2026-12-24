@@ -553,7 +553,8 @@
     accent-color: var(--accent-blue);
 }
 
-.creator-manual-light-duration {
+.creator-manual-light-duration,
+#creator-anim-repeats-row {
     display: grid;
     gap: 4px;
 }

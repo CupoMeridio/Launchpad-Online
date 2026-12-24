@@ -231,6 +231,7 @@
     "creator.anim.playback": "Riproduzione",
     "creator.anim.playbackOnce": "Una volta",
     "creator.anim.playbackHold": "Finché tenuto premuto (loop)",
+    "creator.anim.repeats": "Ripetizioni",
     "creator.anim.frames": "Frame",
     "creator.anim.frameIndicator": "Frame {frame} / {total}",
     "creator.anim.addFrame": "Aggiungi frame",

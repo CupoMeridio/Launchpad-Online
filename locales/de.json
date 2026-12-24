@@ -231,6 +231,7 @@
     "creator.anim.playback": "Wiedergabe",
     "creator.anim.playbackOnce": "Einmal abspielen",
     "creator.anim.playbackHold": "Solange gedrückt (Schleife)",
+    "creator.anim.repeats": "Wiederholungen",
     "creator.anim.frames": "Frames",
     "creator.anim.frameIndicator": "Frame {frame} / {total}",
     "creator.anim.addFrame": "Frame hinzufügen",

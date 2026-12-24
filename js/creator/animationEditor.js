@@ -10,7 +10,7 @@
  */
 
 import { ANIMATION_COLORS, ANIMATION_COLOR_TIERS, LAUNCHPAD_COLS, LAUNCHPAD_PADS, SIDE_BUTTON_POSITIONS } from '../constants.js';
-import { MAX_CUSTOM_FRAMES, padKey } from '../customAnimationModel.js';
+import { getNaturalDurationMs, MAX_CUSTOM_FRAMES, padKey } from '../customAnimationModel.js';
 import { previewCustomAnimation } from '../customAnimations.js';
 import { confirmDialog } from '../dialog.js';
 import { getTranslation, translate } from '../i18n.js';
@@ -226,8 +226,8 @@ function renderFrames(animation, frameIndex) {
     setProps('creator-anim-move-left', { disabled: frameIndex === 0 });
     setProps('creator-anim-move-right', { disabled: frameIndex === frames.length - 1 });
 
-    const totalMs = frames.reduce((sum, frame) => sum + frame.duration, 0);
-    setProps('creator-anim-total', { textContent: translate('creator.anim.totalDuration', { seconds: (totalMs / 1000).toFixed(2) }) });
+    const seconds = (getNaturalDurationMs(animation) / 1000).toFixed(2);
+    setProps('creator-anim-total', { textContent: translate('creator.anim.totalDuration', { seconds }) });
 }
 
 function renderBrush() {
@@ -281,6 +281,8 @@ export function renderAnimationEditor() {
 
     setInputValue('creator-anim-name', active.name);
     setProps('creator-anim-playback', { value: active.playback });
+    setProps('creator-anim-repeats-row', { hidden: active.playback !== 'once' });
+    setInputValue('creator-anim-repeats', active.repeats);
     renderFrames(active, creatorSession.getActiveFrameIndex());
     setInputValue('creator-anim-frame-duration', creatorSession.getActiveFrame()?.duration ?? '');
     setProps('creator-anim-paste-frame', { disabled: !creatorSession.hasFrameClipboard() });
@@ -315,6 +317,13 @@ export function initAnimationEditorListeners() {
     listen('creator-anim-move-right', 'click', () => creatorSession.moveActiveFrame(1));
 
     // Invalid values are ignored while typing and reverted when committed.
+    const repeatsInput = document.getElementById('creator-anim-repeats');
+    listen(repeatsInput, 'input', event => creatorSession.setAnimationRepeats(event.target.value));
+    listen(repeatsInput, 'change', () => {
+        if (!creatorSession.setAnimationRepeats(repeatsInput.value)) {
+            repeatsInput.value = creatorSession.getActiveAnimation()?.repeats ?? '';
+        }
+    });
     const durationInput = document.getElementById('creator-anim-frame-duration');
     listen(durationInput, 'input', event => creatorSession.setFrameDuration(event.target.value));
     listen(durationInput, 'change', () => {

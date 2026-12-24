@@ -231,6 +231,7 @@
     "creator.anim.playback": "Playback",
     "creator.anim.playbackOnce": "Play once",
     "creator.anim.playbackHold": "While held (loop)",
+    "creator.anim.repeats": "Repeats",
     "creator.anim.frames": "Frames",
     "creator.anim.frameIndicator": "Frame {frame} / {total}",
     "creator.anim.addFrame": "Add frame",

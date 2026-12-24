@@ -25,6 +25,7 @@ import {
     FRAME_TRANSFORMS,
     copyFramePads,
     isValidFrameDuration,
+    isValidRepeats,
     PLAYBACK_MODES,
     LIGHT_LEVELS
 } from '../customAnimationModel.js';
@@ -153,6 +154,17 @@ export class AnimationEditing extends ProjectEditing {
         const animation = this.getActiveAnimation();
         if (!animation || !PLAYBACK_MODES.includes(playback) || animation.playback === playback) return false;
         animation.playback = playback;
+        this.changes.commit({ type: 'animations', field: 'meta' });
+        return true;
+    }
+
+    /** @param {number|string} count - How many times the active animation plays in a row. */
+    setAnimationRepeats(count) {
+        const animation = this.getActiveAnimation();
+        const value = Number(count);
+        if (!animation || !isValidRepeats(value)) return false;
+        if (animation.repeats === value) return true;
+        animation.repeats = value;
         this.changes.commit({ type: 'animations', field: 'meta' });
         return true;
     }

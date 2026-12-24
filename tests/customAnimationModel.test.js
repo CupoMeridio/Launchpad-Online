@@ -20,6 +20,8 @@ import {
     transformFramePads,
     FRAME_TRANSFORMS,
     getShortestFrameMs,
+    getNaturalDurationMs,
+    MAX_REPEATS,
     getCustomAnimationColors
 } from '../js/customAnimationModel.js';
 
@@ -46,7 +48,7 @@ test('light names and pad keys', () => {
 
 test('new animations start with one empty frame and get unique ids', () => {
     assert.deepEqual(createCustomAnimation({ id: 'anim-1', name: 'Intro' }), {
-        id: 'anim-1', name: 'Intro', playback: 'once', frames: [{ duration: DEFAULT_FRAME_DURATION_MS, pads: {} }]
+        id: 'anim-1', name: 'Intro', playback: 'once', repeats: 1, frames: [{ duration: DEFAULT_FRAME_DURATION_MS, pads: {} }]
     });
     assert.equal(createCustomAnimationId([]), 'anim-1');
     assert.equal(createCustomAnimationId(['anim-1', 'anim-3']), 'anim-2');
@@ -86,6 +88,23 @@ test('compilation emits one event per pad and run of the same colour', () => {
         { p: [1, 0], time: 100, dur: 50, color: 'green', level: 'full' },
         { p: [0, 0], time: 150, dur: 200, color: 'red', level: 'low' }
     ]);
+});
+
+test('repeats play the frames in a row, once per count, only when the animation is not a loop', () => {
+    const animation = { ...createCustomAnimation({ id: 'a' }), repeats: 3 };
+    animation.frames = [{ duration: 100, pads: { '0,0': RED, '1,1': GREEN } }, { duration: 50, pads: { '1,1': GREEN } }];
+    const { events, duration } = compileCustomAnimation(animation);
+    assert.equal(duration, 450);
+    assert.equal(getNaturalDurationMs(animation), 450);
+    assert.deepEqual(events.filter(({ p }) => p[0] === 0).map(({ time, dur }) => [time, dur]), [[0, 100], [150, 100], [300, 100]]);
+    assert.deepEqual(events.filter(({ p }) => p[0] === 1).map(({ time, dur }) => [time, dur]), [[0, 450]], 'a pad that never changes stays lit across the repeats');
+    assert.equal(getShortestFrameMs(animation, 225), 25, 'a target duration is shared among the repeats');
+
+    const loop = { ...animation, playback: 'hold' };
+    assert.equal(compileCustomAnimation(loop).duration, 150);
+    assert.equal(getNaturalDurationMs(loop), 150);
+    assert.deepEqual([undefined, 0, 2.5, '3', MAX_REPEATS + 1, MAX_REPEATS].map(repeats => normalizeCustomAnimation({ id: 'a', repeats }).repeats),
+        [1, 1, 1, 1, 1, MAX_REPEATS]);
 });
 
 test('a single frame compiles to steady lights for its duration; empty frames are pauses', () => {

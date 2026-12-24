@@ -323,6 +323,11 @@ test('custom animations: malformed fields are reported precisely', () => {
         assert.match(validateProject(withCustomAnimation({ frames })).errors.join('\n'), /Frame 1: duration must be between/, String(duration));
     }
 
+    for (const repeats of [0, 1.5, '2', 33]) {
+        assert.match(validateProject(withCustomAnimation({ repeats })).errors.join('\n'), /"repeats" must be a whole number between 1 and 32/, String(repeats));
+    }
+    assert.equal(validateProject(withCustomAnimation({ repeats: 32 })).isValid, true);
+
     const aroundTheGrid = withCustomAnimation({ frames: [{ duration: 100, pads: { '8,0': { color: 'red' }, '0,-1': { color: 'red' }, '-1,3': { color: 'red' }, '7,8': { color: 'red' } } }] });
     assert.equal(validateProject(aroundTheGrid).isValid, true, 'the buttons around the grid are valid keys');
 

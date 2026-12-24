@@ -30,10 +30,12 @@ import {
     PLAYBACK_MODES,
     LIGHT_LEVELS,
     MAX_CUSTOM_FRAMES,
+    MAX_REPEATS,
     MIN_FRAME_DURATION_MS,
     MAX_FRAME_DURATION_MS,
     CUSTOM_ANIMATION_ID_PATTERN,
     isValidFrameDuration,
+    isValidRepeats,
     parsePadKey,
     parseCustomLightName
 } from './customAnimationModel.js';
@@ -314,6 +316,9 @@ function validateCustomAnimation(animation, index, errors) {
     }
     if (!PLAYBACK_MODES.includes(animation.playback)) {
         errors.push(`${label}: "playback" must be one of: ${PLAYBACK_MODES.join(', ')}`);
+    }
+    if (isPresent(animation.repeats) && !isValidRepeats(animation.repeats)) {
+        errors.push(`${label}: "repeats" must be a whole number between 1 and ${MAX_REPEATS}`);
     }
     if (!Array.isArray(animation.frames) || animation.frames.length === 0 || animation.frames.length > MAX_CUSTOM_FRAMES) {
         errors.push(`${label}: must have between 1 and ${MAX_CUSTOM_FRAMES} frames`);

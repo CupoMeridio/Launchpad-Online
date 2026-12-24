@@ -231,6 +231,7 @@
     "creator.anim.playback": "Lecture",
     "creator.anim.playbackOnce": "Une fois",
     "creator.anim.playbackHold": "Tant que maintenu (boucle)",
+    "creator.anim.repeats": "Répétitions",
     "creator.anim.frames": "Images",
     "creator.anim.frameIndicator": "Image {frame} / {total}",
     "creator.anim.addFrame": "Ajouter une image",

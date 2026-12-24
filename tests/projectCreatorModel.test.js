@@ -519,6 +519,7 @@ test('custom animations survive a zip round trip and stay referenced by their pa
         id: 'anim-1',
         name: 'Chase',
         playback: 'hold',
+        repeats: 4,
         frames: [
             { duration: 80, pads: { '0,0': { color: 'red', level: 'full' } } },
             { duration: 120, pads: { '1,0': { color: 'green', level: 'low' } } }

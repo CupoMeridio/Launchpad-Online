@@ -231,6 +231,7 @@
     "creator.anim.playback": "Reproducción",
     "creator.anim.playbackOnce": "Una vez",
     "creator.anim.playbackHold": "Mientras se mantiene (bucle)",
+    "creator.anim.repeats": "Repeticiones",
     "creator.anim.frames": "Fotogramas",
     "creator.anim.frameIndicator": "Fotograma {frame} / {total}",
     "creator.anim.addFrame": "Añadir fotograma",

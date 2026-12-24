@@ -10,6 +10,7 @@
  *   animation = {
  *     id, name,
  *     playback: 'once' | 'hold',   // once: plays for a duration; hold: loops while the pad is held
+ *     repeats,                     // 'once' only: how many times the frames play in a row
  *     frames: [ { duration: <ms>, pads: { "x,y": { color, level } } } ]
  *   }
  *
@@ -27,6 +28,8 @@ const CUSTOM_LIGHT_PREFIX = 'custom:';
 export const PLAYBACK_MODES = Object.freeze(['once', 'hold']);
 export const LIGHT_LEVELS = Object.freeze(['full', 'medium', 'low']);
 export const MAX_CUSTOM_FRAMES = 256;
+/** Enough for a whole song section, few enough to compile at once. */
+export const MAX_REPEATS = 32;
 export const MIN_FRAME_DURATION_MS = 10;
 export const MAX_FRAME_DURATION_MS = 10000;
 export const DEFAULT_FRAME_DURATION_MS = 100;
@@ -102,7 +105,7 @@ export function createCustomAnimationId(existingIds) {
  * @returns {object} An animation with one empty frame.
  */
 export function createCustomAnimation({ id, name = '', playback = 'once' }) {
-    return { id, name, playback, frames: [createFrame()] };
+    return { id, name, playback, repeats: 1, frames: [createFrame()] };
 }
 
 function normalizeCell(cell) {
@@ -134,6 +137,7 @@ export function normalizeCustomAnimation(raw) {
         id: String(raw?.id ?? ''),
         name: typeof raw?.name === 'string' ? raw.name : '',
         playback: PLAYBACK_MODES.includes(raw?.playback) ? raw.playback : 'once',
+        repeats: isValidRepeats(raw?.repeats) ? raw.repeats : 1,
         frames
     };
 }
@@ -159,6 +163,14 @@ export function normalizeCustomAnimations(list) {
  * @property {string} level - 'full' | 'medium' | 'low'.
  */
 
+/** How many times the frames play in a row (while held they loop anyway). */
+const playCount = animation => (animation.playback === 'once' ? animation.repeats ?? 1 : 1);
+
+/** @returns {number} How long the animation lasts at its natural speed, repeats included, in ms. */
+export function getNaturalDurationMs(animation) {
+    return animation.frames.reduce((sum, frame) => sum + frame.duration, 0) * playCount(animation);
+}
+
 const sameCell = (a, b) => a.color === b.color && a.level === b.level;
 
 /**
@@ -178,7 +190,8 @@ export function compileCustomAnimation(animation) {
     };
 
     let time = 0;
-    for (const frame of animation.frames) {
+    const frames = Array.from({ length: playCount(animation) }, () => animation.frames).flat();
+    for (const frame of frames) {
         for (const key of [...open.keys()]) {
             const next = frame.pads[key];
             if (!next || !sameCell(next, open.get(key).cell)) close(key, time);
@@ -231,6 +244,11 @@ export function usesRgbOnlyColors(animation) {
 /** @returns {boolean} True if `ms` is an allowed frame duration. */
 export function isValidFrameDuration(ms) {
     return Number.isFinite(ms) && ms >= MIN_FRAME_DURATION_MS && ms <= MAX_FRAME_DURATION_MS;
+}
+
+/** @returns {boolean} True if `count` is an allowed number of repeats. */
+export function isValidRepeats(count) {
+    return Number.isInteger(count) && count >= 1 && count <= MAX_REPEATS;
 }
 
 /** @returns {object} A deep copy of a frame's pads (e.g. for the frame clipboard). */
@@ -409,7 +427,7 @@ export const MIN_VISIBLE_FRAME_MS = 34;
  * @returns {number} Milliseconds.
  */
 export function getShortestFrameMs(animation, targetMs) {
-    const natural = animation.frames.reduce((sum, frame) => sum + frame.duration, 0);
+    const natural = getNaturalDurationMs(animation);
     const factor = targetMs > 0 && natural > 0 ? targetMs / natural : 1;
     return Math.min(...animation.frames.map(frame => frame.duration)) * factor;
 }
