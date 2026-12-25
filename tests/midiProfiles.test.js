@@ -128,6 +128,12 @@ test('LaunchpadRGB maps programmer layout and 127-color palette accurately', asy
     assert.deepEqual(profile.parseMessage([0x90, 18, 127]), { x: 7, y: 7, pressed: true }); // Bottom-right
     assert.deepEqual(profile.parseMessage([0x90, 89, 127]), { x: 8, y: 0, pressed: true }); // Top Scene button
     assert.deepEqual(profile.parseMessage([0x90, 19, 0]), { x: 8, y: 7, pressed: false }); // Bottom Scene release
+    // The Mini Mk3 sends its scene buttons as CC 89 (top) to 19 (bottom), not as notes
+    assert.deepEqual(profile.parseMessage([0xB0, 89, 127]), { x: 8, y: 0, pressed: true }); // Top Scene button (CC)
+    assert.deepEqual(profile.parseMessage([0xB0, 29, 127]), { x: 8, y: 6, pressed: true });
+    assert.deepEqual(profile.parseMessage([0xB0, 19, 0]), { x: 8, y: 7, pressed: false }); // Bottom Scene release (CC)
+    assert.equal(profile.parseMessage([0xB0, 9, 127]), null);
+    assert.equal(profile.parseMessage([0xB0, 99, 127]), null); // Logo, not a scene button
     // Mini Mk3 in Programmer Mode uses CC 91-98 for top row
     assert.deepEqual(profile.parseMessage([0xB0, 91, 127]), { x: 0, y: -1, pressed: true }); // Top Automap 0
 
