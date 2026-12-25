@@ -119,6 +119,7 @@ export class LaunchpadRGB extends DeviceProfile {
     /**
      * Parses incoming MIDI message:
      * - Note On / Off in Programmer Mode (notes 11-88 grid, 19-89 scene)
+     * - CC 19-89 for the scene buttons of the Mini Mk3, X and Pro
      * - CC 91-98 (Pro, Mini Mk3, X) or CC 104-111 (Mk2) for top Automap buttons
      *
      * @param {Uint8Array|number[]} msg
@@ -133,9 +134,23 @@ export class LaunchpadRGB extends DeviceProfile {
             return this.parseNote(data1, status === 0x90 && data2 > 0);
         }
         if (status === 0xB0) {
-            return this.parseLeftColumnControl(data1, data2 > 0) ?? this.parseTopRowControl(data1, data2 > 0);
+            return this.parseLeftColumnControl(data1, data2 > 0)
+                ?? this.parseTopRowControl(data1, data2 > 0)
+                ?? this.parseSceneControl(data1, data2 > 0);
         }
         return null;
+    }
+
+    /**
+     * Scene buttons sent as CCs. The Mini Mk3, X and Pro report the right column
+     * as CC 89 (top) to 19 (bottom), not as notes; the numbers are the same, so
+     * the position is read the same way.
+     * @param {number} cc
+     * @param {boolean} pressed
+     * @returns {{ x: number, y: number, pressed: boolean }|null}
+     */
+    parseSceneControl(cc, pressed) {
+        return cc % 10 === 9 ? this.parseNote(cc, pressed) : null;
     }
 
     /**
