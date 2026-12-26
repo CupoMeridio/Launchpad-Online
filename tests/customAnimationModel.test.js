@@ -13,7 +13,6 @@ import {
     scaleCompiledEvents,
     usesRgbOnlyColors,
     MIN_FRAME_DURATION_MS,
-    MAX_FRAME_DURATION_MS,
     DEFAULT_FRAME_DURATION_MS,
     setFrameCell,
     floodFillFrame,
@@ -65,8 +64,8 @@ test('normalization fills defaults and drops invalid cells', () => {
     });
     assert.equal(animation.playback, 'once');
     assert.equal(animation.name, '');
-    assert.equal(animation.frames[0].duration, MIN_FRAME_DURATION_MS, 'durations are clamped');
-    assert.equal(animation.frames[1].duration, MAX_FRAME_DURATION_MS);
+    assert.equal(animation.frames[0].duration, MIN_FRAME_DURATION_MS, 'too short a duration is raised');
+    assert.equal(animation.frames[1].duration, 999999, 'long ones have no limit');
     assert.deepEqual(animation.frames[0].pads, { '0,0': RED, '2,2': GREEN }, 'level defaults to full; bad keys/colours dropped');
 
     assert.deepEqual(normalizeCustomAnimations(undefined), []);

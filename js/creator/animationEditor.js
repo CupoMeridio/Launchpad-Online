@@ -10,15 +10,16 @@
  */
 
 import { ANIMATION_COLORS, ANIMATION_COLOR_TIERS, LAUNCHPAD_COLS, LAUNCHPAD_PADS, SIDE_BUTTON_POSITIONS } from '../constants.js';
-import { getNaturalDurationMs, MAX_CUSTOM_FRAMES, padKey } from '../customAnimationModel.js';
+import { getNaturalDurationMs, MAX_CUSTOM_FRAMES, MAX_REPEATS, MIN_FRAME_DURATION_MS, padKey } from '../customAnimationModel.js';
 import { previewCustomAnimation } from '../customAnimations.js';
 import { confirmDialog } from '../dialog.js';
 import { getTranslation, translate } from '../i18n.js';
 import { setButtonStatesShown } from '../lights.js';
+import { showNotification } from '../notifications.js';
 import { flushPhysicalColors, getLpColor, setPhysicalColor } from '../physicalInterface.js';
 import { creatorSession } from '../projectCreatorState.js';
 import { getLightElement, setWebColor, webColorMap } from '../webInterface.js';
-import { listen, setProps } from './dom.js';
+import { bindNumberInput, listen, setProps } from './dom.js';
 
 /** True while the current frame is shown on the Launchpad. */
 let canvasPainted = false;
@@ -218,10 +219,7 @@ function renderFrames(animation, frameIndex) {
             return pill;
         }));
     }
-    const atLimit = frames.length >= MAX_CUSTOM_FRAMES;
     setProps('creator-anim-frame-indicator', { textContent: translate('creator.anim.frameIndicator', { frame: frameIndex + 1, total: frames.length }) });
-    setProps('creator-anim-add-frame', { disabled: atLimit });
-    setProps('creator-anim-duplicate-frame', { disabled: atLimit });
     setProps('creator-anim-delete-frame', { disabled: frames.length <= 1 });
     setProps('creator-anim-move-left', { disabled: frameIndex === 0 });
     setProps('creator-anim-move-right', { disabled: frameIndex === frames.length - 1 });
@@ -294,6 +292,12 @@ export function renderAnimationEditor() {
 // Listeners
 // ----------------------------------------------------------------------------
 
+/** @param {boolean} added - False if the animation already has the most frames allowed: says so. */
+function explainFrameLimit(added) {
+    if (added) return;
+    showNotification(translate('creator.anim.maxFramesReached', { max: MAX_CUSTOM_FRAMES }), 'warning', 6000);
+}
+
 export function initAnimationEditorListeners() {
     listen('creator-anim-new', 'click', () => creatorSession.createAnimation());
     listen('creator-anim-delete', 'click', async () => {
@@ -310,26 +314,24 @@ export function initAnimationEditorListeners() {
     listen('creator-anim-name', 'input', event => creatorSession.renameAnimation(event.target.value));
     listen('creator-anim-playback', 'change', event => creatorSession.setAnimationPlayback(event.target.value));
 
-    listen('creator-anim-add-frame', 'click', () => creatorSession.addFrame());
-    listen('creator-anim-duplicate-frame', 'click', () => creatorSession.duplicateActiveFrame());
+    listen('creator-anim-add-frame', 'click', () => explainFrameLimit(creatorSession.addFrame()));
+    listen('creator-anim-duplicate-frame', 'click', () => explainFrameLimit(creatorSession.duplicateActiveFrame()));
     listen('creator-anim-delete-frame', 'click', () => creatorSession.deleteActiveFrame());
     listen('creator-anim-move-left', 'click', () => creatorSession.moveActiveFrame(-1));
     listen('creator-anim-move-right', 'click', () => creatorSession.moveActiveFrame(1));
 
-    // Invalid values are ignored while typing and reverted when committed.
-    const repeatsInput = document.getElementById('creator-anim-repeats');
-    listen(repeatsInput, 'input', event => creatorSession.setAnimationRepeats(event.target.value));
-    listen(repeatsInput, 'change', () => {
-        if (!creatorSession.setAnimationRepeats(repeatsInput.value)) {
-            repeatsInput.value = creatorSession.getActiveAnimation()?.repeats ?? '';
-        }
+    bindNumberInput('creator-anim-repeats', {
+        set: value => creatorSession.setAnimationRepeats(value),
+        target: () => creatorSession.getActiveAnimation(),
+        field: 'repeats',
+        min: 1,
+        max: MAX_REPEATS
     });
-    const durationInput = document.getElementById('creator-anim-frame-duration');
-    listen(durationInput, 'input', event => creatorSession.setFrameDuration(event.target.value));
-    listen(durationInput, 'change', () => {
-        if (!creatorSession.setFrameDuration(durationInput.value)) {
-            durationInput.value = creatorSession.getActiveFrame()?.duration ?? '';
-        }
+    bindNumberInput('creator-anim-frame-duration', {
+        set: value => creatorSession.setFrameDuration(value),
+        target: () => creatorSession.getActiveFrame(),
+        field: 'duration',
+        min: MIN_FRAME_DURATION_MS
     });
 
     listen('creator-anim-copy-frame', 'click', () => creatorSession.copyActiveFrame());

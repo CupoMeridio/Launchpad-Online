@@ -2,6 +2,7 @@
  * Lifecycle of on-screen notifications (js/notifications.js).
  */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { installBrowserStubs } from './helpers/browserStubs.js';
 
@@ -43,4 +44,21 @@ test('unknown types fall back to the info style', () => {
     const toast = container().children[0];
     assert.equal(toast.classList.contains('info'), true);
     assert.equal(toast.classList.contains('warn'), false);
+});
+
+test('each message brings the container back in front of any dialog', () => {
+    const calls = [];
+    const container = globalThis.document.getElementById('notification-container');
+    let open = false;
+    container.matches = selector => selector === ':popover-open' && open;
+    container.showPopover = () => { assert.equal(open, false); open = true; calls.push('show'); };
+    container.hidePopover = () => { open = false; calls.push('hide'); };
+    showNotification('first');
+    showNotification('second');
+    assert.deepEqual(calls, ['show', 'hide', 'show']);
+});
+
+test('the container is a popover, the only thing drawn above an open dialog', () => {
+    const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    assert.match(html, /id="notification-container" popover="manual"/);
 });

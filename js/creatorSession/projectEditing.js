@@ -11,7 +11,6 @@
 
 import {
     DEFAULT_LIGHT_DURATION_SEC,
-    MAX_LIGHT_DURATION_SEC,
     MIN_LIGHT_DURATION_SEC,
     PROJECT_DIFFICULTIES,
     PROJECT_ORIGINS,
@@ -32,7 +31,7 @@ import { CreatorSessionCore } from './core.js';
 const APPEARANCE_ASSET_KEYS = ['background', 'skin', 'icon'];
 
 function isValidLightDuration(value) {
-    return Number.isFinite(value) && value >= MIN_LIGHT_DURATION_SEC && value <= MAX_LIGHT_DURATION_SEC;
+    return Number.isFinite(value) && value >= MIN_LIGHT_DURATION_SEC;
 }
 
 export class ProjectEditing extends CreatorSessionCore {

@@ -232,7 +232,6 @@ export const DEFAULT_VISUALIZER_GRADIENT_DIRECTION = 'vertical';
 export const MAX_PROJECT_PAGES = 8;
 export const DEFAULT_LIGHT_DURATION_SEC = 2.5;
 export const MIN_LIGHT_DURATION_SEC = 0.1;
-export const MAX_LIGHT_DURATION_SEC = 60.0;
 
 // Single source of truth for the LED palette: each color maps to the hardware
 // tier it requires. 'legacy' colors work on every Launchpad, 'rgb' colors need

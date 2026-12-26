@@ -33,6 +33,11 @@ export function showNotification(message, type = 'info', duration = 3000) {
 
     container.appendChild(notification);
 
+    // A popover is drawn above everything, open dialogs included, but only above
+    // those opened before it: showing it again brings it back to the front.
+    if (container.matches?.(':popover-open')) container.hidePopover();
+    container.showPopover?.();
+
     // Trigger the fade-in
     setTimeout(() => notification.classList.add('show'), 10);
 

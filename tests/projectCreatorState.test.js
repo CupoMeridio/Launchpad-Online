@@ -428,7 +428,9 @@ test('animation editor: frame operations keep a sensible selection', () => {
     session.createAnimation('Chase');
 
     assert.equal(session.setFrameDuration(250), true);
-    assert.equal(session.setFrameDuration(1), false, 'out of range');
+    assert.equal(session.setFrameDuration(1), false, 'too short');
+    assert.equal(session.setFrameDuration(120000), true, 'no maximum');
+    session.setFrameDuration(250);
     session.paintPad(0, 0);
     assert.equal(session.duplicateActiveFrame(), true);
     assert.equal(session.getActiveFrameIndex(), 1);

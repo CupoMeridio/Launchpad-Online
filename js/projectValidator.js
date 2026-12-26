@@ -14,7 +14,6 @@ import {
     MAX_PROJECT_PAGES,
     MAX_PAD_STEPS,
     MIN_LIGHT_DURATION_SEC,
-    MAX_LIGHT_DURATION_SEC,
     LAUNCHPAD_ROTATION_MIN,
     LAUNCHPAD_ROTATION_MAX,
     LAUNCHPAD_SIZE_MIN,
@@ -32,7 +31,6 @@ import {
     MAX_CUSTOM_FRAMES,
     MAX_REPEATS,
     MIN_FRAME_DURATION_MS,
-    MAX_FRAME_DURATION_MS,
     CUSTOM_ANIMATION_ID_PATTERN,
     isValidFrameDuration,
     isValidRepeats,
@@ -143,9 +141,9 @@ const PAGE_STEP_FIELDS = [
         fieldName: 'lightDurations',
         entryLabel: 'Light duration',
         stepRule: step => (
-            typeof step === 'number' && Number.isFinite(step) && step >= MIN_LIGHT_DURATION_SEC && step <= MAX_LIGHT_DURATION_SEC
+            typeof step === 'number' && Number.isFinite(step) && step >= MIN_LIGHT_DURATION_SEC
                 ? null
-                : `must be between ${MIN_LIGHT_DURATION_SEC} and ${MAX_LIGHT_DURATION_SEC} seconds`
+                : `must be at least ${MIN_LIGHT_DURATION_SEC} seconds`
         )
     }
 ];
@@ -290,7 +288,7 @@ function validateFrame(frame, label, errors) {
     }
     const duration = frame.duration;
     if (!isValidFrameDuration(duration)) {
-        errors.push(`${label}: duration must be between ${MIN_FRAME_DURATION_MS} and ${MAX_FRAME_DURATION_MS} ms`);
+        errors.push(`${label}: duration must be at least ${MIN_FRAME_DURATION_MS} ms`);
     }
     if (!isPlainObject(frame.pads)) {
         errors.push(`${label}: "pads" must be an object`);

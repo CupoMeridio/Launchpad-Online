@@ -6,10 +6,10 @@
 
 import { audioEngine } from '../audio.js';
 import {
-    DEFAULT_LIGHT_DURATION_SEC,
     LAUNCHPAD_PADS,
     MAX_PAD_STEPS,
-    MAX_PROJECT_PAGES
+    MAX_PROJECT_PAGES,
+    MIN_LIGHT_DURATION_SEC
 } from '../constants.js';
 import { getNaturalDurationMs, getShortestFrameMs, MIN_VISIBLE_FRAME_MS, parseCustomLightName } from '../customAnimationModel.js';
 import { getTranslation, translate } from '../i18n.js';
@@ -19,7 +19,7 @@ import { getActiveDeviceProfile } from '../physicalInterface.js';
 import { checkDraftDeviceConsistency, getPadSteps } from '../projectCreatorModel.js';
 import { creatorSession } from '../projectCreatorState.js';
 import { getPadElement } from '../webInterface.js';
-import { listen, setProps } from './dom.js';
+import { bindNumberInput, listen, setProps } from './dom.js';
 import {
     getAnimationColor,
     getAnimationDisplayName,
@@ -52,7 +52,6 @@ export function renderPageTabs() {
         tabs.appendChild(button);
     });
 
-    setProps('creator-add-page', { disabled: draft.pages.length >= MAX_PROJECT_PAGES });
     setProps('creator-remove-page', { disabled: draft.pages.length <= 1 });
 }
 
@@ -168,7 +167,6 @@ function updateInspectorProjectHeader(draft, page) {
 function renderStepPills(steps, activeStepIndex) {
     const stepIndicator = document.getElementById('creator-step-indicator');
     const stepPillsContainer = document.getElementById('creator-step-pills');
-    const addStepBtn = document.getElementById('creator-add-step');
     const removeStepBtn = document.getElementById('creator-remove-step');
 
     if (stepIndicator) {
@@ -178,9 +176,6 @@ function renderStepPills(steps, activeStepIndex) {
         });
     }
 
-    if (addStepBtn) {
-        addStepBtn.disabled = steps.length >= MAX_PAD_STEPS;
-    }
     if (removeStepBtn) {
         removeStepBtn.disabled = steps.length <= 1;
     }
@@ -356,7 +351,9 @@ function chooseSample() {
 
 export function initPadEditorListeners() {
     listen('creator-add-page', 'click', () => {
-        creatorSession.addPage();
+        if (!creatorSession.addPage()) {
+            showNotification(translate('creator.maxPagesReached', { max: MAX_PROJECT_PAGES }), 'warning', 6000);
+        }
     });
     listen('creator-remove-page', 'click', () => {
         creatorSession.removePage();
@@ -376,14 +373,10 @@ export function initPadEditorListeners() {
     });
 
     listen('creator-add-step', 'click', () => {
-        const padIndex = creatorSession.getActivePadIndex();
-        const page = creatorSession.getCurrentPage();
-        if (padIndex === null || !page) return;
-        if (getPadSteps(page, padIndex).length >= MAX_PAD_STEPS) {
+        if (creatorSession.getActivePadIndex() === null || !creatorSession.getCurrentPage()) return;
+        if (creatorSession.addStep() === -1) {
             showNotification(translate('creator.maxStepsReached', { max: MAX_PAD_STEPS }), 'warning');
-            return;
         }
-        creatorSession.addStep();
     });
     listen('creator-remove-step', 'click', () => {
         creatorSession.removeStep();
@@ -402,15 +395,10 @@ export function initPadEditorListeners() {
         );
     });
 
-    // The session validates and rounds the value; invalid input is ignored
-    // while typing and reverted to the stored duration once committed.
-    const durationInput = document.getElementById('creator-light-duration');
-    listen(durationInput, 'input', event => {
-        creatorSession.setStepLightDuration(undefined, undefined, event.target.value);
-    });
-    listen(durationInput, 'change', () => {
-        if (!creatorSession.setStepLightDuration(undefined, undefined, durationInput.value)) {
-            durationInput.value = String(creatorSession.getCurrentStep()?.duration ?? DEFAULT_LIGHT_DURATION_SEC);
-        }
+    bindNumberInput('creator-light-duration', {
+        set: value => creatorSession.setStepLightDuration(undefined, undefined, value),
+        target: () => creatorSession.getCurrentStep(),
+        field: 'duration',
+        min: MIN_LIGHT_DURATION_SEC
     });
 }
