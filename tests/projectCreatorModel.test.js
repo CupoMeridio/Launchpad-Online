@@ -7,9 +7,10 @@ import {
     createDraftStep,
     isDraftDirty, 
     buildDraftFromProject,
-    getPadSteps
+    getPadSteps,
+    addPadStep
 } from '../js/projectCreatorModel.js';
-import { normalizeTargetDevice, DEFAULT_LIGHT_DURATION_SEC } from '../js/constants.js';
+import { normalizeTargetDevice, DEFAULT_LIGHT_DURATION_SEC, LAUNCHPAD_PADS } from '../js/constants.js';
 import { exportProjectToZip, importProjectFromZip } from '../js/projectZip.js';
 import { resolveLightDuration } from '../js/animationData.js';
 import { validateProject } from '../js/projectValidator.js';
@@ -66,6 +67,42 @@ test('resolves synchronized and manual light durations', () => {
     assert.equal(resolveLightDuration(true, -1, 2.5), 2.5);
     assert.equal(resolveLightDuration(true, null, 2.5), 2.5);
     assert.equal(resolveLightDuration(true, Number.NaN, 2.5), 2.5);
+});
+
+// getPadSteps only reads: the Creator relies on every draft page holding all
+// the pads, each with at least one step, wherever the draft comes from.
+test('every draft page holds all 64 pads, each with at least one step', () => {
+    const assertFullPages = (draft, label) => draft.pages.forEach((page, pageIndex) => {
+        assert.equal(page.padSteps.length, LAUNCHPAD_PADS, `${label}, page ${pageIndex + 1}: pad count`);
+        page.padSteps.forEach((steps, padIndex) => {
+            assert.ok(Array.isArray(steps) && steps.length >= 1, `${label}, page ${pageIndex + 1}, pad ${padIndex}: no step`);
+        });
+    });
+
+    assertFullPages(createDraft(), 'new draft');
+    assertFullPages(createDraft('Two pages', [createProjectPage(1), createProjectPage(2)]), 'draft with pages');
+
+    // In a project file a pad may list no steps at all (an empty pad).
+    const emptyPads = () => Array.from({ length: LAUNCHPAD_PADS }, () => []);
+    const onePad = emptyPads();
+    onePad[0] = ['fade_red', 'fade_green'];
+    const imported = buildDraftFromProject({
+        id: 'sparse',
+        name: 'Sparse',
+        pages: [
+            { name: 'Empty', sounds: emptyPads(), lights: emptyPads() },
+            { name: 'One pad', sounds: emptyPads(), lights: onePad }
+        ]
+    });
+    assertFullPages(imported, 'imported draft');
+    assert.equal(getPadSteps(imported.pages[1], 0).length, 2, 'the steps the project lists are kept');
+
+    // So editing any pad changes the draft itself, not a throwaway list.
+    assert.equal(addPadStep(imported.pages[0], 63), 1);
+    assert.equal(getPadSteps(imported.pages[0], 63).length, 2);
+
+    // Pages with pads missing never become drafts: the project is rejected.
+    assert.throws(() => buildDraftFromProject({ id: 'short', name: 'Short', pages: [{ name: 'P', sounds: [], lights: [] }] }), /exactly 64 elements/);
 });
 
 test('createDraft initializes draft and isDraftDirty detects modified or untouched drafts', () => {
@@ -458,6 +495,9 @@ test('draft device check counts RGB-only lights on legacy targets', async () => 
     getPadSteps(draft.pages[0], 1)[0].light = 'fade_red';     // available on legacy
     getPadSteps(draft.pages[0], 2).push(createDraftStep({ light: 'fade_white' }));
     assert.equal(checkDraftDeviceConsistency(draft), 2);
+    getPadSteps(draft.pages[0], 5)[0].light = 'side_rainbow'; // RGB-only, though its name holds no colour
+    assert.equal(checkDraftDeviceConsistency(draft), 3);
+    getPadSteps(draft.pages[0], 5)[0].light = null;
 
     // Custom animations count when one of their frames uses an RGB-only colour.
     draft.animations = [
@@ -479,6 +519,7 @@ test('custom animations survive a zip round trip and stay referenced by their pa
         id: 'anim-1',
         name: 'Chase',
         playback: 'hold',
+        repeats: 4,
         frames: [
             { duration: 80, pads: { '0,0': { color: 'red', level: 'full' } } },
             { duration: 120, pads: { '1,0': { color: 'green', level: 'low' } } }

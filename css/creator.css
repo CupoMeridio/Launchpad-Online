@@ -553,7 +553,8 @@
     accent-color: var(--accent-blue);
 }
 
-.creator-manual-light-duration {
+.creator-manual-light-duration,
+#creator-anim-repeats-row {
     display: grid;
     gap: 4px;
 }
@@ -915,7 +916,8 @@
 }
 
 /* Onion skin: the previous frame, faint and outlined, under the current one */
-.layout[data-studio="edit"] #Launchpad .grid-item[data-onion] {
+.layout[data-studio="edit"] #Launchpad .grid-item[data-onion],
+.layout[data-studio="edit"] #Launchpad [data-led][data-onion] {
     outline: 1px dashed var(--led-color);
     outline-offset: -4px;
 }

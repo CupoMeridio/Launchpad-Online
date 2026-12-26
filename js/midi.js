@@ -18,6 +18,7 @@ import {
     changeSoundSet,
     pressTopRowButton,
     pressLeftColumnButton,
+    claimSideButtonPress,
     syncPerformancePageButtons,
     syncTopRowButtons
 } from './interaction.js';
@@ -79,6 +80,23 @@ function updateMidiStatus(isConnected) {
 }
 
 /**
+ * A button around the grid was pressed on the Launchpad: the pad source may
+ * take it (e.g. painting a frame), otherwise it does its own function.
+ * @param {number} x
+ * @param {number} y
+ */
+function pressSideButton(x, y) {
+    if (claimSideButtonPress(x, y)) return;
+    if (x === LEFT_BUTTONS_X) {
+        pressLeftColumnButton(y); // Pro MK3 only: the other models report no left column
+    } else if (x === SCENE_BUTTONS_X) {
+        changeSoundSet(y); // Scene buttons select the page
+    } else if (y === AUTOMAP_BUTTONS_Y) {
+        pressTopRowButton(x); // One fixed function per button (see topRowControls.js)
+    }
+}
+
+/**
  * Sets up incoming MIDI message handler on the active DeviceProfile's input port.
  */
 function setupLaunchpadEvents() {
@@ -89,26 +107,13 @@ function setupLaunchpadEvents() {
         if (!parsed) return;
 
         const { x, y, pressed } = parsed;
-
-        // Left column (Pro MK3 only): checked first, its x is negative.
-        if (x === LEFT_BUTTONS_X) {
-            if (pressed) pressLeftColumnButton(y);
-        } else if (x === SCENE_BUTTONS_X && y < LAUNCHPAD_ROWS) {
-            // Side buttons (Scene / Pages)
-            if (pressed) {
-                changeSoundSet(y);
-            }
-        } else if (x < LAUNCHPAD_COLS && y < LAUNCHPAD_ROWS) {
+        if (x >= 0 && x < LAUNCHPAD_COLS && y >= 0 && y < LAUNCHPAD_ROWS) {
             // Main playable 8x8 grid pads
             const padIndex = y * LAUNCHPAD_COLS + x;
-            if (pressed) {
-                triggerPad(padIndex);
-            } else {
-                releasePad(padIndex);
-            }
-        } else if (y === AUTOMAP_BUTTONS_Y && x < LAUNCHPAD_COLS) {
-            // Top row: one fixed function per button (see topRowControls.js).
-            if (pressed) pressTopRowButton(x);
+            if (pressed) triggerPad(padIndex);
+            else releasePad(padIndex);
+        } else if (pressed) {
+            pressSideButton(x, y); // Their releases do nothing
         }
     };
 }

@@ -87,14 +87,14 @@ test('LaunchpadLegacy maps notes, CCs and colors accurately', () => {
     assert.deepEqual(profile.parseMessage([0x90, 0x08, 127]), { x: 8, y: 0, pressed: true }); // Scene button 0
     assert.deepEqual(profile.parseMessage([0x90, 0x78, 0]), { x: 8, y: 7, pressed: false }); // Scene button 7 release
     assert.deepEqual(profile.parseMessage([0x80, 0x00, 0]), { x: 0, y: 0, pressed: false }); // Note off
-    assert.deepEqual(profile.parseMessage([0xB0, 104, 127]), { x: 0, y: 8, pressed: true }); // Automap button 0
-    assert.deepEqual(profile.parseMessage([0xB0, 111, 0]), { x: 7, y: 8, pressed: false }); // Automap button 7 release
+    assert.deepEqual(profile.parseMessage([0xB0, 104, 127]), { x: 0, y: -1, pressed: true }); // Automap button 0
+    assert.deepEqual(profile.parseMessage([0xB0, 111, 0]), { x: 7, y: -1, pressed: false }); // Automap button 7 release
 
     // Message building
     assert.deepEqual(profile.buildColorMessage(0, 0, 3), [0x90, 0x00, 3]);
     assert.deepEqual(profile.buildColorMessage(7, 7, 48), [0x90, 0x77, 48]);
     assert.deepEqual(profile.buildColorMessage(8, 0, 51), [0x90, 0x08, 51]);
-    assert.deepEqual(profile.buildColorMessage(0, 8, 51), [0xB0, 104, 51]);
+    assert.deepEqual(profile.buildColorMessage(0, -1, 51), [0xB0, 104, 51]);
 
     // Color resolution with fallbacks
     assert.equal(profile.getColor('red'), 3);
@@ -129,13 +129,13 @@ test('LaunchpadRGB maps programmer layout and 127-color palette accurately', asy
     assert.deepEqual(profile.parseMessage([0x90, 89, 127]), { x: 8, y: 0, pressed: true }); // Top Scene button
     assert.deepEqual(profile.parseMessage([0x90, 19, 0]), { x: 8, y: 7, pressed: false }); // Bottom Scene release
     // Mini Mk3 in Programmer Mode uses CC 91-98 for top row
-    assert.deepEqual(profile.parseMessage([0xB0, 91, 127]), { x: 0, y: 8, pressed: true }); // Top Automap 0
+    assert.deepEqual(profile.parseMessage([0xB0, 91, 127]), { x: 0, y: -1, pressed: true }); // Top Automap 0
 
     // Message building
     assert.deepEqual(profile.buildColorMessage(0, 0, 5), [0x90, 81, 5]); // Top-left red
     assert.deepEqual(profile.buildColorMessage(7, 7, 21), [0x90, 18, 21]); // Bottom-right green
     assert.deepEqual(profile.buildColorMessage(8, 0, 45), [0x90, 89, 45]); // Scene 0 blue
-    assert.deepEqual(profile.buildColorMessage(0, 8, 13), [0xB0, 91, 13]); // Automap 0 yellow (CC 91 on Mk3)
+    assert.deepEqual(profile.buildColorMessage(0, -1, 13), [0xB0, 91, 13]); // Automap 0 yellow (CC 91 on Mk3)
 
     // Launchpad MK2 uses CC 104-111 and Session Mode SysEx (layout 0x00)
     const mk2Messages = [];
@@ -143,8 +143,8 @@ test('LaunchpadRGB maps programmer layout and 127-color palette accurately', asy
     const mk2Profile = createDeviceProfile('Launchpad MK2', mk2MockOutput, null);
     await mk2Profile.initialize();
     assert.deepEqual(mk2Messages[0], [0xF0, 0x00, 0x20, 0x29, 0x02, 0x18, 0x22, 0x00, 0xF7]);
-    assert.deepEqual(mk2Profile.parseMessage([0xB0, 104, 127]), { x: 0, y: 8, pressed: true }); // Top Automap 0 on MK2
-    assert.deepEqual(mk2Profile.buildColorMessage(0, 8, 13), [0xB0, 104, 13]); // Automap 0 on MK2
+    assert.deepEqual(mk2Profile.parseMessage([0xB0, 104, 127]), { x: 0, y: -1, pressed: true }); // Top Automap 0 on MK2
+    assert.deepEqual(mk2Profile.buildColorMessage(0, -1, 13), [0xB0, 104, 13]); // Automap 0 on MK2
 
     // Native RGB colors: amber and orange must be distinct
     assert.equal(profile.getColor('orange'), 9);
@@ -236,17 +236,17 @@ test('DeviceProfile.readStatusBytes extracts status and data bytes with boundary
     });
 });
 
-test('LaunchpadRGB reads and lights the Pro MK3 left column (CC 80 at the top to CC 10), and only there', async () => {
+test('LaunchpadRGB reads the Pro MK3 left column (CC 80 at the top to CC 10), and only there', async () => {
     const sent = [];
     const proMk3 = createDeviceProfile('Launchpad Pro MK3', { send: bytes => sent.push(Array.from(bytes)) }, null);
     assert.deepEqual(proMk3.parseMessage([0xB0, 80, 127]), { x: -1, y: 0, pressed: true }, 'Up');
     assert.deepEqual(proMk3.parseMessage([0xB0, 70, 0]), { x: -1, y: 1, pressed: false }, 'Down released');
     assert.deepEqual(proMk3.parseMessage([0xB0, 10, 127]), { x: -1, y: 7, pressed: true }, 'bottom of the column');
     assert.equal(proMk3.parseMessage([0xB0, 75, 127]), null, 'not a left-column CC');
-    assert.deepEqual(proMk3.parseMessage([0xB0, 91, 127]), { x: 0, y: 8, pressed: true }, 'the top row is unchanged');
+    assert.deepEqual(proMk3.parseMessage([0xB0, 91, 127]), { x: 0, y: -1, pressed: true }, 'the top row is unchanged');
     assert.deepEqual(proMk3.buildColorMessage(-1, 0, 21), [0xB0, 80, 21]);
     assert.deepEqual(proMk3.buildColorMessage(-1, 1, 21), [0xB0, 70, 21]);
-    assert.equal(proMk3.buildColorMessage(-1, 8, 21), null);
+    assert.equal(proMk3.buildColorMessage(-1, 8, 21), null, 'corners have no LED');
 
     proMk3.clear();
     const cleared = sent.at(-1);
@@ -257,8 +257,50 @@ test('LaunchpadRGB reads and lights the Pro MK3 left column (CC 80 at the top to
     for (const name of ['Launchpad X', 'Launchpad Mini MK3', 'Launchpad Pro', 'Launchpad MK2']) {
         const other = createDeviceProfile(name, null, null);
         assert.equal(other.parseMessage([0xB0, 80, 127]), null, `${name} has no left-column arrows`);
-        assert.equal(other.buildColorMessage(-1, 0, 21), null, `${name} lights nothing at x = -1`);
     }
     const legacy = new LaunchpadLegacy(null, null, 'Launchpad S');
     assert.equal(legacy.buildColorMessage(-1, 0, 48), null, 'nor do legacy models');
+});
+
+test('buttons around the grid: every model lights the top row and the scene column, the Pros also the left column and the bottom row', () => {
+    // Programmer mode numbers each LED "row column" over a 10x10 layout, 0 at the bottom left.
+    const pro = createDeviceProfile('Launchpad Pro', null, null);
+    const proMk3 = createDeviceProfile('Launchpad Pro MK3', null, null);
+    for (const profile of [pro, proMk3]) {
+        assert.deepEqual(profile.buildColorMessage(0, -1, 5), [0xB0, 91, 5], `${profile.name}: top row, left end`);
+        assert.deepEqual(profile.buildColorMessage(8, 0, 5), [0x90, 89, 5], `${profile.name}: scene column, top`);
+        assert.deepEqual(profile.buildColorMessage(-1, 0, 5), [0xB0, 80, 5], `${profile.name}: left column, top`);
+        assert.deepEqual(profile.buildColorMessage(-1, 7, 5), [0xB0, 10, 5], `${profile.name}: left column, bottom`);
+        assert.deepEqual(profile.buildColorMessage(0, 8, 5), [0xB0, 1, 5], `${profile.name}: bottom row, left end`);
+        assert.deepEqual(profile.buildColorMessage(7, 8, 5), [0xB0, 8, 5], `${profile.name}: bottom row, right end`);
+        for (const [x, y] of [[-1, -1], [8, -1], [-1, 8], [8, 8], [9, 0], [0, 9], [0, -2]]) {
+            assert.equal(profile.buildColorMessage(x, y, 5), null, `${profile.name}: no LED at ${x},${y}`);
+        }
+    }
+
+    const sent = [];
+    createDeviceProfile('Launchpad Pro', { send: bytes => sent.push(Array.from(bytes)) }, null).clear();
+    const cleared = sent.at(-1);
+    const clearsCc = cc => cleared.some((byte, i) => i % 3 === 0 && byte === 0xB0 && cleared[i + 1] === cc && cleared[i + 2] === 0);
+    for (const cc of [10, 80, 1, 8]) assert.ok(clearsCc(cc), `the Pro clears CC ${cc}`);
+
+    const models = [
+        ['Launchpad Mini MK3', [0xB0, 91, 5]],
+        ['Launchpad X', [0xB0, 91, 5]],
+        ['Launchpad MK2', [0xB0, 104, 5]]
+    ];
+    for (const [name, topLeft] of models) {
+        const profile = createDeviceProfile(name, null, null);
+        assert.deepEqual(profile.buildColorMessage(0, -1, 5), topLeft, `${name}: top row`);
+        assert.deepEqual(profile.buildColorMessage(8, 7, 5), [0x90, 19, 5], `${name}: scene column, bottom`);
+        assert.equal(profile.buildColorMessage(-1, 0, 5), null, `${name}: no left column`);
+        assert.equal(profile.buildColorMessage(0, 8, 5), null, `${name}: no bottom row`);
+    }
+
+    const legacy = new LaunchpadLegacy(null, null, 'Launchpad Mini');
+    assert.deepEqual(legacy.buildColorMessage(7, -1, 51), [0xB0, 111, 51], 'legacy: top row, right end');
+    assert.deepEqual(legacy.buildColorMessage(8, 2, 51), [0x90, 40, 51], 'legacy: scene column');
+    for (const [x, y] of [[-1, 0], [0, 8], [8, -1], [8, 8]]) {
+        assert.equal(legacy.buildColorMessage(x, y, 51), null, `legacy: no LED at ${x},${y}`);
+    }
 });

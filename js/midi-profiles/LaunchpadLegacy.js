@@ -11,7 +11,7 @@
  */
 
 import { DeviceProfile } from './DeviceProfile.js';
-import { LEGACY_COLOR_FALLBACKS } from '../constants.js';
+import { AUTOMAP_BUTTONS_Y, LEGACY_COLOR_FALLBACKS } from '../constants.js';
 
 export class LaunchpadLegacy extends DeviceProfile {
     /**
@@ -77,10 +77,7 @@ export class LaunchpadLegacy extends DeviceProfile {
         } else if (status === 0xB0) {
             // Top row: Automap / Mode buttons (CC 104 to 111)
             if (data1 >= 104 && data1 <= 111) {
-                const x = data1 - 104;
-                const y = 8;
-                const pressed = data2 > 0;
-                return { x, y, pressed };
+                return { x: data1 - 104, y: AUTOMAP_BUTTONS_Y, pressed: data2 > 0 };
             }
         }
 
@@ -95,13 +92,12 @@ export class LaunchpadLegacy extends DeviceProfile {
      * @returns {number[]}
      */
     buildColorMessage(x, y, colorCode) {
-        if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x > 8 || y < 0 || y > 8) {
-            return null;
-        }
-        if (y >= 8) {
+        if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x > 8) return null;
+        if (y === AUTOMAP_BUTTONS_Y) {
             // Automap button (top row) -> CC 104 + x
-            return [0xB0, 104 + x, colorCode];
+            return x < 8 ? [0xB0, 104 + x, colorCode] : null;
         }
+        if (y < 0 || y > 7) return null;
         // Grid pad or Scene button -> Note (y * 16) + x
         return [0x90, (y * 16) + x, colorCode];
     }

@@ -142,15 +142,15 @@ test('stop, menu and restart stay off; the arrows light up while they drive some
     assert.equal(screen(4).getAttribute('data-i18n-title'), 'launchpad.top.stopAll', 'translated tooltip');
     assert.equal(screen(5).getAttribute('data-i18n-title'), 'launchpad.top.menu');
     assert.equal(screen(7).getAttribute('data-i18n-title'), 'launchpad.top.restart');
-    const lastFor = x => messages().filter(m => m[1] === messageFor(x, 8, 'off')[1]).at(-1)?.join();
-    [0, 4, 5, 7].forEach(x => assert.equal(lastFor(x), messageFor(x, 8, 'off').join(), `button ${x + 1} off on the Launchpad`));
+    const lastFor = x => messages().filter(m => m[1] === messageFor(x, -1, 'off')[1]).at(-1)?.join();
+    [0, 4, 5, 7].forEach(x => assert.equal(lastFor(x), messageFor(x, -1, 'off').join(), `button ${x + 1} off on the Launchpad`));
     [4, 5, 7].forEach(x => assert.equal(screen(x).className.includes('top-action'), false, `button ${x + 1} unlit on screen`));
 
     setBrowserOpen(true);
     syncTopRowLights();
     [0, 1, 2, 3].forEach(x => {
         assert.equal(screen(x).classList.contains('top-action-arrow'), true, `arrow ${x + 1} lit while the browser is open`);
-        assert.equal(lastFor(x), messageFor(x, 8, 'green').join());
+        assert.equal(lastFor(x), messageFor(x, -1, 'green').join());
     });
     setBrowserOpen(false);
     syncTopRowLights();
@@ -179,4 +179,19 @@ test('on a Pro MK3 the left-column Up / Down light up with the other arrows', (t
     setBrowserOpen(false);
     syncTopRowLights();
     assert.equal(lastCc(80), 0, 'off again once the browser is closed');
+});
+
+test('on a Pro (2015) the left column stays off: its arrows are on the top row', (t) => {
+    const sent = [];
+    setDeviceProfile(createDeviceProfile('Launchpad Pro', { send: bytes => sent.push([...bytes]) }, { onmidimessage: null }));
+    t.after(() => setDeviceProfile(null));
+    const sentCc = cc => sent.flat().some((byte, i, all) => i % 3 === 0 && byte === 0xB0 && all[i + 1] === cc && all[i + 2] !== 0);
+
+    setBrowserOpen(true);
+    syncTopRowLights();
+    assert.ok(sentCc(91), 'the top-row Up is lit');
+    assert.equal(sentCc(80), false, 'the first left-column button (Shift) is not');
+    assert.equal(sentCc(70), false, 'nor the second (Click)');
+    setBrowserOpen(false);
+    syncTopRowLights();
 });

@@ -124,6 +124,31 @@ test('top-row buttons forward their position on press only, and change no layout
     assert.equal(getCurrentPage(), page, 'the page is unchanged');
 });
 
+test('a pad source can take the buttons around the grid (e.g. painting a frame); pads still play', (t) => {
+    const claimed = [];
+    let claiming = true;
+    setPadSource({ getPadPlayback: () => null, onSideButtonPress: (x, y) => { claimed.push([x, y]); return claiming; } });
+    t.after(() => setPadSource(null));
+    const page = getCurrentPage();
+    topRowPresses.length = 0;
+
+    receive(0x90, (1 - page) * 16 + 8, 127); // the other page button
+    receive(0x90, (1 - page) * 16 + 8, 0);
+    receive(0xB0, 104 + 2, 127);
+    receive(0xB0, 104 + 2, 0);
+    assert.deepEqual(claimed, [[8, 1 - page], [2, -1]], 'presses only, with their position');
+    assert.equal(getCurrentPage(), page, 'the page does not change');
+    assert.deepEqual(topRowPresses, [], 'the top-row function does not run');
+
+    claiming = false; // not taken: the buttons do their own function
+    receive(0xB0, 104 + 2, 127);
+    assert.deepEqual(topRowPresses, [2]);
+    claimed.length = 0;
+    receive(0x90, 0, 127);
+    receive(0x90, 0, 0);
+    assert.deepEqual(claimed, [], 'grid pads are never offered');
+});
+
 test('left-column buttons (Pro MK3) forward their row on press only, and never play a pad', (t) => {
     // The connected Launchpad S has no left column: read the messages as a Pro MK3 would.
     const profile = getActiveDeviceProfile();

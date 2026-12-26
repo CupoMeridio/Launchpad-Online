@@ -406,8 +406,11 @@ test('animation editor: create, select, rename, playback and delete with referen
     assert.equal(session.setAnimationPlayback('hold'), true);
     assert.equal(session.setAnimationPlayback('forever'), false);
     assert.deepEqual(session.getActiveAnimation(), {
-        id: 'anim-1', name: 'Opening', playback: 'hold', frames: [{ duration: 100, pads: {} }]
+        id: 'anim-1', name: 'Opening', playback: 'hold', repeats: 1, frames: [{ duration: 100, pads: {} }]
     });
+    assert.equal(session.setAnimationRepeats('4'), true, 'as typed in the input');
+    assert.deepEqual(['', '0', '2.5', '33'].map(value => session.setAnimationRepeats(value)), [false, false, false, false]);
+    assert.equal(session.getActiveAnimation().repeats, 4);
 
     session.setActivePadIndex(2);
     session.assignStepLight(2, 0, 'custom:anim-1');

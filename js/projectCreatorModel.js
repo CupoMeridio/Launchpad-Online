@@ -7,9 +7,8 @@ import {
     DEFAULT_TARGET_DEVICE,
     PROJECT_DIFFICULTIES,
     PROJECT_ORIGINS,
-    ANIMATION_COLOR_TIERS,
+    isRgbOnlyLight,
     normalizeTargetDevice,
-    getColorFromAnimationName,
     isAppAssetPath
 } from './constants.js';
 import { validateProject } from './projectValidator.js';
@@ -249,8 +248,7 @@ function countRgbOnlyLights(lightNames, customAnimations = []) {
     for (const light of lightNames) {
         if (typeof light !== 'string' || !light) continue;
         const customId = parseCustomLightName(light);
-        const color = customId === null ? getColorFromAnimationName(light) : null;
-        if (customId !== null ? rgbCustomIds.has(customId) : (color && ANIMATION_COLOR_TIERS[color] === 'rgb')) count++;
+        if (customId !== null ? rgbCustomIds.has(customId) : isRgbOnlyLight(light)) count++;
     }
     return count;
 }

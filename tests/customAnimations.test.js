@@ -67,6 +67,46 @@ test('a once animation plays its frames at natural speed, then turns everything 
     assert.equal(activeAnimations.size, 0, 'the playback ends');
 });
 
+/** One pad through a list of [color, level], 100 ms each, covered by a white flash of 30 ms at `coverAt`: when it is lit in its colours. */
+function litAfterCover(cells, playback, coverAt, until) {
+    tick(clock + 1e7); // let the previous one finish
+    const start = clock;
+    setCustomAnimations('project', [{ ...TWO_FRAMES, playback, frames: cells.map(([color, lightLevel]) => ({ duration: 100, pads: { '3,3': { color, level: lightLevel } } })) }]);
+    triggerAnimation('custom:two', 0, 0);
+    const lit = [];
+    for (let t = 0; t < until; t += 10) {
+        tick(start + t);
+        if (t === coverAt) fader.add([3, 3], 'white', 30, 'instant');
+        if (t % 100 === 50) lit.push(isLit(3, 3) ? 1 : 0);
+    }
+    releaseAnimation('custom:two', 0, 0);
+    return lit.join('');
+}
+
+test('a pad covered by another light stays off until the drawing changes its colour', () => {
+    const breathing = [['green', 'full'], ['green', 'medium'], ['green', 'low'], ['green', 'medium']];
+    assert.equal(litAfterCover(breathing, 'once', 1000, 400), '1111', 'not covered');
+    assert.equal(litAfterCover(breathing, 'once', 110, 400), '1000', 'a change of brightness does not bring it back');
+    assert.equal(litAfterCover([...breathing, ['red', 'full']], 'once', 110, 500), '10001', 'another colour does');
+    assert.equal(litAfterCover(breathing, 'hold', 1000, 800), '11111111', 'not covered, held');
+    assert.equal(litAfterCover(breathing, 'hold', 110, 800), '10000000', 'nor does the loop starting again');
+    assert.equal(litAfterCover([...breathing, ['red', 'full']], 'hold', 110, 700), '1000111', 'a loop with two colours does');
+});
+
+test('a frame about to end when its tick comes still lights, even if the clock is already past it', () => {
+    const frames = [[0, RED], [1, GREEN_LOW], [2, RED]].map(([x, cell]) => ({ duration: 15, pads: { [`${x},0`]: cell } }));
+    setCustomAnimations('project', [{ ...TWO_FRAMES, frames }]);
+    triggerAnimation('custom:two', 0, 0);
+
+    clock = 31; // the tick is for 29 ms, but its work runs 2 ms later: frame 2 ends at 30
+    fader.update(29);
+    for (const anim of activeAnimations) anim.update(29);
+    assert.deepEqual([0, 1, 2].map(x => isLit(x, 0)), [false, true, false]);
+
+    tick(40);
+    assert.deepEqual([0, 1, 2].map(x => isLit(x, 0)), [false, false, true], 'and goes off at the next tick');
+});
+
 test('a requested duration stretches the animation, keeping proportions', () => {
     setCustomAnimations('project', [TWO_FRAMES]);
     triggerAnimation('custom:two', 0, 0, 1); // 1 s instead of 200 ms

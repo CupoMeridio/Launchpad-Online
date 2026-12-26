@@ -3,18 +3,21 @@
  *
  * The "Custom lights" view of the Studio: the project's animation library,
  * the frames of the selected animation, the brush, and the current frame drawn
- * on the Launchpad (virtual and physical). While this view is open, pad presses
- * paint the current frame (see the pad source in creator/index.js).
+ * on the Launchpad (virtual and physical), on the grid and on the buttons
+ * around it. While this view is open, pad and button presses paint the current
+ * frame (see the pad source in creator/index.js), and the buttons do not show
+ * their own state (active page, arrows).
  */
 
-import { ANIMATION_COLORS, ANIMATION_COLOR_TIERS, LAUNCHPAD_COLS, LAUNCHPAD_PADS } from '../constants.js';
-import { MAX_CUSTOM_FRAMES, padKey } from '../customAnimationModel.js';
+import { ANIMATION_COLORS, ANIMATION_COLOR_TIERS, LAUNCHPAD_COLS, LAUNCHPAD_PADS, SIDE_BUTTON_POSITIONS } from '../constants.js';
+import { getNaturalDurationMs, MAX_CUSTOM_FRAMES, padKey } from '../customAnimationModel.js';
 import { previewCustomAnimation } from '../customAnimations.js';
 import { confirmDialog } from '../dialog.js';
 import { getTranslation, translate } from '../i18n.js';
+import { setButtonStatesShown } from '../lights.js';
 import { flushPhysicalColors, getLpColor, setPhysicalColor } from '../physicalInterface.js';
 import { creatorSession } from '../projectCreatorState.js';
-import { getPadElement, setWebColor, webColorMap } from '../webInterface.js';
+import { getLightElement, setWebColor, webColorMap } from '../webInterface.js';
 import { listen, setProps } from './dom.js';
 
 /** True while the current frame is shown on the Launchpad. */
@@ -22,7 +25,7 @@ let canvasPainted = false;
 let previewTimer = null;
 
 /**
- * The colour code the canvas last sent to each hardware pad, by pad index.
+ * The colour code the canvas last sent to each hardware LED, by position ("x,y").
  * Legacy Launchpads take LED messages slowly and a drag repaints the canvas
  * once per pad crossed, so during a drag only the pads that changed are sent.
  * Every other repaint sends all of them and starts this record afresh, so a
@@ -33,13 +36,20 @@ const sentToDevice = new Map();
 /** False for a full repaint: every pad is sent. */
 let sendChangesOnly = false;
 
-/** Queues a pad's colour (a MIDI velocity) for the hardware, unless it already shows it. */
-function sendPadColor(index, p, velocity) {
+/** Queues a LED's colour (a MIDI velocity) for the hardware, unless it already shows it. */
+function sendColor(p, velocity) {
     if (velocity === null) return; // No device
-    if (sendChangesOnly && sentToDevice.get(index) === velocity) return;
-    sentToDevice.set(index, velocity);
+    const key = padKey(p[0], p[1]);
+    if (sendChangesOnly && sentToDevice.get(key) === velocity) return;
+    sentToDevice.set(key, velocity);
     setPhysicalColor(velocity, p);
 }
+
+/** Every position of the canvas: the grid pads, then the buttons around the grid. */
+const CANVAS_POSITIONS = Object.freeze([
+    ...Array.from({ length: LAUNCHPAD_PADS }, (_, index) => [index % LAUNCHPAD_COLS, Math.floor(index / LAUNCHPAD_COLS)]),
+    ...SIDE_BUTTON_POSITIONS
+]);
 
 function isAnimationViewOpen() {
     return creatorSession.isEditorActive() && creatorSession.getActiveCreatorView() === 'animations';
@@ -71,52 +81,63 @@ function stripPadDecorations(pad) {
  * faint and outlined on screen. The hardware stays off, where a faint pad
  * could not be told apart from a "low" one.
  */
-function paintOnionPad(index, cell) {
-    const p = [index % LAUNCHPAD_COLS, Math.floor(index / LAUNCHPAD_COLS)];
+function paintOnionPad(p, element, cell) {
     setWebColor(cell.color, p, ONION_LEVEL);
-    sendPadColor(index, p, getLpColor('off'));
-    getPadElement(index).dataset.onion = '';
+    sendColor(p, getLpColor('off'));
+    element.dataset.onion = '';
 }
 
-function paintPad(index, cell) {
-    const p = [index % LAUNCHPAD_COLS, Math.floor(index / LAUNCHPAD_COLS)];
+function paintPad(p, cell) {
     if (cell) {
         setWebColor(cell.color, p, cell.level);
-        sendPadColor(index, p, getLpColor(cell.color, cell.level));
+        sendColor(p, getLpColor(cell.color, cell.level));
     } else {
         setWebColor('off', p);
-        sendPadColor(index, p, getLpColor('off'));
+        sendColor(p, getLpColor('off'));
     }
 }
 
+/**
+ * Draws a frame on every position. One the model on screen has no button at
+ * (e.g. the left column of a Pro, on a Classic) is still sent to a Launchpad
+ * that has it; the device profile drops the others.
+ */
 function paintFrame(frame, ghost) {
-    for (let index = 0; index < LAUNCHPAD_PADS; index++) {
-        const pad = getPadElement(index);
-        if (!pad) continue;
-        stripPadDecorations(pad);
-        delete pad.dataset.onion;
-        const key = padKey(index % LAUNCHPAD_COLS, Math.floor(index / LAUNCHPAD_COLS));
-        const cell = frame?.pads[key];
-        if (!cell && ghost?.pads[key]) {
-            paintOnionPad(index, ghost.pads[key]);
-        } else {
-            paintPad(index, cell);
+    setButtonStatesShown(false);
+    CANVAS_POSITIONS.forEach(p => {
+        const element = getLightElement(p[0], p[1]);
+        if (element) {
+            stripPadDecorations(element);
+            delete element.dataset.onion;
         }
-    }
+        const key = padKey(p[0], p[1]);
+        const cell = frame?.pads[key];
+        if (!cell && ghost?.pads[key] && element) {
+            paintOnionPad(p, element, ghost.pads[key]);
+        } else {
+            paintPad(p, cell);
+        }
+    });
     flushPhysicalColors();
 }
 
-/** Turns off the LEDs painted by the editor (virtual and physical). */
+/**
+ * Turns off the LEDs painted by the editor (virtual and physical); the
+ * buttons around the grid show their own state again.
+ */
 export function clearAnimationCanvas() {
     clearTimeout(previewTimer);
     if (!canvasPainted) return;
     canvasPainted = false;
     sendChangesOnly = false;
+    CANVAS_POSITIONS.forEach(p => {
+        const element = getLightElement(p[0], p[1]);
+        if (element) delete element.dataset.onion;
+    });
     for (let index = 0; index < LAUNCHPAD_PADS; index++) {
-        const pad = getPadElement(index);
-        if (pad) delete pad.dataset.onion;
-        paintPad(index, null);
+        paintPad([index % LAUNCHPAD_COLS, Math.floor(index / LAUNCHPAD_COLS)], null);
     }
+    setButtonStatesShown(true); // turns the buttons off, or back to their state
     flushPhysicalColors();
     sentToDevice.clear(); // Others (previews, performance) drive the LEDs from here on
 }
@@ -205,8 +226,8 @@ function renderFrames(animation, frameIndex) {
     setProps('creator-anim-move-left', { disabled: frameIndex === 0 });
     setProps('creator-anim-move-right', { disabled: frameIndex === frames.length - 1 });
 
-    const totalMs = frames.reduce((sum, frame) => sum + frame.duration, 0);
-    setProps('creator-anim-total', { textContent: translate('creator.anim.totalDuration', { seconds: (totalMs / 1000).toFixed(2) }) });
+    const seconds = (getNaturalDurationMs(animation) / 1000).toFixed(2);
+    setProps('creator-anim-total', { textContent: translate('creator.anim.totalDuration', { seconds }) });
 }
 
 function renderBrush() {
@@ -260,6 +281,8 @@ export function renderAnimationEditor() {
 
     setInputValue('creator-anim-name', active.name);
     setProps('creator-anim-playback', { value: active.playback });
+    setProps('creator-anim-repeats-row', { hidden: active.playback !== 'once' });
+    setInputValue('creator-anim-repeats', active.repeats);
     renderFrames(active, creatorSession.getActiveFrameIndex());
     setInputValue('creator-anim-frame-duration', creatorSession.getActiveFrame()?.duration ?? '');
     setProps('creator-anim-paste-frame', { disabled: !creatorSession.hasFrameClipboard() });
@@ -294,6 +317,13 @@ export function initAnimationEditorListeners() {
     listen('creator-anim-move-right', 'click', () => creatorSession.moveActiveFrame(1));
 
     // Invalid values are ignored while typing and reverted when committed.
+    const repeatsInput = document.getElementById('creator-anim-repeats');
+    listen(repeatsInput, 'input', event => creatorSession.setAnimationRepeats(event.target.value));
+    listen(repeatsInput, 'change', () => {
+        if (!creatorSession.setAnimationRepeats(repeatsInput.value)) {
+            repeatsInput.value = creatorSession.getActiveAnimation()?.repeats ?? '';
+        }
+    });
     const durationInput = document.getElementById('creator-anim-frame-duration');
     listen(durationInput, 'input', event => creatorSession.setFrameDuration(event.target.value));
     listen(durationInput, 'change', () => {

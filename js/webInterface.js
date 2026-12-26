@@ -4,7 +4,7 @@
  * Handles all visual updates for the digital Launchpad in the web UI.
  */
 
-import { LAUNCHPAD_COLS, LEGACY_COLOR_FALLBACKS } from './constants.js';
+import { LAUNCHPAD_COLS, LAUNCHPAD_ROWS, LEGACY_COLOR_FALLBACKS } from './constants.js';
 import { getActiveDeviceProfile } from './physicalInterface.js';
 
 /**
@@ -38,6 +38,8 @@ export const LED_LEVELS = {
 };
 
 let cachedPads = null;
+/** The buttons around the grid that have a light, by "x,y" (their `data-led`). */
+let cachedSideButtons = null;
 /** The model drawn on screen. launchpadView.js keeps it current (it cannot be imported from here: cycle). */
 let renderedModel = 'classic';
 
@@ -87,10 +89,12 @@ export function getWebColor(colorName) {
 }
 
 /**
- * Clears the cached pad DOM elements so that subsequent queries re-read the DOM.
+ * Clears the cached pad and button elements so that subsequent queries re-read
+ * the DOM (the view is rebuilt when the model changes).
  */
 export function invalidatePadCache() {
     cachedPads = null;
+    cachedSideButtons = null;
 }
 
 /**
@@ -116,14 +120,33 @@ export function getPadElement(index) {
 }
 
 /**
+ * The element lit at a position: a grid pad, or a button around the grid
+ * (see the button constants in constants.js) if the model on screen has one there.
+ * @param {number} x
+ * @param {number} y
+ * @returns {Element|null}
+ */
+export function getLightElement(x, y) {
+    if (x >= 0 && x < LAUNCHPAD_COLS && y >= 0 && y < LAUNCHPAD_ROWS) {
+        return getPadElement(y * LAUNCHPAD_COLS + x);
+    }
+    if (!cachedSideButtons || cachedSideButtons.size === 0) {
+        cachedSideButtons = new Map();
+        document.querySelectorAll('#Launchpad [data-led]').forEach(button => {
+            cachedSideButtons.set(button.dataset.led, button);
+        });
+    }
+    return cachedSideButtons.get(`${x},${y}`) ?? null;
+}
+
+/**
  * Sets color on the digital (web) launchpad.
  * @param {string} color - CSS color or 'off'.
  * @param {number[]} p - [x, y] coordinates.
  * @param {number|string} [level] - Emission level, either a 0..1 number or an LED_LEVELS name.
  */
 export function setWebColor(color, p, level = 1.0) {
-    const index = p[1] * LAUNCHPAD_COLS + p[0];
-    const pad = getPadElement(index);
+    const pad = getLightElement(p[0], p[1]);
     if (!pad) return;
 
     const numericLevel = typeof level === 'number'
@@ -152,6 +175,15 @@ export function setWebColor(color, p, level = 1.0) {
         delete pad.dataset.ledColor;
     }
     pad.classList.add('active');
+}
+
+/**
+ * Hides (or shows again) the states the buttons around the grid show on
+ * screen: the active page and the lit arrows (see lights.setButtonStatesShown).
+ * @param {boolean} hidden
+ */
+export function setButtonStatesHidden(hidden) {
+    document.getElementById('Launchpad')?.classList.toggle('button-states-hidden', hidden);
 }
 
 /**

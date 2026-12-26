@@ -57,7 +57,10 @@ import {
     themeFormNeedsRender
 } from './themeEditor.js';
 
-/** In the "Custom lights" view (edit mode), pad presses paint the current frame. */
+/**
+ * In the "Custom lights" view (edit mode), pad presses paint the current frame,
+ * and so do the buttons around the grid, instead of doing their own function.
+ */
 function isPaintingFrames() {
     return creatorSession.getActiveCreatorView() === 'animations' && creatorSession.getStudioSubMode() === 'edit';
 }
@@ -71,9 +74,14 @@ const creatorPadSource = {
             selectProjectPad(index);
         }
     },
-    // Dragging with the button down paints a stroke across the pads.
-    onPadDrag: (index) => {
-        if (isPaintingFrames()) creatorSession.continueStroke(index % LAUNCHPAD_COLS, Math.floor(index / LAUNCHPAD_COLS));
+    onSideButtonPress: (x, y) => {
+        if (!isPaintingFrames()) return false;
+        creatorSession.paintPad(x, y);
+        return true;
+    },
+    // Dragging with the button down paints a stroke across the pads (and the buttons around them).
+    onPadDrag: (x, y) => {
+        if (isPaintingFrames()) creatorSession.continueStroke(x, y);
     },
     onDragEnd: () => creatorSession.endStroke(),
     onPageChange: selectProjectPage

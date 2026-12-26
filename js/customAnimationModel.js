@@ -2,12 +2,15 @@
  * CUSTOM ANIMATION MODEL (customAnimationModel.js)
  *
  * User-drawn light animations: a list of frames, each a full snapshot of the
- * lit pads (pads not listed are off). Pure functions only: no DOM, timers or
- * LEDs, so everything here is testable headlessly.
+ * lit pads (pads not listed are off). Besides the grid, a frame can light the
+ * buttons around it (see the button constants in constants.js); a Launchpad
+ * without some of them just does not show those. Pure functions only: no DOM,
+ * timers or LEDs, so everything here is testable headlessly.
  *
  *   animation = {
  *     id, name,
  *     playback: 'once' | 'hold',   // once: plays for a duration; hold: loops while the pad is held
+ *     repeats,                     // 'once' only: how many times the frames play in a row
  *     frames: [ { duration: <ms>, pads: { "x,y": { color, level } } } ]
  *   }
  *
@@ -19,12 +22,14 @@
  * `compileCustomAnimation`): one event per pad and run of identical colour.
  */
 
-import { ANIMATION_COLORS, ANIMATION_COLOR_TIERS } from './constants.js';
+import { ANIMATION_COLORS, ANIMATION_COLOR_TIERS, isLightPosition } from './constants.js';
 
 const CUSTOM_LIGHT_PREFIX = 'custom:';
 export const PLAYBACK_MODES = Object.freeze(['once', 'hold']);
 export const LIGHT_LEVELS = Object.freeze(['full', 'medium', 'low']);
 export const MAX_CUSTOM_FRAMES = 256;
+/** Enough for a whole song section, few enough to compile at once. */
+export const MAX_REPEATS = 32;
 export const MIN_FRAME_DURATION_MS = 10;
 export const MAX_FRAME_DURATION_MS = 10000;
 export const DEFAULT_FRAME_DURATION_MS = 100;
@@ -51,20 +56,21 @@ export function parseCustomLightName(lightName) {
         : null;
 }
 
-/** @returns {string} The key of a pad in a frame ("x,y"). */
+/** @returns {string} The key of a pad (or of a button around the grid) in a frame ("x,y"). */
 export function padKey(x, y) {
     return `${x},${y}`;
 }
 
 /**
  * @param {string} key - "x,y"
- * @returns {[number, number]|null} Grid coordinates, or null if the key is not a pad of the 8x8 grid.
+ * @returns {[number, number]|null} The coordinates, or null if the key is neither
+ *   a pad of the grid nor a button around it (see isLightPosition).
  */
 export function parsePadKey(key) {
-    const match = /^(\d),(\d)$/.exec(key);
+    const match = /^(-?\d),(-?\d)$/.exec(key);
     if (!match) return null;
     const [x, y] = [Number(match[1]), Number(match[2])];
-    return x < GRID_SIZE && y < GRID_SIZE ? [x, y] : null;
+    return isLightPosition(x, y) ? [x, y] : null;
 }
 
 // ----------------------------------------------------------------------------
@@ -99,7 +105,7 @@ export function createCustomAnimationId(existingIds) {
  * @returns {object} An animation with one empty frame.
  */
 export function createCustomAnimation({ id, name = '', playback = 'once' }) {
-    return { id, name, playback, frames: [createFrame()] };
+    return { id, name, playback, repeats: 1, frames: [createFrame()] };
 }
 
 function normalizeCell(cell) {
@@ -131,6 +137,7 @@ export function normalizeCustomAnimation(raw) {
         id: String(raw?.id ?? ''),
         name: typeof raw?.name === 'string' ? raw.name : '',
         playback: PLAYBACK_MODES.includes(raw?.playback) ? raw.playback : 'once',
+        repeats: isValidRepeats(raw?.repeats) ? raw.repeats : 1,
         frames
     };
 }
@@ -154,7 +161,16 @@ export function normalizeCustomAnimations(list) {
  * @property {number} dur - How long the pad keeps this colour, in ms.
  * @property {string} color
  * @property {string} level - 'full' | 'medium' | 'low'.
+ * @property {boolean} [continues] - True if the pad was already lit in this colour: only the brightness changes.
  */
+
+/** How many times the frames play in a row (while held they loop anyway). */
+const playCount = animation => (animation.playback === 'once' ? animation.repeats ?? 1 : 1);
+
+/** @returns {number} How long the animation lasts at its natural speed, repeats included, in ms. */
+export function getNaturalDurationMs(animation) {
+    return animation.frames.reduce((sum, frame) => sum + frame.duration, 0) * playCount(animation);
+}
 
 const sameCell = (a, b) => a.color === b.color && a.level === b.level;
 
@@ -167,22 +183,26 @@ const sameCell = (a, b) => a.color === b.color && a.level === b.level;
  */
 export function compileCustomAnimation(animation) {
     const events = [];
-    const open = new Map(); // key -> { cell, start }
+    const open = new Map(); // key -> { cell, start, continues }
     const close = (key, end) => {
-        const { cell, start } = open.get(key);
-        events.push({ p: parsePadKey(key), time: start, dur: end - start, color: cell.color, level: cell.level });
+        const { cell, start, continues } = open.get(key);
+        events.push({ p: parsePadKey(key), time: start, dur: end - start, color: cell.color, level: cell.level, ...(continues && { continues }) });
         open.delete(key);
     };
 
     let time = 0;
-    for (const frame of animation.frames) {
+    // While held, the first frame comes after the last one.
+    let before = animation.playback === 'hold' ? animation.frames.at(-1).pads : {};
+    const frames = Array.from({ length: playCount(animation) }, () => animation.frames).flat();
+    for (const frame of frames) {
         for (const key of [...open.keys()]) {
             const next = frame.pads[key];
             if (!next || !sameCell(next, open.get(key).cell)) close(key, time);
         }
         for (const [key, cell] of Object.entries(frame.pads)) {
-            if (!open.has(key)) open.set(key, { cell, start: time });
+            if (!open.has(key)) open.set(key, { cell, start: time, continues: before[key]?.color === cell.color });
         }
+        before = frame.pads;
         time += frame.duration;
     }
     for (const key of [...open.keys()]) close(key, time);
@@ -228,6 +248,11 @@ export function usesRgbOnlyColors(animation) {
 /** @returns {boolean} True if `ms` is an allowed frame duration. */
 export function isValidFrameDuration(ms) {
     return Number.isFinite(ms) && ms >= MIN_FRAME_DURATION_MS && ms <= MAX_FRAME_DURATION_MS;
+}
+
+/** @returns {boolean} True if `count` is an allowed number of repeats. */
+export function isValidRepeats(count) {
+    return Number.isInteger(count) && count >= 1 && count <= MAX_REPEATS;
 }
 
 /** @returns {object} A deep copy of a frame's pads (e.g. for the frame clipboard). */
@@ -328,7 +353,8 @@ const sameOrOff = (a, b) => (a === null || b === null ? a === b : sameCell(a, b)
 
 /**
  * Paint bucket: fills the region of identical pads (same colour and level, or
- * all off) connected to (x, y) horizontally or vertically.
+ * all off) connected to (x, y) horizontally or vertically. It stays where it
+ * starts: on the grid, or on the buttons around it (along one row or column).
  * @param {{pads: object}} frame
  * @param {number} x
  * @param {number} y
@@ -338,12 +364,14 @@ const sameOrOff = (a, b) => (a === null || b === null ? a === b : sameCell(a, b)
 export function floodFillFrame(frame, x, y, cell) {
     const target = cellAt(frame.pads, x, y);
     if (sameOrOff(target, cell)) return false;
+    const inGrid = (px, py) => px >= 0 && py >= 0 && px < GRID_SIZE && py < GRID_SIZE;
+    const startsInGrid = inGrid(x, y);
     const pending = [[x, y]];
     const seen = new Set();
     while (pending.length > 0) {
         const [px, py] = pending.pop();
         const key = padKey(px, py);
-        if (px < 0 || py < 0 || px >= GRID_SIZE || py >= GRID_SIZE || seen.has(key)) continue;
+        if (!isLightPosition(px, py) || inGrid(px, py) !== startsInGrid || seen.has(key)) continue;
         seen.add(key);
         if (!sameOrOff(cellAt(frame.pads, px, py), target)) continue;
         setFrameCell(frame, px, py, cell);
@@ -353,17 +381,21 @@ export function floodFillFrame(frame, x, y, cell) {
 }
 
 const LAST = GRID_SIZE - 1;
-const wrap = n => (n + GRID_SIZE) % GRID_SIZE;
+/** Moves a coordinate along a line of eight, wrapping around; the side columns (or rows) stay put. */
+const shift = (n, delta) => (n >= 0 && n <= LAST ? (n + delta + GRID_SIZE) % GRID_SIZE : n);
 
 /**
  * Whole-frame transforms: each maps a pad to its new position. Shifts wrap
- * around the edges, so moving a drawing eight times brings it back.
+ * around the edges, so moving a drawing eight times brings it back: the grid
+ * and the buttons along the direction of the shift move (e.g. shifting left
+ * also moves the top and bottom rows), the others stay. Mirrors and rotations
+ * turn the whole Launchpad, buttons around the grid included.
  */
 export const FRAME_TRANSFORMS = Object.freeze({
-    shiftLeft: (x, y) => [wrap(x - 1), y],
-    shiftRight: (x, y) => [wrap(x + 1), y],
-    shiftUp: (x, y) => [x, wrap(y - 1)],
-    shiftDown: (x, y) => [x, wrap(y + 1)],
+    shiftLeft: (x, y) => [shift(x, -1), y],
+    shiftRight: (x, y) => [shift(x, 1), y],
+    shiftUp: (x, y) => [x, shift(y, -1)],
+    shiftDown: (x, y) => [x, shift(y, 1)],
     flipHorizontal: (x, y) => [LAST - x, y],
     flipVertical: (x, y) => [x, LAST - y],
     rotateClockwise: (x, y) => [LAST - y, x],
@@ -399,7 +431,7 @@ export const MIN_VISIBLE_FRAME_MS = 34;
  * @returns {number} Milliseconds.
  */
 export function getShortestFrameMs(animation, targetMs) {
-    const natural = animation.frames.reduce((sum, frame) => sum + frame.duration, 0);
+    const natural = getNaturalDurationMs(animation);
     const factor = targetMs > 0 && natural > 0 ? targetMs / natural : 1;
     return Math.min(...animation.frames.map(frame => frame.duration)) * factor;
 }

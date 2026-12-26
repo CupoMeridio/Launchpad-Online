@@ -118,19 +118,19 @@ export function buildClassicHtml() {
       <div class="testo_su_launchpad">Mixer</div>
       <div id="image-container"><img src="assets/icons/Logo.png" alt="Logo" class="square-image"></div>
 
-      <div id="a1" class="grid-item-menu"></div>
-      <div id="a2" class="grid-item-menu"></div>
-      <div id="a3" class="grid-item-menu"></div>
-      <div id="a4" class="grid-item-menu"></div>
-      <div id="a5" class="grid-item-menu"></div>
-      <div id="a6" class="grid-item-menu"></div>
-      <div id="a7" class="grid-item-menu"></div>
-      <div id="a8" class="grid-item-menu"></div>
+      <div id="a1" class="grid-item-menu" data-led="0,-1"></div>
+      <div id="a2" class="grid-item-menu" data-led="1,-1"></div>
+      <div id="a3" class="grid-item-menu" data-led="2,-1"></div>
+      <div id="a4" class="grid-item-menu" data-led="3,-1"></div>
+      <div id="a5" class="grid-item-menu" data-led="4,-1"></div>
+      <div id="a6" class="grid-item-menu" data-led="5,-1"></div>
+      <div id="a7" class="grid-item-menu" data-led="6,-1"></div>
+      <div id="a8" class="grid-item-menu" data-led="7,-1"></div>
 `;
 
     for (let r = 0; r < 8; r++) {
         html += renderPadRow(r);
-        html += `      <div id="m${r + 1}" class="grid-item-menu" data-page="${r}"></div>\n`;
+        html += `      <div id="m${r + 1}" class="grid-item-menu" data-page="${r}" data-led="8,${r}"></div>\n`;
         html += `      <div class="testo_su_launchpad">${CLASSIC_SIDE_LABELS[r]}</div>\n`;
     }
 
@@ -144,20 +144,20 @@ export function buildClassicHtml() {
 export function buildMk3Html() {
     let html = `
       <!-- Top header row (8 control buttons + corner badge) -->
-      <div id="a1" class="grid-item-menu" title="Up">${renderArrowSvg('up', 'mk3-icon')}</div>
-      <div id="a2" class="grid-item-menu" title="Down">${renderArrowSvg('down', 'mk3-icon')}</div>
-      <div id="a3" class="grid-item-menu" title="Left">${renderArrowSvg('left', 'mk3-icon')}</div>
-      <div id="a4" class="grid-item-menu" title="Right">${renderArrowSvg('right', 'mk3-icon')}</div>
-      <div id="a5" class="grid-item-menu"><span class="mk3-btn-text">Session</span></div>
-      <div id="a6" class="grid-item-menu"><span class="mk3-btn-text">Drums</span></div>
-      <div id="a7" class="grid-item-menu"><span class="mk3-btn-text">Keys</span></div>
-      <div id="a8" class="grid-item-menu"><span class="mk3-btn-text">User</span></div>
+      <div id="a1" class="grid-item-menu" data-led="0,-1" title="Up">${renderArrowSvg('up', 'mk3-icon')}</div>
+      <div id="a2" class="grid-item-menu" data-led="1,-1" title="Down">${renderArrowSvg('down', 'mk3-icon')}</div>
+      <div id="a3" class="grid-item-menu" data-led="2,-1" title="Left">${renderArrowSvg('left', 'mk3-icon')}</div>
+      <div id="a4" class="grid-item-menu" data-led="3,-1" title="Right">${renderArrowSvg('right', 'mk3-icon')}</div>
+      <div id="a5" class="grid-item-menu" data-led="4,-1"><span class="mk3-btn-text">Session</span></div>
+      <div id="a6" class="grid-item-menu" data-led="5,-1"><span class="mk3-btn-text">Drums</span></div>
+      <div id="a7" class="grid-item-menu" data-led="6,-1"><span class="mk3-btn-text">Keys</span></div>
+      <div id="a8" class="grid-item-menu" data-led="7,-1"><span class="mk3-btn-text">User</span></div>
       <div id="image-container"><img src="assets/icons/Logo.png" alt="Novation" class="mk3-logo-img"></div>
 `;
 
     for (let r = 0; r < 8; r++) {
         html += renderPadRow(r);
-        html += `      <div id="m${r + 1}" class="grid-item-menu" data-page="${r}" title="Scene ${r + 1}">${renderArrowSvg('right', 'mk3-icon')}</div>\n`;
+        html += `      <div id="m${r + 1}" class="grid-item-menu" data-page="${r}" data-led="8,${r}" title="Scene ${r + 1}">${renderArrowSvg('right', 'mk3-icon')}</div>\n`;
     }
 
     return html;
@@ -193,21 +193,21 @@ export function buildProHtml({ isMk3 = false } = {}) {
         } else {
             topContent = `<span class="pro-btn-text">${PRO_TOP_LABELS[i]}</span>`;
         }
-        html += `      <div id="a${i + 1}" class="grid-item-menu ${btnShapeClass}" title="${PRO_TOP_LABELS[i]}">${topContent}</div>\n`;
+        html += `      <div id="a${i + 1}" class="grid-item-menu ${btnShapeClass}" data-led="${i},-1" title="${PRO_TOP_LABELS[i]}">${topContent}</div>\n`;
     }
     html += `      <div class="pro-corner-button pro-corner-top-right ${btnShapeClass}" id="image-container"><img src="assets/icons/Logo.png" alt="Logo" class="pro-logo-img"></div>\n`;
 
     // Rows 2..9: Left button + 8 central pads + Right scene button
     for (let r = 0; r < 8; r++) {
-        html += `      <div class="grid-item-pro-aux grid-item-pro-left ${btnShapeClass}"><span class="pro-btn-text">${PRO_LEFT_LABELS[r]}</span></div>\n`;
+        html += `      <div class="grid-item-pro-aux grid-item-pro-left ${btnShapeClass}" data-led="-1,${r}"><span class="pro-btn-text">${PRO_LEFT_LABELS[r]}</span></div>\n`;
         html += renderPadRow(r);
-        html += `      <div id="m${r + 1}" class="grid-item-menu ${btnShapeClass}" data-page="${r}" title="Scene ${r + 1}">${renderArrowSvg('right', 'pro-icon')}</div>\n`;
+        html += `      <div id="m${r + 1}" class="grid-item-menu ${btnShapeClass}" data-page="${r}" data-led="8,${r}" title="Scene ${r + 1}">${renderArrowSvg('right', 'pro-icon')}</div>\n`;
     }
 
     // Row 10: Bottom-left corner + 8 bottom buttons + bottom-right corner
     html += `      <div class="pro-corner-button pro-corner-bottom-left ${btnShapeClass}"></div>\n`;
     for (let b = 0; b < 8; b++) {
-        html += `      <div class="grid-item-pro-aux grid-item-pro-bottom ${btnShapeClass}"><span class="pro-btn-text">${PRO_BOTTOM_LABELS[b]}</span></div>\n`;
+        html += `      <div class="grid-item-pro-aux grid-item-pro-bottom ${btnShapeClass}" data-led="${b},8"><span class="pro-btn-text">${PRO_BOTTOM_LABELS[b]}</span></div>\n`;
     }
     html += `      <div class="pro-corner-button pro-corner-bottom-right ${btnShapeClass}"></div>\n`;
 
@@ -257,21 +257,21 @@ export function buildProMk3Html() {
     // 8 Top buttons (a1..a8)
     for (let i = 0; i < 8; i++) {
         const item = PRO_MK3_TOP_BUTTONS[i];
-        html += `      <div id="a${i + 1}" class="grid-item-menu pro-squircle-btn" title="${buttonTitle(item)}">${renderMk3ButtonContent(item)}</div>\n`;
+        html += `      <div id="a${i + 1}" class="grid-item-menu pro-squircle-btn" data-led="${i},-1" title="${buttonTitle(item)}">${renderMk3ButtonContent(item)}</div>\n`;
     }
     html += `      <div class="pro-corner-button pro-corner-top-right pro-squircle-btn" id="image-container"><img src="assets/icons/Logo.png" alt="Logo" class="pro-logo-img"></div>\n`;
 
     // Rows 2..9: Left button + 8 central pads + Right scene button
     for (let r = 0; r < 8; r++) {
         const leftItem = PRO_MK3_LEFT_BUTTONS[r];
-        html += `      <div id="l${r + 1}" class="grid-item-pro-aux grid-item-pro-left pro-squircle-btn" title="${buttonTitle(leftItem)}">${renderMk3ButtonContent(leftItem)}</div>\n`;
+        html += `      <div id="l${r + 1}" class="grid-item-pro-aux grid-item-pro-left pro-squircle-btn" data-led="-1,${r}" title="${buttonTitle(leftItem)}">${renderMk3ButtonContent(leftItem)}</div>\n`;
 
         // 8 central pads
         html += renderPadRow(r);
 
         // Right scene button
         const sceneItem = PRO_MK3_SCENE_BUTTONS[r];
-        html += `      <div id="m${r + 1}" class="grid-item-menu pro-squircle-btn" data-page="${r}" title="Scene ${r + 1} (${sceneItem.label})"><span class="pro-scene-arrow">&gt;</span><span class="pro-subtext">${sceneItem.label}</span></div>\n`;
+        html += `      <div id="m${r + 1}" class="grid-item-menu pro-squircle-btn" data-page="${r}" data-led="8,${r}" title="Scene ${r + 1} (${sceneItem.label})"><span class="pro-scene-arrow">&gt;</span><span class="pro-subtext">${sceneItem.label}</span></div>\n`;
     }
 
     // Row 10: Bottom-left Setup corner + 8 split column slots + bottom-right blank corner
@@ -282,7 +282,7 @@ export function buildProMk3Html() {
         const subtextClass = isDots ? 'pro-subtext pro-subtext-dots' : 'pro-subtext';
         html += `      <div class="pro-split-column">\n`;
         html += `        <div class="grid-item-pro-aux pro-split-top pro-squircle-btn" title="Track ${b + 1}"></div>\n`;
-        html += `        <div class="grid-item-pro-aux grid-item-pro-bottom pro-split-bottom pro-squircle-btn" title="${bottomItem.text} (${bottomItem.subtext})"><span class="pro-btn-text">${bottomItem.text}</span><span class="${subtextClass}">${bottomItem.subtext}</span></div>\n`;
+        html += `        <div class="grid-item-pro-aux grid-item-pro-bottom pro-split-bottom pro-squircle-btn" data-led="${b},8" title="${bottomItem.text} (${bottomItem.subtext})"><span class="pro-btn-text">${bottomItem.text}</span><span class="${subtextClass}">${bottomItem.subtext}</span></div>\n`;
         html += `      </div>\n`;
     }
     html += `      <div class="pro-corner-button pro-corner-bottom-right pro-squircle-btn"></div>\n`;

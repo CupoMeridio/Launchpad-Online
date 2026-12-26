@@ -313,7 +313,7 @@ test('custom animations: malformed fields are reported precisely', () => {
     assert.match(errors, /Animation 1: "id" must use lowercase letters/);
     assert.match(errors, /Animation 1: "playback" must be one of: once, hold/);
     assert.match(errors, /Animation 1, Frame 1: duration must be between 10 and 10000 ms/);
-    assert.match(errors, /Frame 1, pad "9,9": is not a pad of the 8x8 grid/);
+    assert.match(errors, /Frame 1, pad "9,9": is not a pad of the grid nor a button around it/);
     assert.match(errors, /Frame 1, pad "1,1": has an unknown color "nope"/);
     assert.match(errors, /Frame 1, pad "2,2": level must be one of: full, medium, low/);
     assert.match(errors, /Animation 1, Frame 2: "pads" must be an object/);
@@ -322,6 +322,14 @@ test('custom animations: malformed fields are reported precisely', () => {
         const frames = [{ duration, pads: {} }];
         assert.match(validateProject(withCustomAnimation({ frames })).errors.join('\n'), /Frame 1: duration must be between/, String(duration));
     }
+
+    for (const repeats of [0, 1.5, '2', 33]) {
+        assert.match(validateProject(withCustomAnimation({ repeats })).errors.join('\n'), /"repeats" must be a whole number between 1 and 32/, String(repeats));
+    }
+    assert.equal(validateProject(withCustomAnimation({ repeats: 32 })).isValid, true);
+
+    const aroundTheGrid = withCustomAnimation({ frames: [{ duration: 100, pads: { '8,0': { color: 'red' }, '0,-1': { color: 'red' }, '-1,3': { color: 'red' }, '7,8': { color: 'red' } } }] });
+    assert.equal(validateProject(aroundTheGrid).isValid, true, 'the buttons around the grid are valid keys');
 
     const empty = withCustomAnimation({ frames: [] });
     assert.match(validateProject(empty).errors.join('\n'), /must have between 1 and 256 frames/);

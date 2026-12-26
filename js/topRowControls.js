@@ -26,8 +26,8 @@ import { AUTOMAP_BUTTONS_Y, LAUNCHPAD_COLS, LEFT_BUTTONS_X } from './constants.j
 import { getTranslation } from './i18n.js';
 import { restartPadSequences } from './interaction.js';
 import { getEffectiveModel } from './launchpadView.js';
-import { stopAllLights } from './lights.js';
-import { flushPhysicalColors, getLpColor, setPhysicalColor } from './physicalInterface.js';
+import { setRestingLight, stopAllLights } from './lights.js';
+import { flushPhysicalColors, getActiveDeviceProfile } from './physicalInterface.js';
 import {
     closeProjectBrowser,
     isProjectBrowserOpen,
@@ -174,7 +174,7 @@ function paintScreenButton(button, action) {
 }
 
 function paintPhysicalButton(position, action) {
-    setPhysicalColor(getLpColor(action?.lit ? 'green' : 'off'), position); // no Launchpad: does nothing
+    setRestingLight(position, action?.lit ? 'green' : null); // no Launchpad: only remembered
 }
 
 /**
@@ -190,12 +190,14 @@ export function syncTopRowLights() {
         paintScreenButton(document.getElementById(`a${index + 1}`), action);
         paintPhysicalButton([index, AUTOMAP_BUTTONS_Y], action);
     }
-    // Pro MK3 left-column arrows (the other models have no such buttons).
+    // Pro MK3 left-column arrows (the other models have no such buttons: the
+    // Pro (2015) has a left column, but no arrows in it).
     const target = arrowTarget();
+    const hardwareHasArrows = getActiveDeviceProfile()?.modelType === 'pro-mk3';
     LEFT_COLUMN_ARROWS.forEach((direction, row) => {
         const action = arrowAction(target, direction);
         paintScreenButton(document.getElementById(`l${row + 1}`), action);
-        paintPhysicalButton([LEFT_BUTTONS_X, row], action);
+        if (hardwareHasArrows) paintPhysicalButton([LEFT_BUTTONS_X, row], action);
     });
     flushPhysicalColors();
 }

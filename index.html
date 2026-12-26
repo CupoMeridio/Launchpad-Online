@@ -459,6 +459,10 @@
         <button type="button" class="inspector-close" id="creator-close" aria-label="Close editor"
           data-i18n-aria-label="a11y.closeEditor">×</button>
       </header>
+      <div class="inspector-actions">
+        <button type="button" class="inspector-action" id="creator-import-project" data-i18n="creator.import">Import project</button>
+      </div>
+      <input type="file" id="creator-project-zip-input" class="file-input-hidden" accept=".zip,application/zip,application/x-zip-compressed">
       <div class="studio-submode-bar">
         <div class="studio-submode-toggle" role="tablist" aria-label="Studio mode"
           data-i18n-aria-label="a11y.studioMode">
@@ -508,10 +512,6 @@
         <label for="creator-video" data-i18n="creator.video">Tutorial video (YouTube)</label>
         <input type="url" id="creator-video" maxlength="300" autocomplete="off"
           data-i18n-placeholder="creator.videoPlaceholder" placeholder="https://youtu.be/...">
-        <div class="inspector-actions">
-          <button type="button" class="inspector-action" id="creator-import-project" data-i18n="creator.import">Import project</button>
-        </div>
-        <input type="file" id="creator-project-zip-input" class="file-input-hidden" accept=".zip,application/zip,application/x-zip-compressed">
       </section>
       <div class="creator-view-tab-bar" role="tablist" aria-label="Editor sections"
         data-i18n-aria-label="a11y.editorSections">
@@ -625,6 +625,10 @@
             <option value="once" data-i18n="creator.anim.playbackOnce">Play once</option>
             <option value="hold" data-i18n="creator.anim.playbackHold">While held (loop)</option>
           </select>
+          <div id="creator-anim-repeats-row">
+            <label for="creator-anim-repeats" data-i18n="creator.anim.repeats">Repeats</label>
+            <input type="number" id="creator-anim-repeats" min="1" max="32" step="1" value="1">
+          </div>
 
           <div class="inspector-page-heading">
             <span data-i18n="creator.anim.frames">Frames</span>

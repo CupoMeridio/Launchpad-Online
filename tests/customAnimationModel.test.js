@@ -20,6 +20,8 @@ import {
     transformFramePads,
     FRAME_TRANSFORMS,
     getShortestFrameMs,
+    getNaturalDurationMs,
+    MAX_REPEATS,
     getCustomAnimationColors
 } from '../js/customAnimationModel.js';
 
@@ -35,13 +37,18 @@ test('light names and pad keys', () => {
 
     assert.equal(padKey(3, 7), '3,7');
     assert.deepEqual(parsePadKey('3,7'), [3, 7]);
-    assert.equal(parsePadKey('8,0'), null, 'off the grid');
+    assert.deepEqual(parsePadKey('8,0'), [8, 0], 'a scene button');
+    assert.deepEqual(parsePadKey('0,-1'), [0, -1], 'a top-row button');
+    assert.deepEqual(parsePadKey('-1,7'), [-1, 7], 'a left-column button (Pro)');
+    assert.deepEqual(parsePadKey('7,8'), [7, 8], 'a bottom-row button (Pro)');
+    for (const key of ['-1,-1', '8,8', '-1,8', '8,-1']) assert.equal(parsePadKey(key), null, `corner ${key}`);
+    for (const key of ['9,0', '0,9', '-2,0', '0,-2', '10,1']) assert.equal(parsePadKey(key), null, `off the Launchpad: ${key}`);
     assert.equal(parsePadKey('a,b'), null);
 });
 
 test('new animations start with one empty frame and get unique ids', () => {
     assert.deepEqual(createCustomAnimation({ id: 'anim-1', name: 'Intro' }), {
-        id: 'anim-1', name: 'Intro', playback: 'once', frames: [{ duration: DEFAULT_FRAME_DURATION_MS, pads: {} }]
+        id: 'anim-1', name: 'Intro', playback: 'once', repeats: 1, frames: [{ duration: DEFAULT_FRAME_DURATION_MS, pads: {} }]
     });
     assert.equal(createCustomAnimationId([]), 'anim-1');
     assert.equal(createCustomAnimationId(['anim-1', 'anim-3']), 'anim-2');
@@ -79,8 +86,25 @@ test('compilation emits one event per pad and run of the same colour', () => {
         { p: [0, 0], time: 0, dur: 150, color: 'red', level: 'full' },
         { p: [1, 0], time: 0, dur: 100, color: 'red', level: 'full' },
         { p: [1, 0], time: 100, dur: 50, color: 'green', level: 'full' },
-        { p: [0, 0], time: 150, dur: 200, color: 'red', level: 'low' }
+        { p: [0, 0], time: 150, dur: 200, color: 'red', level: 'low', continues: true }
     ]);
+});
+
+test('repeats play the frames in a row, once per count, only when the animation is not a loop', () => {
+    const animation = { ...createCustomAnimation({ id: 'a' }), repeats: 3 };
+    animation.frames = [{ duration: 100, pads: { '0,0': RED, '1,1': GREEN } }, { duration: 50, pads: { '1,1': GREEN } }];
+    const { events, duration } = compileCustomAnimation(animation);
+    assert.equal(duration, 450);
+    assert.equal(getNaturalDurationMs(animation), 450);
+    assert.deepEqual(events.filter(({ p }) => p[0] === 0).map(({ time, dur }) => [time, dur]), [[0, 100], [150, 100], [300, 100]]);
+    assert.deepEqual(events.filter(({ p }) => p[0] === 1).map(({ time, dur }) => [time, dur]), [[0, 450]], 'a pad that never changes stays lit across the repeats');
+    assert.equal(getShortestFrameMs(animation, 225), 25, 'a target duration is shared among the repeats');
+
+    const loop = { ...animation, playback: 'hold' };
+    assert.equal(compileCustomAnimation(loop).duration, 150);
+    assert.equal(getNaturalDurationMs(loop), 150);
+    assert.deepEqual([undefined, 0, 2.5, '3', MAX_REPEATS + 1, MAX_REPEATS].map(repeats => normalizeCustomAnimation({ id: 'a', repeats }).repeats),
+        [1, 1, 1, 1, 1, MAX_REPEATS]);
 });
 
 test('a single frame compiles to steady lights for its duration; empty frames are pauses', () => {
@@ -161,6 +185,45 @@ test('transforms move, mirror and rotate the drawing; shifts wrap around', () =>
     const copy = transformFramePads(pads, 'flipVertical');
     copy['0,7'].color = 'green';
     assert.equal(pads['0,0'].color, 'red', 'cells are copied');
+});
+
+test('flood fill stays where it starts: on the grid, or on the buttons around it', () => {
+    const frame = { duration: 100, pads: {} };
+    assert.equal(floodFillFrame(frame, 2, 2, BLUE), true);
+    assert.equal(Object.keys(frame.pads).length, 64, 'the whole grid, not the buttons around it');
+    assert.ok(Object.keys(frame.pads).every(key => key.split(',').every(v => v >= 0 && v <= 7)));
+
+    const buttons = { duration: 100, pads: { '3,-1': { ...RED } } };
+    assert.equal(floodFillFrame(buttons, 0, -1, BLUE), true);
+    assert.deepEqual(Object.keys(buttons.pads).sort(), ['0,-1', '1,-1', '2,-1', '3,-1'], 'along the top row, up to the red button');
+    assert.equal(buttons.pads['3,-1'].color, 'red');
+
+    const column = { duration: 100, pads: {} };
+    floodFillFrame(column, 8, 4, BLUE);
+    assert.deepEqual(Object.keys(column.pads).sort(), Array.from({ length: 8 }, (_, y) => `8,${y}`).sort(),
+        'the scene column only: corners hold no button, so it does not turn onto the top row');
+});
+
+test('transforms on the buttons around the grid: shifts move them along their line, mirrors and rotations turn the whole Launchpad', () => {
+    const pads = { '0,-1': RED, '8,2': BLUE, '-1,5': GREEN, '4,8': RED };
+    assert.deepEqual(keys(transformFramePads(pads, 'shiftLeft')), ['-1,5', '3,8', '7,-1', '8,2'], 'top and bottom rows move, side columns stay');
+    assert.deepEqual(keys(transformFramePads(pads, 'shiftDown')), ['-1,6', '0,-1', '4,8', '8,3'], 'side columns move, top and bottom rows stay');
+    assert.deepEqual(keys(transformFramePads(pads, 'flipHorizontal')), ['-1,2', '3,8', '7,-1', '8,5']);
+    assert.deepEqual(keys(transformFramePads(pads, 'flipVertical')), ['-1,2', '0,8', '4,-1', '8,5']);
+    assert.deepEqual(keys(transformFramePads(pads, 'rotateClockwise')), ['-1,4', '2,-1', '5,8', '8,0'], 'the top row turns into the scene column');
+    for (const name of Object.keys(FRAME_TRANSFORMS)) {
+        assert.ok(Object.keys(transformFramePads(pads, name)).every(key => parsePadKey(key)), `${name} keeps every button on the Launchpad`);
+    }
+    let shifted = pads;
+    for (let i = 0; i < 8; i++) shifted = transformFramePads(shifted, 'shiftUp');
+    assert.deepEqual(shifted, pads, 'eight shifts bring the drawing back');
+});
+
+test('buttons around the grid compile and validate like pads', () => {
+    const animation = normalizeCustomAnimation({ id: 'frame', playback: 'once', frames: [{ duration: 100, pads: { '8,0': RED, '0,-1': BLUE, '-1,-1': RED } }] });
+    assert.deepEqual(Object.keys(animation.frames[0].pads).sort(), ['0,-1', '8,0'], 'corners are dropped');
+    const { events } = compileCustomAnimation(animation);
+    assert.deepEqual(events.map(event => event.p), [[0, -1], [8, 0]]);
 });
 
 test('shortest frame accounts for stretching to a target duration', () => {

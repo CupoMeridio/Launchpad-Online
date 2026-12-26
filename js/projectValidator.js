@@ -30,10 +30,12 @@ import {
     PLAYBACK_MODES,
     LIGHT_LEVELS,
     MAX_CUSTOM_FRAMES,
+    MAX_REPEATS,
     MIN_FRAME_DURATION_MS,
     MAX_FRAME_DURATION_MS,
     CUSTOM_ANIMATION_ID_PATTERN,
     isValidFrameDuration,
+    isValidRepeats,
     parsePadKey,
     parseCustomLightName
 } from './customAnimationModel.js';
@@ -295,7 +297,7 @@ function validateFrame(frame, label, errors) {
         return;
     }
     Object.entries(frame.pads).forEach(([key, cell]) => {
-        const message = parsePadKey(key) ? frameCellRule(cell) : 'is not a pad of the 8x8 grid ("x,y" with 0-7)';
+        const message = parsePadKey(key) ? frameCellRule(cell) : 'is not a pad of the grid nor a button around it ("x,y" with 0-7, or -1 / 8 on one side)';
         if (message) errors.push(`${label}, pad "${key}": ${message}`);
     });
 }
@@ -314,6 +316,9 @@ function validateCustomAnimation(animation, index, errors) {
     }
     if (!PLAYBACK_MODES.includes(animation.playback)) {
         errors.push(`${label}: "playback" must be one of: ${PLAYBACK_MODES.join(', ')}`);
+    }
+    if (isPresent(animation.repeats) && !isValidRepeats(animation.repeats)) {
+        errors.push(`${label}: "repeats" must be a whole number between 1 and ${MAX_REPEATS}`);
     }
     if (!Array.isArray(animation.frames) || animation.frames.length === 0 || animation.frames.length > MAX_CUSTOM_FRAMES) {
         errors.push(`${label}: must have between 1 and ${MAX_CUSTOM_FRAMES} frames`);

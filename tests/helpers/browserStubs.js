@@ -8,11 +8,16 @@
 const LAUNCHPAD_PADS = 64;
 
 function selectorMatches(element, selector) {
-    // Supports '.class', '#id' and compound '.a.b'.
-    const parts = selector.trim().match(/[.#][\w-]+/g) || [];
-    return parts.length > 0 && parts.every(part => (
-        part.startsWith('#') ? element.id === part.slice(1) : element.classList.contains(part.slice(1))
-    ));
+    // Supports '.class', '#id', '[data-name]' and compounds such as '.a.b'.
+    const parts = selector.trim().match(/[.#][\w-]+|\[data-[\w-]+\]/g) || [];
+    return parts.length > 0 && parts.every(part => {
+        if (part.startsWith('#')) return element.id === part.slice(1);
+        if (part.startsWith('[')) {
+            const name = part.slice(6, -1).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+            return element.dataset[name] !== undefined;
+        }
+        return element.classList.contains(part.slice(1));
+    });
 }
 
 export function createElement(tagName = 'div', { id = '', className = '', dataset = {} } = {}) {
@@ -166,6 +171,7 @@ export function createElement(tagName = 'div', { id = '', className = '', datase
 /**
  * Builds a Launchpad: a container with 64 pads (`.grid-item[data-index]`),
  * 8 page buttons and the 8 top-row buttons, wired as children so events bubble.
+ * Like the rendered view, the buttons carry their position in `data-led`.
  */
 export function createLaunchpad() {
     const launchpad = createElement('div', { id: 'Launchpad' });
@@ -173,11 +179,11 @@ export function createLaunchpad() {
         launchpad.appendChild(createElement('div', { className: 'grid-item', dataset: { index: String(index) } }))
     );
     const pageButtons = Array.from({ length: 8 }, (_, page) =>
-        launchpad.appendChild(createElement('div', { className: 'grid-item-menu', dataset: { page: String(page) } }))
+        launchpad.appendChild(createElement('div', { className: 'grid-item-menu', dataset: { page: String(page), led: `8,${page}` } }))
     );
     // The top row: a1 (leftmost) to a8, as on every rendered Launchpad model.
     const topButtons = Array.from({ length: 8 }, (_, index) =>
-        launchpad.appendChild(createElement('div', { id: `a${index + 1}`, className: 'grid-item-menu' }))
+        launchpad.appendChild(createElement('div', { id: `a${index + 1}`, className: 'grid-item-menu', dataset: { led: `${index},-1` } }))
     );
     return { launchpad, pads, pageButtons, topButtons };
 }
@@ -235,6 +241,7 @@ export function installBrowserStubs() {
         querySelectorAll(selector) {
             if (selector === '.grid-item') return launchpad.pads;
             if (selector.includes('[data-page]')) return launchpad.pageButtons;
+            if (selector === '#Launchpad [data-led]') return [...launchpad.pageButtons, ...launchpad.topButtons];
             return [];
         }
     };

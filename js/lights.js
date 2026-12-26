@@ -6,9 +6,9 @@
  */
 
 import { scheduler, fader, activeAnimations } from './animationEngine.js';
-import { flushPhysicalColors, getLpColor, setPhysicalColor } from './physicalInterface.js';
-import { setWebColor } from './webInterface.js';
-import { LAUNCHPAD_COLS, LAUNCHPAD_ROWS } from './constants.js';
+import { flushPhysicalColors } from './physicalInterface.js';
+import { setButtonStatesHidden } from './webInterface.js';
+import { LAUNCHPAD_COLS, LAUNCHPAD_ROWS, SIDE_BUTTON_POSITIONS } from './constants.js';
 
 import { 
     animations, 
@@ -68,21 +68,47 @@ export function stopAnimationLoop() {
 
 /**
  * Stops every light at once ("stop all"): pending and running animations and
- * fades are dropped, and the 8x8 grid is turned off on screen and on the
- * Launchpad. Side and top buttons keep their own lights.
+ * fades are dropped, the grid is turned off on screen and on the Launchpad,
+ * and the buttons around it show their own state again (see setRestingLight).
  */
 export function stopAllLights() {
     scheduler.clear();
     activeAnimations.clear();
     fader.clear();
-    const off = getLpColor('off');
     for (let y = 0; y < LAUNCHPAD_ROWS; y++) {
-        for (let x = 0; x < LAUNCHPAD_COLS; x++) {
-            setWebColor('off', [x, y]);
-            setPhysicalColor(off, [x, y]); // no Launchpad: does nothing
-        }
+        for (let x = 0; x < LAUNCHPAD_COLS; x++) fader.rest([x, y]);
     }
-    flushPhysicalColors();
+    SIDE_BUTTON_POSITIONS.forEach(p => fader.rest(p));
+    flushPhysicalColors(); // no Launchpad: does nothing
+}
+
+/**
+ * Sets the colour a button around the grid shows on the Launchpad when no
+ * light plays on it (e.g. the active page, the arrows that drive something).
+ * A light playing on the button covers it; the button shows it again when the
+ * light ends. The caller flushes (flushPhysicalColors).
+ * @param {[number, number]} p
+ * @param {string|null} colorName - Null: off.
+ */
+export function setRestingLight(p, colorName) {
+    fader.setResting(p, colorName);
+}
+
+/**
+ * Shows or hides the state of the buttons around the grid (active page,
+ * arrows), on screen and on the Launchpad, while something else draws on them
+ * (the Studio's frame editor). Hidden states are still kept up to date and
+ * come back when shown again. The caller flushes (flushPhysicalColors).
+ * @param {boolean} shown
+ */
+export function setButtonStatesShown(shown) {
+    if (fader.restingShown === shown) return;
+    fader.restingShown = shown;
+    setButtonStatesHidden(!shown);
+    // Buttons playing a light keep it: they show (or not) their state when it ends.
+    SIDE_BUTTON_POSITIONS.forEach(p => {
+        if (!fader.activeFades.has(`${p[0]},${p[1]}`)) fader.rest(p);
+    });
 }
 
 /**

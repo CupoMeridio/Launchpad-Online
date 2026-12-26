@@ -83,6 +83,39 @@ class FadeSystem {
         // Only the pads fading now. Key: "x,y", value: FadeState object.
         this.activeFades = new Map();
         this.pool = []; // Reuse state objects
+        // The animation that lit each button last, for those that say so. Key: "x,y".
+        this.owners = new Map();
+        // The colour a button shows on the hardware when no light plays on it
+        // (page and arrow indicators). Key: "x,y", value: colour name.
+        // On screen those indicators are CSS classes under the LED layer.
+        this.restingLights = new Map();
+        // False while something else draws on the buttons (the Studio's frame
+        // editor): their resting colours are kept but not shown.
+        this.restingShown = true;
+    }
+
+    /**
+     * Sets the colour a button returns to on the hardware when no light plays
+     * on it, and shows it now unless a light is playing there.
+     * @param {[number, number]} p
+     * @param {string|null} colorName - Null: off.
+     */
+    setResting(p, colorName) {
+        const key = `${p[0]},${p[1]}`;
+        if (colorName) this.restingLights.set(key, colorName);
+        else this.restingLights.delete(key);
+        if (this.restingShown && !this.activeFades.has(key)) setPhysicalColor(getLpColor(colorName ?? 'off'), p);
+    }
+
+    /**
+     * Shows a position with no light playing: off on screen, its resting colour
+     * (off for the pads) on the hardware.
+     * @param {[number, number]} p
+     */
+    rest(p) {
+        setWebColor('off', p);
+        const resting = this.restingShown ? this.restingLights.get(`${p[0]},${p[1]}`) : null;
+        setPhysicalColor(getLpColor(resting ?? 'off'), p);
     }
 
     /**
@@ -91,11 +124,15 @@ class FadeSystem {
      * @param {string} colorName - Color name key.
      * @param {number} duration - Total duration in ms.
      * @param {string} mode - 'standard', 'instant', 'multi' or 'steady'.
-     * @param {object|null} [config] - 'multi': { sequence }; 'steady': { level, start? }, where
-     *   `start` is the scheduled start time (defaults to now), so late ticks do not delay frames.
+     * @param {object|null} [config] - 'multi': { sequence }; 'steady': { level, start?, now? }, where
+     *   `start` is the scheduled start time (defaults to now), so late ticks do not delay frames, and
+     *   `now` the time of the tick that chose the light: by the clock, a few ms ahead, a light
+     *   shorter than a tick could be over already, and the pad would stay dark until the next one.
+     *   `owner` (any mode): the animation lighting the pad, see isLitBy().
      */
     add(p, colorName, duration, mode = 'standard', config = null) {
         const key = `${p[0]},${p[1]}`;
+        this.owners.set(key, config?.owner ?? null);
 
         let state = this.activeFades.get(key);
 
@@ -116,7 +153,19 @@ class FadeSystem {
         // snake step synced to a short sample) would otherwise be over before the
         // next update ever draws it; and a steady frame (custom animations) that
         // replaces one ending in the same tick must not leave the pad dark.
-        this._updateFade(key, state, performance.now() - state.start);
+        this._updateFade(key, state, (config?.now ?? performance.now()) - state.start);
+    }
+
+    /**
+     * On every pad the last light wins, and the one it covers ends there: an
+     * animation asks this before changing the brightness of a light it has
+     * already on, so that a pad covered in the meantime does not come back.
+     * @param {[number, number]} p
+     * @param {object} owner - The animation, as given to add().
+     * @returns {boolean} False if another light, or an "off", came after its own.
+     */
+    isLitBy(p, owner) {
+        return this.owners.get(`${p[0]},${p[1]}`) === owner;
     }
 
     update(now) {
@@ -193,16 +242,16 @@ class FadeSystem {
         setPhysicalColor(getLpColor(state.color, level), state.p);
     }
 
-    /** Turns the pad off and releases the fade. */
+    /** Ends the light (see rest()) and releases the fade. */
     _finish(key, state) {
-        setWebColor('off', state.p);
-        setPhysicalColor(getLpColor('off'), state.p);
+        this.rest(state.p);
         this._recycle(key, state);
     }
 
     /** Drops every running fade (e.g. "stop all"); the caller turns the LEDs off. */
     clear() {
         [...this.activeFades.entries()].forEach(([key, state]) => this._recycle(key, state));
+        this.owners.clear();
     }
 
     _recycle(key, state) {

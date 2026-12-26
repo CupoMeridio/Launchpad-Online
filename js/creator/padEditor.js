@@ -12,7 +12,7 @@ import {
     MAX_PAD_STEPS,
     MAX_PROJECT_PAGES
 } from '../constants.js';
-import { getShortestFrameMs, MIN_VISIBLE_FRAME_MS, parseCustomLightName } from '../customAnimationModel.js';
+import { getNaturalDurationMs, getShortestFrameMs, MIN_VISIBLE_FRAME_MS, parseCustomLightName } from '../customAnimationModel.js';
 import { getTranslation, translate } from '../i18n.js';
 import { animations } from '../lights.js';
 import { showNotification } from '../notifications.js';
@@ -250,8 +250,7 @@ function findDraftAnimation(lightName) {
 function describeCustomLightTiming(step, sample, animation) {
     const syncedMs = sample && step.syncToSound && step.buffer?.duration > 0 ? step.buffer.duration * 1000 : 0;
     if (!syncedMs) {
-        const naturalMs = animation.frames.reduce((sum, frame) => sum + frame.duration, 0);
-        return translate('creator.customLightOwnSpeed', { seconds: (naturalMs / 1000).toFixed(2) });
+        return translate('creator.customLightOwnSpeed', { seconds: (getNaturalDurationMs(animation) / 1000).toFixed(2) });
     }
     const shortest = getShortestFrameMs(animation, syncedMs);
     return shortest < MIN_VISIBLE_FRAME_MS

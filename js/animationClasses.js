@@ -4,7 +4,7 @@
  * Contains various animation logic classes.
  */
 
-import { fader } from './animationEngine.js';
+import { fader, activeAnimations } from './animationEngine.js';
 import { alphabetCoords, numberCoords, symbolCoords } from './animationData.js';
 
 /**
@@ -365,9 +365,32 @@ export class ScrollingTextAnimation {
     }
 }
 
+/** Ms two events may be apart and still be one light: only rounding. */
+const SAME_LIGHT_GAP_MS = 0.01;
+
+/**
+ * Marks the events, sorted by time, that only change the brightness of a light
+ * already on: same pad and colour as the event before, with no gap.
+ */
+function markContinuing(events) {
+    const last = new Map(); // "x,y" -> event
+    events.forEach(event => {
+        if (!event.level) return;
+        const key = event.p.join();
+        const before = last.get(key);
+        event.continues = before !== undefined && before.color === event.color
+            && before.time + before.dur >= event.time - SAME_LIGHT_GAP_MS;
+        last.set(key, event);
+    });
+}
+
 /**
  * Generic class for animations that can be pre-calculated: `generatorFn(duration)`
- * returns the events, played in time order.
+ * returns the events, played in time order. An event may carry its own colour
+ * (multicolour lights such as the firework and the hearts) and, in 'steady'
+ * mode, its brightness level: a pad covered by another light stays so until
+ * the next change of colour. `onTrigger` replaces the default playing of an
+ * event (used by the colour sequences).
  */
 export class PrecomputedAnimation {
     constructor(colorName, duration, generatorFn, onTrigger) {
@@ -375,6 +398,7 @@ export class PrecomputedAnimation {
         this.colorName = colorName;
         this.events = generatorFn(duration);
         this.events.sort((a, b) => a.time - b.time);
+        markContinuing(this.events);
         this.cursor = 0;
         this.onTrigger = onTrigger;
     }
@@ -385,14 +409,11 @@ export class PrecomputedAnimation {
         while (this.cursor < this.events.length) {
             const event = this.events[this.cursor];
             if (elapsed >= event.time) {
-                // Trigger event
                 if (this.onTrigger) {
                     this.onTrigger(event, this.colorName);
-                } else {
-                    // Default behavior: FadeSystem. An event may carry its own colour
-                    // (multicolour lights such as the firework and the hearts).
-                    let mode = event.mode || 'standard';
-                    fader.add(event.p, event.color ?? this.colorName, event.dur, mode);
+                } else if (!event.continues || fader.isLitBy(event.p, this)) {
+                    const config = event.level ? { level: event.level, owner: this } : null;
+                    fader.add(event.p, event.color ?? this.colorName, event.dur, event.mode || 'standard', config);
                 }
                 this.cursor++;
             } else {
@@ -439,4 +460,43 @@ export function buildRealEqEvents(duration) {
         }
     }
     return events;
+}
+
+/** A random element of `list`. */
+export const pickRandom = list => list[Math.floor(Math.random() * list.length)];
+
+/**
+ * A light that keeps some pads lit as long as its pad is held.
+ * @param {string} colorName
+ * @param {(x: number, y: number) => Array<[number, number]>} getPoints - The pads to light when (x, y) is pressed.
+ */
+export function createMomentaryHold(colorName, getPoints) {
+    return {
+        on: (x, y) => getPoints(x, y).forEach(p => fader.add(p, colorName, 999999, 'instant')),
+        off: (x, y) => getPoints(x, y).forEach(p => fader.add(p, 'off', 0, 'instant')),
+        type: 'momentary'
+    };
+}
+
+/**
+ * A light that plays an endless animation as long as its pad is held: each pad has its own.
+ * @param {(x: number, y: number) => { update: (now: number) => boolean, stop: () => void }} create
+ */
+export function createHeldAnimation(create) {
+    const running = new Map(); // "x,y" -> animation
+    const stop = key => {
+        running.get(key)?.stop();
+        running.delete(key);
+    };
+    return {
+        on: (x, y) => {
+            const key = `${x},${y}`;
+            stop(key);
+            const animation = create(x, y);
+            running.set(key, animation);
+            activeAnimations.add(animation);
+        },
+        off: (x, y) => stop(`${x},${y}`),
+        type: 'momentary'
+    };
 }

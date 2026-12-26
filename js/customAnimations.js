@@ -51,7 +51,7 @@ class CustomAnimationPlayback {
             this.cursor = 0;
         }
         while (this.cursor < this.events.length && elapsed >= this.events[this.cursor].time) {
-            this.trigger(this.events[this.cursor]);
+            this.trigger(this.events[this.cursor], now);
             this.cursor++;
         }
         // Finished only once the whole duration has elapsed, so a restart during the
@@ -61,10 +61,13 @@ class CustomAnimationPlayback {
         return finished;
     }
 
-    trigger(event) {
+    trigger(event, now) {
+        const key = padKey(...event.p);
+        // A pad covered by another light does not come back for a change of brightness.
+        if (event.continues && this.litPads.has(key) && !fader.isLitBy(event.p, this)) return;
         // Scheduled start, not "now": a late tick must not shift the rest of the animation.
-        fader.add(event.p, event.color, event.dur, 'steady', { level: event.level, start: this.startTime + event.time });
-        this.litPads.set(padKey(...event.p), event.p);
+        fader.add(event.p, event.color, event.dur, 'steady', { level: event.level, start: this.startTime + event.time, now, owner: this });
+        this.litPads.set(key, event.p);
     }
 
     /** Ends the playback and turns off the pads it lit. */
