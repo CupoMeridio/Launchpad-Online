@@ -61,6 +61,7 @@ const DIFFICULTY_OPTIONS = [
 const ORIGIN_OPTIONS = [
     { value: '', i18n: 'projectBrowser.filterAll', fallback: 'All' },
     { value: 'ableton', i18n: 'projectBrowser.origin.ableton', fallback: 'Ableton' },
+    { value: 'unipad', i18n: 'projectBrowser.origin.unipad', fallback: 'UniPad' },
     { value: 'original', i18n: 'projectBrowser.origin.original', fallback: 'Original' }
 ];
 

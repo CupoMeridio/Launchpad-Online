@@ -15,6 +15,7 @@ const { fader, activeAnimations, scheduler } = await import('../js/animationEngi
 const { triggerAnimation, releaseAnimation, stopAllLights, animations } = await import('../js/lights.js');
 const { PrecomputedAnimation } = await import('../js/animationClasses.js');
 const { buildDoubleSweepEvents, buildSquareWaveEvents, buildSquareWaveReverseEvents, buildCornerEvents, buildShortCrossEvents, buildHalfCrossEvents, buildFlashCrossEvents, buildRingsEvents, buildMirrorEvents, buildCenterSquareEvents } = await import('../js/animations/geometric.js');
+const { buildCoolDownEvents } = await import('../js/animations/basic.js');
 const { buildHeldRunEvents, buildRowFillEvents } = await import('../js/animations/directional.js');
 const { webColorMap, LED_LEVELS } = await import('../js/webInterface.js');
 
@@ -550,4 +551,17 @@ test('sparkle_hold keeps the pressed pad lit with one random spark at a time, un
     tick(clock + 1); // at once, also the spark just lit
     assert.deepEqual(litPads(), []);
     assert.equal(activeAnimations.size, 0);
+});
+
+test('cool down goes from white to its colour through a neighbouring hue, and ends dim', () => {
+    const look = color => buildCoolDownEvents(3, 4, color, 700).map(({ time, dur, color: c, level }) => [time, dur, c, level]);
+    assert.deepEqual(look('blue'), [
+        [0, 100, 'white', 'full'], [100, 300, 'cyan', 'full'], [400, 200, 'blue', 'full'], [600, 100, 'blue', 'low']
+    ]);
+    assert.deepEqual(look('cyan').map(([, , c]) => c), ['white', 'cyan', 'cyan', 'cyan'], 'no hue in between');
+
+    triggerAnimation('cool_down_red', 3, 4, 0.7);
+    assert.deepEqual([...play(690).keys()], [35], 'only the pressed pad');
+    play(740);
+    assert.equal(litNow(), '', 'off after the given duration');
 });

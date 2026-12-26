@@ -21,6 +21,7 @@ Queste animazioni vengono eseguite una volta quando il tasto viene premuto. Sost
 | `fade_{color}` | Dissolvenza standard del tasto premuto. |
 | `stay_{color}` | Il tasto premuto resta acceso, sempre uguale, per tutta la durata, anche dopo il rilascio. |
 | `stay_dim_{color}` | Come Stay, a luce bassa. |
+| `cool_down_{color}` | Il tasto premuto lampeggia di bianco, poi si raffredda verso il colore scelto passando per una tinta vicina (per il blu: azzurro) e sfuma. |
 | `matrix_rain_{color}` | Effetto pioggia stile Matrix su tutta la griglia. |
 | `matrix_rain_up_{color}`, `matrix_rain_left_{color}`, `matrix_rain_right_{color}` | Come sopra, verso l'alto, verso sinistra o verso destra. |
 | `explode_{color}` | Espansione a quadrato dal punto di pressione verso l'esterno. |

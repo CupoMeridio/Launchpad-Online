@@ -263,8 +263,8 @@ export const DEFAULT_TARGET_DEVICE = 'rgb';
 /** Difficulty classes shown in the project browser and set in the editor. */
 export const PROJECT_DIFFICULTIES = ['easy', 'medium', 'hard'];
 
-/** Where a project comes from: an Ableton conversion or an original app project. */
-export const PROJECT_ORIGINS = ['ableton', 'original'];
+/** Where a project comes from: an Ableton or UniPad conversion, or an original app project. */
+export const PROJECT_ORIGINS = ['ableton', 'unipad', 'original'];
 
 /**
  * Validates and normalizes the target hardware declared by a project.

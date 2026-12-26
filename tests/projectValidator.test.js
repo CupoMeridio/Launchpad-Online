@@ -274,7 +274,7 @@ test('validates optional catalog metadata fields', () => {
     project.difficulty = 'hard';
     project.origin = 'remix';
     errors = validateProject(project).errors.join('\n');
-    assert.match(errors, /"origin" must be one of: ableton, original/);
+    assert.match(errors, /"origin" must be one of: ableton, unipad, original/);
 
     project.origin = 'original';
     project.description = 42;
