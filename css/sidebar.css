@@ -550,7 +550,7 @@
 }
 
 .project-filter-label {
-    min-width: 86px;
+    min-width: 160px;
     color: var(--text-muted);
     font-size: 11px;
     font-weight: 600;
@@ -904,11 +904,6 @@
 .project-card-origin[data-origin="original"] {
     border-color: var(--success-color);
     color: var(--success-color);
-}
-
-.project-card-device[data-device="universal"] {
-    border-color: var(--border-hover);
-    color: var(--text-muted);
 }
 
 .project-card-device[data-device="legacy"] {

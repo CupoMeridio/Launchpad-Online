@@ -26,7 +26,7 @@ test('creates a project with schema-compatible pages and stable sample paths', (
 
     assert.equal(result.id, 'citta-test');
     assert.equal(result.project.id, 'citta-test');
-    assert.equal(result.project.targetDevice, 'universal');
+    assert.equal(result.project.targetDevice, 'rgb');
     assert.equal(Object.hasOwn(result.project, 'bpm'), false);
     assert.equal(result.project.pages.length, 2);
     assert.equal(result.project.pages[0].sounds.length, 64);
@@ -110,7 +110,7 @@ test('createDraft initializes draft and isDraftDirty detects modified or untouch
 
     const freshDraft = createDraft();
     assert.equal(freshDraft.name, '');
-    assert.equal(freshDraft.targetDevice, 'universal');
+    assert.equal(freshDraft.targetDevice, 'rgb');
     assert.equal(freshDraft.pages.length, 1);
     assert.equal(freshDraft.changeCount, 0);
     assert.equal(freshDraft.savedChangeCount, 0);
@@ -158,7 +158,7 @@ test('buildDraftFromProject reconstructs editor draft from project schema and fi
 
     const draft = buildDraftFromProject(project, fileMap);
     assert.equal(draft.name, 'Test Project');
-    assert.equal(draft.targetDevice, 'universal');
+    assert.equal(draft.targetDevice, 'rgb');
     const rgbDraft = buildDraftFromProject({ ...project, targetDevice: 'rgb' }, fileMap);
     assert.equal(rgbDraft.targetDevice, 'rgb');
     assert.equal(draft.pages.length, 2);
@@ -348,13 +348,12 @@ test('projectZip roundtrips image background files and builds correct draft fall
 });
 
 test('normalizeTargetDevice validates and normalizes target device names', () => {
-    assert.equal(normalizeTargetDevice('universal'), 'universal');
     assert.equal(normalizeTargetDevice('legacy'), 'legacy');
     assert.equal(normalizeTargetDevice('rgb'), 'rgb');
-    assert.equal(normalizeTargetDevice('unknown'), 'universal');
-    assert.equal(normalizeTargetDevice(null), 'universal');
-    assert.equal(normalizeTargetDevice(undefined), 'universal');
-    assert.equal(normalizeTargetDevice(123), 'universal');
+    assert.equal(normalizeTargetDevice('unknown'), 'rgb');
+    assert.equal(normalizeTargetDevice(null), 'rgb');
+    assert.equal(normalizeTargetDevice(undefined), 'rgb');
+    assert.equal(normalizeTargetDevice(123), 'rgb');
 });
 
 test('createDraftStep is a PadStep plus the editor-only sample fields', () => {
@@ -508,10 +507,8 @@ test('draft device check counts RGB-only lights on legacy targets', async () => 
     getPadSteps(draft.pages[0], 4)[0].light = 'custom:red';
     assert.equal(checkDraftDeviceConsistency(draft), 3);
 
-    for (const targetDevice of ['rgb', 'universal']) {
-        draft.targetDevice = targetDevice;
-        assert.equal(checkDraftDeviceConsistency(draft), 0, targetDevice);
-    }
+    draft.targetDevice = 'rgb';
+    assert.equal(checkDraftDeviceConsistency(draft), 0);
 });
 
 test('custom animations survive a zip round trip and stay referenced by their pads', async () => {

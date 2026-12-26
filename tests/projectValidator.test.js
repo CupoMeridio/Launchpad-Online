@@ -239,22 +239,19 @@ test('validates optional targetDevice configuration option', () => {
     const project = createValidProject();
     assert.equal(validateProject(project).isValid, true);
 
-    project.targetDevice = 'universal';
+    project.targetDevice = 'rgb';
     assert.equal(validateProject(project).isValid, true);
 
     project.targetDevice = 'legacy';
     assert.equal(validateProject(project).isValid, true);
 
-    project.targetDevice = 'rgb';
-    assert.equal(validateProject(project).isValid, true);
-
     project.targetDevice = 'invalid-device';
     let errors = validateProject(project).errors.join('\n');
-    assert.match(errors, /"targetDevice" must be one of: universal, legacy, rgb/);
+    assert.match(errors, /"targetDevice" must be one of: legacy, rgb/);
 
     project.targetDevice = 123;
     errors = validateProject(project).errors.join('\n');
-    assert.match(errors, /"targetDevice" must be one of: universal, legacy, rgb/);
+    assert.match(errors, /"targetDevice" must be one of: legacy, rgb/);
 });
 
 test('validates optional catalog metadata fields', () => {

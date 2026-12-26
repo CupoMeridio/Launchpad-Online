@@ -254,8 +254,12 @@ export const ANIMATION_COLOR_TIERS = {
 export const ANIMATION_COLORS = Object.keys(ANIMATION_COLOR_TIERS);
 
 
-export const TARGET_DEVICES = ['universal', 'legacy', 'rgb'];
-export const DEFAULT_TARGET_DEVICE = 'universal';
+/**
+ * The Launchpad family a project's lights were designed for. Every project plays
+ * on every model: this only explains why its colours may differ on another one.
+ */
+export const TARGET_DEVICES = ['legacy', 'rgb'];
+export const DEFAULT_TARGET_DEVICE = 'rgb';
 
 /** Difficulty classes shown in the project browser and set in the editor. */
 export const PROJECT_DIFFICULTIES = ['easy', 'medium', 'hard'];
@@ -265,9 +269,9 @@ export const PROJECT_ORIGINS = ['ableton', 'original'];
 
 /**
  * Validates and normalizes the target hardware declared by a project.
- * Falls back to 'universal' whenever the value is absent or unrecognized.
+ * Falls back to 'rgb' (every colour available) whenever the value is absent or unrecognized.
  * @param {string|null} [targetDevice]
- * @returns {'universal' | 'legacy' | 'rgb'}
+ * @returns {'legacy' | 'rgb'}
  */
 export function normalizeTargetDevice(targetDevice) {
     return (typeof targetDevice === 'string' && TARGET_DEVICES.includes(targetDevice))

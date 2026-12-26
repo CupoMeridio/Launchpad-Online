@@ -21,7 +21,7 @@ import { normalizeCustomAnimations, parseCustomLightName, usesRgbOnlyColors } fr
  * Legacy Launchpads only support the five base colors, so RGB-only variants
  * (and any group left with no variants) are removed for a 'legacy' target.
  * @param {Array<object>} groups - Catalog groups whose `variants[].tier` marks the required hardware.
- * @param {string} [targetDevice] - 'universal' | 'legacy' | 'rgb'.
+ * @param {string} [targetDevice] - 'legacy' | 'rgb'.
  * @returns {Array<object>} Groups compatible with the target device.
  */
 export function filterCatalogByDevice(groups, targetDevice = DEFAULT_TARGET_DEVICE) {
@@ -330,7 +330,7 @@ export function normalizeProjectMetadata(source = {}) {
  * @param {string} [name=''] - Project name.
  * @param {Array<object>|null} [pages=null] - Project pages, defaults to 1 blank page.
  * @param {object} [options]
- * @param {string} [options.targetDevice] - 'universal' | 'legacy' | 'rgb'.
+ * @param {string} [options.targetDevice] - 'legacy' | 'rgb'.
  * @param {object} [options.appearance] - Canonical appearance (see appearanceModel.js);
  *   each asset is a catalog path string, an uploaded File, or null.
  * @param {object[]} [options.animations] - Custom light animations (see customAnimationModel.js).

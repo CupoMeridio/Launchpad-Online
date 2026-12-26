@@ -7,7 +7,6 @@
 import { audioEngine } from '../audio.js';
 import {
     DEFAULT_LIGHT_DURATION_SEC,
-    DEFAULT_TARGET_DEVICE,
     LAUNCHPAD_PADS,
     MAX_PAD_STEPS,
     MAX_PROJECT_PAGES
@@ -130,15 +129,9 @@ export function updateTargetDeviceWarnings() {
     if (rgbLightCount > 0) {
         messages.push(translate('creator.warning.legacyWithRgb', { count: rgbLightCount }));
     }
-    const connectedProfile = getActiveDeviceProfile();
-    if (connectedProfile) {
-        const connectedType = connectedProfile.type;
-        const target = draft.targetDevice || DEFAULT_TARGET_DEVICE;
-        if (target === 'legacy' && connectedType === 'rgb') {
-            messages.push(translate('creator.warning.hardwareMismatch', { connected: 'RGB', target: 'Legacy' }));
-        } else if (target === 'rgb' && connectedType === 'legacy') {
-            messages.push(translate('creator.warning.hardwareMismatch', { connected: 'Legacy', target: 'RGB' }));
-        }
+    // The opposite case needs no warning: RGB models show every legacy colour.
+    if (draft.targetDevice === 'rgb' && getActiveDeviceProfile()?.type === 'legacy') {
+        messages.push(translate('creator.warning.rgbOnLegacy'));
     }
     if (messages.length > 0) {
         warningEl.hidden = false;
@@ -160,7 +153,7 @@ function updateInspectorProjectHeader(draft, page) {
         }
     }
     setProps('project-creator-name', { value: draft.name });
-    setProps('creator-target-device', { value: draft.targetDevice || DEFAULT_TARGET_DEVICE });
+    setProps('creator-target-device', { value: draft.targetDevice });
     setProps('creator-artist', { value: draft.artist || '' });
     setProps('creator-title', { value: draft.title || '' });
     setProps('creator-creator', { value: draft.creator || '' });

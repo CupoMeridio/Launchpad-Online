@@ -34,7 +34,7 @@ const PROJECTS = [
         creator: 'Launchpad PWA',
         difficulty: 'hard',
         origin: 'ableton',
-        targetDevice: 'universal',
+        targetDevice: 'rgb',
         description: 'Melodic anthem',
         video: '',
         configPath: 'projects/faded.json'
@@ -70,7 +70,7 @@ const PROJECTS = [
         title: 'Circles',
         difficulty: 'hard',
         origin: 'ableton',
-        // Unrecognized values must fall back to the schema default.
+        // Unrecognized values must not show a tag.
         targetDevice: 'bogus',
         description: 'Ritmic',
         video: '',
@@ -176,8 +176,10 @@ test('renders a collapsed card per project with difficulty, origin and device ba
     assert.equal(badgeOf(cardFor('original'), 'device').dataset.device, 'rgb');
 });
 
-test('normalizes an unrecognized target device to universal', () => {
-    assert.equal(badgeOf(cardFor('unknown-device'), 'device').dataset.device, 'universal');
+test('explains the device tag, and shows none for an unrecognized device', () => {
+    assert.equal(badgeOf(cardFor('weapon'), 'device').getAttribute('data-i18n-title'), 'projectBrowser.device.legacyHint');
+    assert.equal(badgeOf(cardFor('original'), 'device').getAttribute('data-i18n-title'), 'projectBrowser.device.rgbHint');
+    assert.ok(!badgeOf(cardFor('unknown-device'), 'device'));
 });
 
 test('built-in descriptions carry a translation key; imported ones keep their own text', () => {
