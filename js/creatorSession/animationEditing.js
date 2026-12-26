@@ -49,9 +49,9 @@ export class AnimationEditing extends ProjectEditing {
     }
 
     /** Opens a draft with its first animation selected, in a single notification. */
-    open(initialDraft = null) {
+    open(initialDraft = null, connectedType = undefined) {
         this.batch(() => {
-            super.open(initialDraft);
+            super.open(initialDraft, connectedType);
             this.resetAnimationEditor(this.draft.animations?.[0]?.id ?? null);
         });
     }

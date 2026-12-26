@@ -176,6 +176,7 @@
     "creator.ledWhite": "White",
     "creator.targetDevice": "Target device",
     "creator.targetDevice.legacy": "Legacy (Classic / S / Mini)",
+    "creator.targetDevice.legacyNote": "Only the colours legacy Launchpads can show are offered. To use them all, choose RGB.",
     "creator.targetDevice.rgb": "RGB (Mk2 / Pro / X / Mini Mk3)",
     "creator.targetDevice.badgeRgb": "RGB only",
     "creator.warning.legacyWithRgb": "Warning: this project targets Legacy hardware but contains {count} pad(s) with RGB animations. On Legacy devices, colors will be mapped to the basic palette (red/green/amber).",

@@ -131,6 +131,7 @@ export class CreatorSessionCore {
     // subclasses override, since they would run before the subclass is set up.
     #resetCore() {
         this.draft = null;
+        this.isNewProject = false;
         this.editorActive = false;
         this.activePageIndex = 0;
         this.activePadIndex = null;
@@ -141,10 +142,16 @@ export class CreatorSessionCore {
         this.pendingTextAnimation = null;
     }
 
-    open(initialDraft = null) {
+    /**
+     * @param {object|null} [initialDraft] - An imported project; null starts a new one.
+     * @param {string} [connectedType] - 'legacy' | 'rgb': the connected Launchpad, which
+     *   a new project is designed for. Without one, the default applies.
+     */
+    open(initialDraft = null, connectedType = undefined) {
         // One place defines a clean session; opening then only layers the new draft.
         this.reset();
-        this.draft = initialDraft || createDraft();
+        this.draft = initialDraft || createDraft('', null, { targetDevice: connectedType });
+        this.isNewProject = !initialDraft;
         this.editorActive = true;
         this.activePadIndex = 0;
         this.changes.notify({ type: 'draft' });

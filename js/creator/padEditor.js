@@ -123,6 +123,7 @@ export function updateTargetDeviceWarnings() {
     const warningEl = document.getElementById('creator-target-warning');
     const draft = creatorSession.getDraft();
     if (!warningEl || !draft) return;
+    setProps('creator-target-legacy-note', { hidden: draft.targetDevice !== 'legacy' });
     const messages = [];
     const rgbLightCount = checkDraftDeviceConsistency(draft);
     if (rgbLightCount > 0) {

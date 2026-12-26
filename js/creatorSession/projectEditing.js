@@ -57,6 +57,20 @@ export class ProjectEditing extends CreatorSessionCore {
     }
 
     /**
+     * A Launchpad was connected: a new project still untouched is designed for
+     * it. Any other keeps its target, which the user or its author chose.
+     * @param {string} [connectedType] - 'legacy' | 'rgb', undefined when disconnected.
+     * @returns {boolean} True if the target changed.
+     */
+    followConnectedDevice(connectedType) {
+        if (!connectedType || !this.isNewProject || this.draft.changeCount > 0) return false;
+        if (this.draft.targetDevice === connectedType) return false;
+        this.draft.targetDevice = connectedType;
+        this.changes.notify({ type: 'meta', field: 'targetDevice' }); // Not an edit: nothing to save
+        return true;
+    }
+
+    /**
      * Updates a free-text catalog field. The raw value is kept so the input is
      * not rewritten while the user types; export trims it.
      * @param {string} field

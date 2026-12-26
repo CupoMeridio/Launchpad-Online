@@ -20,6 +20,7 @@ import {
 import { restoreProjectAppearance } from '../project.js';
 import { setCustomAnimations } from '../customAnimations.js';
 import { closeDialog, openDialog } from '../dialog.js';
+import { getActiveDeviceProfile } from '../physicalInterface.js';
 import { creatorSession } from '../projectCreatorState.js';
 import { setSidebarOpen } from '../sidebarNavigator.js';
 import { getPadElement } from '../webInterface.js';
@@ -154,7 +155,7 @@ const CHANGE_PLANNERS = {
     // inspector would rewrite it while the user is still typing.
     pads: (change) => (change.field === 'duration' ? [] : ['grid', 'inspector', 'warnings']),
     meta: (change) => (change.field === 'targetDevice'
-        ? ['rebuildPresets', 'presets', 'warnings', 'animationEditor']
+        ? ['inspector', 'rebuildPresets', 'presets', 'warnings', 'animationEditor']
         : ['liveToolbar']),
     theme: (change) => [`preview:${change.aspect}`, ...(themeFormNeedsRender(change) ? ['theme'] : [])],
     mode: (_change, isEditMode) => ['resetCounters', 'stopPlayback', 'modeUi', 'liveToolbar', ...(isEditMode ? ['grid', 'inspector'] : [])],
@@ -267,7 +268,7 @@ export function openCreator() {
     setSidebarOpen(false);
 
     // Fresh session: the 'draft' change renders the whole editor.
-    creatorSession.open();
+    creatorSession.open(null, getActiveDeviceProfile()?.type);
 }
 
 function updateLiveToolbar() {
@@ -381,6 +382,7 @@ function initEditorShellListeners() {
     });
     listen(window, 'deviceprofilechange', () => {
         if (creatorSession.isEditorActive()) {
+            creatorSession.followConnectedDevice(getActiveDeviceProfile()?.type);
             updateTargetDeviceWarnings();
             syncCreatorPageButtons(); // A Launchpad just connected shows the draft page
             syncAnimationCanvas(); // and the frame being drawn
