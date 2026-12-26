@@ -88,7 +88,7 @@
       "description": "This is perhaps the project the community recommends most to anyone picking up a Launchpad for the first time: playing it shows how the device works and helps you get comfortable with it. The project is by Otarygen, while Orphynex plays it in the video. It was designed for legacy Launchpads, but works on every model.",
       "video": "https://www.youtube.com/watch?v=7VIJmT0XSdA",
       "coverImage": "https://static-1.ivoox.com/audios/7/0/5/3/5851505773507_XXL.jpg",
-      "iconImage": "https://yt3.googleusercontent.com/ytc/AIdro_n628O_NBnZVVXYtseFOnLooxkLj1jIpLNb4pj0GWFCxrI=s160-c-k-c0x00ffffff-no-rj",
+      "iconImage": "projects/Alan Walker - Faded/icon.jpg",
       "configPath": "projects/Alan Walker - Faded/Alan Walker - Faded.json"
     },
     {
@@ -148,7 +148,7 @@
       "description": "This is the remastered version of one of the most viewed Launchpad covers on YouTube: the first one, from 2017, has passed 18 million views. The author is Clement Show, who also plays it in the video. The project was made for UniPad, another app the Launchpad community is very fond of, and this conversion brings it here. The lights were designed for RGB Launchpads: the project still works on legacy models, but the colours differ from the original ones.",
       "video": "https://www.youtube.com/watch?v=-96eVsFJW-M",
       "coverImage": "projects/Alan Walker - The Spectre (Remastered)/cover.jpg",
-      "iconImage": "https://yt3.googleusercontent.com/ytc/AIdro_n628O_NBnZVVXYtseFOnLooxkLj1jIpLNb4pj0GWFCxrI=s160-c-k-c0x00ffffff-no-rj",
+      "iconImage": "projects/Alan Walker - The Spectre (Remastered)/icon.jpg",
       "configPath": "projects/Alan Walker - The Spectre (Remastered)/Alan Walker - The Spectre (Remastered).json"
     }
   ]
