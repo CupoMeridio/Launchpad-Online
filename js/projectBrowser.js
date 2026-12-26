@@ -67,8 +67,8 @@ const ORIGIN_OPTIONS = [
 const DEVICE_OPTIONS = [
     { value: '', i18n: 'projectBrowser.filterAll', fallback: 'All' },
     { value: 'universal', i18n: 'projectBrowser.device.universal', fallback: 'Universal' },
-    { value: 'legacy', i18n: 'projectBrowser.device.legacy', fallback: 'Classic / MK2' },
-    { value: 'rgb', i18n: 'projectBrowser.device.rgb', fallback: 'MK3 / Pro' }
+    { value: 'legacy', i18n: 'projectBrowser.device.legacy', fallback: 'Legacy' },
+    { value: 'rgb', i18n: 'projectBrowser.device.rgb', fallback: 'RGB' }
 ];
 
 // `catalog` keeps the order the projects are listed in, which mixes built-in
