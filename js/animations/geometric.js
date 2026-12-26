@@ -75,9 +75,9 @@ export function buildSquareWaveEvents(dur = 500) {
 export function buildSquareWaveReverseEvents(dur = 500) {
     const step = dur / 8;
     return [...SQUARE_RINGS].reverse().flatMap((pads, i) => pads.flatMap(p => [
-        { p, time: i * step, dur: step, mode: 'instant', level: 'full' },
-        { p, time: (i + 1) * step, dur: step, mode: 'instant', level: 'medium' },
-        { p, time: (i + 2) * step, dur: step * 3, mode: 'instant', level: 'low' }
+        { p, time: i * step, dur: step, mode: 'steady', level: 'full' },
+        { p, time: (i + 1) * step, dur: step, mode: 'steady', level: 'medium' },
+        { p, time: (i + 2) * step, dur: step * 3, mode: 'steady', level: 'low' }
     ]));
 }
 
@@ -89,7 +89,7 @@ export function buildSquareWaveReverseEvents(dur = 500) {
 export function buildSquareFrameEvents(pads, dur = 300) {
     const step = dur / 3;
     return ['full', 'medium', 'low'].flatMap((level, i) =>
-        pads.map(p => ({ p, time: i * step, dur: step, mode: 'instant', level })));
+        pads.map(p => ({ p, time: i * step, dur: step, mode: 'steady', level })));
 }
 
 /** Steps a light of the double sweep stays on: its trail. The two lights move in turn, one pad each step. */

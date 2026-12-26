@@ -12,11 +12,11 @@ let clock = 0;
 globalThis.performance = { now: () => clock };
 
 const { fader, activeAnimations, scheduler } = await import('../js/animationEngine.js');
-const { triggerAnimation, releaseAnimation, animations } = await import('../js/lights.js');
+const { triggerAnimation, releaseAnimation, stopAllLights, animations } = await import('../js/lights.js');
 const { PrecomputedAnimation } = await import('../js/animationClasses.js');
 const { buildDoubleSweepEvents, buildSquareWaveEvents, buildSquareWaveReverseEvents, buildCornerEvents, buildShortCrossEvents, buildHalfCrossEvents, buildFlashCrossEvents, buildRingsEvents, buildMirrorEvents, buildCenterSquareEvents } = await import('../js/animations/geometric.js');
 const { buildHeldRunEvents, buildRowFillEvents } = await import('../js/animations/directional.js');
-const { webColorMap } = await import('../js/webInterface.js');
+const { webColorMap, LED_LEVELS } = await import('../js/webInterface.js');
 
 /** Advances the animation loop to time `t`, in the same order as lights.js. */
 function tick(t) {
@@ -148,6 +148,28 @@ test('a square wave grows from the centre, or closes from the border with a trai
     const [grow, close] = [...activeAnimations].map(({ events }) => events);
     assert.deepEqual([litAt(grow, 50), rings(close, 350)], ['3,3 3,4 4,3 4,4', 'fmll'], 'wherever the pressed pad is');
     activeAnimations.clear();
+});
+
+test('every library light with a brightness of its own shows it', () => {
+    const checked = [];
+    for (const name of Object.keys(animations).filter(key => /_red$|rainbow/.test(key) && animations[key].type === 'fixed')) {
+        stopAllLights();
+        triggerAnimation(name, 3, 4, 0.6);
+        const events = [...activeAnimations][0]?.events?.filter(({ level }) => level && level !== 'full') ?? [];
+        if (events.length === 0) continue;
+        checked.push(name);
+        assert.deepEqual([...new Set(events.map(({ mode }) => mode))], ['steady'], `${name}: the other modes choose the brightness themselves`);
+    }
+    assert.ok(checked.includes('square_wave_reverse_red') && checked.includes('square_frame_4x4_red'), checked.join());
+
+    stopAllLights();
+    const start = clock;
+    triggerAnimation('square_frame_2x2_red', 0, 0, 0.3);
+    const shown = [50, 150, 250].map(ms => {
+        tick(start + ms);
+        return Number(launchpad.pads[27].style['--led-level']);
+    });
+    assert.deepEqual(shown, [LED_LEVELS.full, LED_LEVELS.medium, LED_LEVELS.low]);
 });
 
 test('a square frame lights up and gets dimmer', () => {
