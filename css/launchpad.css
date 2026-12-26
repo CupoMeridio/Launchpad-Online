@@ -94,14 +94,19 @@
 }
 
 /*
-  Pad style when active (i.e., while playing).
-  - Emissive layer lights up with the user's UI accent color at full emission.
+  Pad lit by a light (webInterface.setWebColor sets --led-color and --led-level).
 */
 .grid-item.active,
 .grid-item-menu.active {
   --pad-base: #989898;
-  --led-color: var(--accent-blue);
-  --led-level: 1;
+}
+
+/*
+  Pad held down: it goes in a little, like a real one, and takes no colour (a
+  pad is coloured only by the lights of the project).
+*/
+.grid-item.pressed {
+  scale: 0.94;
 }
 
 /*

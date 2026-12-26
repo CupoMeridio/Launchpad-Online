@@ -51,18 +51,11 @@ let currentPadSource = null;
 const padStepCounters = new Map();
 const activePressAnimations = new Map();
 /**
- * Pads showing press feedback. A press the pad source ignores (e.g. painting a
- * custom animation frame) adds none, so its release must not clear the LED.
- */
-const pressedPads = new Set();
-
-/**
  * Resets pad step round-robin counters (e.g. on project load).
  */
 export function resetPadStepCounters() {
     restartPadSequences();
     activePressAnimations.clear();
-    pressedPads.clear();
 }
 
 /**
@@ -190,8 +183,7 @@ export function triggerPad(index) {
         padStepCounters.set(playback.counterKey, (playback.stepIndex + 1) % playback.totalSteps);
     }
 
-    pressedPads.add(index);
-    pad.classList.add('active');
+    pad.classList.add('pressed'); // no colour: only lights colour a pad
 }
 
 /**
@@ -211,7 +203,7 @@ export function releasePad(index) {
         releaseAnimation(animationName, x, y);
     }
 
-    if (pressedPads.delete(index)) pad.classList.remove('active');
+    pad.classList.remove('pressed');
 }
 
 /**

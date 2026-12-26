@@ -110,7 +110,7 @@ export function clearPadDecorations() {
     for (let index = 0; index < LAUNCHPAD_PADS; index++) {
         const pad = getPadElement(index);
         if (!pad) continue;
-        pad.classList.remove('creator-pad-assigned', 'creator-pad-selected', 'creator-pad-colorless', 'active');
+        pad.classList.remove('creator-pad-assigned', 'creator-pad-selected', 'creator-pad-colorless', 'pressed');
         delete pad.dataset.creatorLed;
         delete pad.dataset.steps;
         pad.style.removeProperty('--creator-led-color');
