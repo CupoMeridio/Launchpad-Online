@@ -431,6 +431,27 @@
         </div>
       </div>
       <button id="openSidebar"><span class="icon">☰</span></button>
+      <!-- TUTORIAL: plays the project by itself; only for projects with a recorded performance (js/tutorial.js) -->
+      <button type="button" id="tutorial-open" class="tutorial-open" data-i18n="tutorial.open" data-i18n-title="tutorial.openHint" hidden>Tutorial</button>
+      <div id="tutorial-bar" class="tutorial-bar" role="group" aria-label="Tutorial" data-i18n-aria-label="tutorial.open" hidden>
+        <button type="button" id="tutorial-play" class="tutorial-play" data-i18n="tutorial.play">Play</button>
+        <span id="tutorial-clock" class="tutorial-clock"></span>
+        <label><span data-i18n="tutorial.page">Page</span> <select id="tutorial-section"></select></label>
+        <label data-i18n-title="tutorial.repeatHint"><input type="checkbox" id="tutorial-repeat"> <span data-i18n="tutorial.repeat">Repeat page</span></label>
+        <label data-i18n-title="tutorial.speedHint"><span data-i18n="tutorial.speed">Speed</span>
+          <select id="tutorial-speed">
+            <option value="1">100%</option>
+            <option value="0.75">75%</option>
+            <option value="0.5">50%</option>
+            <option value="0.25">25%</option>
+          </select></label>
+        <button type="button" id="tutorial-close" class="tutorial-close" aria-label="Close the tutorial" data-i18n-aria-label="tutorial.close" data-i18n-title="tutorial.close">✕</button>
+        <div class="tutorial-timeline">
+          <!-- step: how far an arrow key moves it, in ms -->
+          <input type="range" id="tutorial-seek" min="0" max="0" step="1000" value="0" aria-label="Position in the song" data-i18n-aria-label="tutorial.seek" data-i18n-title="tutorial.seekHint">
+          <div id="tutorial-marks" class="tutorial-marks" aria-hidden="true"></div>
+        </div>
+      </div>
       <main>
         <!--
           LAUNCHPAD

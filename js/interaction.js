@@ -124,6 +124,16 @@ export function getPadStepCursor(counterKey) {
 }
 
 /**
+ * Sets the step a pad of the active project plays next.
+ * @param {number} page
+ * @param {number} index - Pad index (0-63).
+ * @param {number} presses - How many times it was pressed before (past the last step it starts again).
+ */
+export function cuePadStep(page, index, presses) {
+    padStepCounters.set(`${page}:${index}`, presses);
+}
+
+/**
  * Default pad source: the active performance project.
  * @param {number} index - Pad index (0-63).
  * @returns {PadPlayback|null}

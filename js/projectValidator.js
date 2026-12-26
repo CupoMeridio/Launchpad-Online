@@ -37,6 +37,7 @@ import {
     parsePadKey,
     parseCustomLightName
 } from './customAnimationModel.js';
+import { describePerformanceEventError } from './performanceModel.js';
 
 const HEX_COLOR_PATTERN = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
@@ -106,7 +107,8 @@ const PROJECT_FIELDS = {
     launchpadRotation: numberBetween(LAUNCHPAD_ROTATION_MIN, LAUNCHPAD_ROTATION_MAX),
     launchpadSize: numberBetween(LAUNCHPAD_SIZE_MIN, LAUNCHPAD_SIZE_MAX),
     targetDevice: oneOf(TARGET_DEVICES, ' if provided'),
-    animations: value => (Array.isArray(value) ? null : 'must be an array if provided')
+    animations: value => (Array.isArray(value) ? null : 'must be an array if provided'),
+    performance: value => (Array.isArray(value) ? null : 'must be an array if provided')
 };
 
 /** Optional fields of the nested `visualizer` object. */
@@ -204,6 +206,7 @@ export function validateProject(project) {
 
     const animationIds = Array.isArray(project.animations) ? validateCustomAnimations(project.animations, errors) : new Set();
     validateCustomLightReferences(project.pages, animationIds, errors);
+    if (Array.isArray(project.performance)) validatePerformance(project.performance, project.pages.length, errors);
 
     return { isValid: errors.length === 0, errors };
 }
@@ -267,6 +270,13 @@ function validatePage(page, pageIndex) {
         validateStepArrayField(entries, pageNum, field, errors);
     }
     return errors;
+}
+
+function validatePerformance(events, pageCount, errors) {
+    events.forEach((event, index) => {
+        const message = describePerformanceEventError(event, pageCount);
+        if (message) errors.push(`Performance, Event ${index + 1}: ${message}`);
+    });
 }
 
 // ----------------------------------------------------------------------------

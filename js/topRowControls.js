@@ -8,7 +8,7 @@
  *   1st-4th (arrows)   drive the project browser while it is open, otherwise the
  *                      side menu while it is open (see sidebarNavigator.js):
  *                      Up / Down move the highlight, Right acts, Left goes back
- *   5th                stop all: every sound and every light
+ *   5th                stop all: every sound and every light (it pauses the tutorial)
  *   6th                open / close the side menu (and the project browser)
  *   8th                restart the sequences: multi-step pads back to their first step
  *
@@ -34,6 +34,7 @@ import {
     moveProjectBrowserSelection,
     openProjectBrowserSelection
 } from './projectBrowser.js';
+import { pauseTutorial } from './tutorial.js';
 import {
     activateSidebarFocus,
     backSidebar,
@@ -112,6 +113,7 @@ function pressMenuButton() {
  */
 export function handleTopRowPress(index) {
     if (index === TOP_ROW.STOP_ALL) {
+        pauseTutorial();
         audioEngine.stopAllSounds();
         stopAllLights();
         return 'stop';

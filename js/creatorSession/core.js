@@ -15,6 +15,7 @@
  */
 
 import { LAUNCHPAD_PADS, MAX_PROJECT_PAGES } from '../constants.js';
+import { removePerformancePage } from '../performanceModel.js';
 import {
     createDraft,
     createProjectPage,
@@ -252,6 +253,7 @@ export class CreatorSessionCore {
         }
         const previousActive = this.activePageIndex;
         this.draft.pages.splice(index, 1);
+        this.draft.performance = removePerformancePage(this.draft.performance, index);
         // Removing a page before the active one shifts its index; removing the
         // active one selects the neighbour that took its place.
         const nextActive = index < previousActive ? previousActive - 1 : previousActive;

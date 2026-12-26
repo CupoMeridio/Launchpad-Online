@@ -33,6 +33,7 @@ import { bindStaticUIEvents } from './ui.js';
 import { initializePersonalizeLaunchpadMenu } from './launchpadAppearance.js';
 import { getTranslation, initializeLanguageControls } from './i18n.js';
 import { showNotification } from './notifications.js';
+import { initTutorial, pauseTutorial } from './tutorial.js';
 import { initInteraction, setTopRowHandlers } from './interaction.js';
 import { handleLeftColumnPress, handleTopRowPress, syncTopRowLights } from './topRowControls.js';
 import { stopAnimationLoop, startAnimationLoop } from './lights.js';
@@ -62,9 +63,11 @@ function initCoreUi() {
     initLaunchpadView();
     setTopRowHandlers({ press: handleTopRowPress, pressLeft: handleLeftColumnPress, sync: syncTopRowLights });
     window.addEventListener('project-browser-change', syncTopRowLights);
+    window.addEventListener('project-browser-change', pauseTutorial); // the browser covers its controls
     window.addEventListener('sidebar-change', syncTopRowLights);
     syncTopRowLights();
     initializeBackgroundControls();
+    initTutorial();
 
     document.getElementById('toggle-project-creator')?.addEventListener('click', async () => {
         try {
@@ -221,6 +224,7 @@ function initAnimationLifecycle() {
         if (isVisible) {
             startAnimationLoop();
         } else {
+            pauseTutorial(); // a hidden tab keeps no time
             stopAnimationLoop();
         }
     });

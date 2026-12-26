@@ -23,6 +23,7 @@ import { closeDialog, openDialog } from '../dialog.js';
 import { getActiveDeviceProfile } from '../physicalInterface.js';
 import { creatorSession } from '../projectCreatorState.js';
 import { setSidebarOpen } from '../sidebarNavigator.js';
+import { closeTutorial } from '../tutorial.js';
 import { getPadElement } from '../webInterface.js';
 import { bindMetadataFields, listen, setProps } from './dom.js';
 import {
@@ -259,6 +260,8 @@ function forceCloseCreator() {
 
 export function openCreator() {
     if (creatorSession.isEditorActive()) return;
+
+    closeTutorial();
 
     // Stop all audio playback from the performance session
     audioEngine.stopAllSounds();

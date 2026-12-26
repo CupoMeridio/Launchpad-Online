@@ -103,9 +103,10 @@
 
 /*
   Pad held down: it goes in a little, like a real one, and takes no colour (a
-  pad is coloured only by the lights of the project).
+  pad is coloured only by the lights of the project). Not while the tutorial
+  draws its border on it.
 */
-.grid-item.pressed {
+.grid-item.pressed:not(.tutorial-cue) {
   scale: 0.94;
 }
 
@@ -733,4 +734,153 @@
 /* The `.hidden` class is added via JS to hide the overlay after the first click. */
 .launchpad-overlay.hidden {
   display: none;
+}
+
+/*
+  TUTORIAL
+  - .tutorial-cue: what to press next. A white border between two black lines
+    (visible on every light and Launchpad colour) that fills up from the bottom:
+    --cue-level goes from 0 to 1, the moment to press.
+  - .tutorial-press: that moment, for as long as the press lasts.
+  - .tutorial-open / .tutorial-bar: the button that opens it and its controls.
+*/
+.tutorial-cue {
+  z-index: 4;
+}
+
+.tutorial-cue::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 4px solid #fff;
+  border-radius: 18%;
+  box-shadow: 0 0 0 3px #000, inset 0 0 0 1px #000;
+  /* 3px more on each side, for the outer black line */
+  clip-path: inset(calc((1 - var(--cue-level, 0)) * (100% + 6px) - 3px) -3px -3px -3px);
+  pointer-events: none;
+}
+
+.grid-item-menu.tutorial-cue::after {
+  border-radius: 50%;
+}
+
+.tutorial-press::after {
+  clip-path: none;
+  box-shadow: 0 0 0 3px #000, inset 0 0 0 1px #000, 0 0 14px 5px #fff;
+}
+
+.tutorial-open,
+.tutorial-bar {
+  position: fixed;
+  top: 0;
+  z-index: 3;
+  font-size: 13px;
+  color: var(--text-bright);
+}
+
+.tutorial-open {
+  right: 0;
+  padding: 11px 16px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--accent-blue);
+  cursor: pointer;
+}
+
+.tutorial-open:hover {
+  background: var(--accent-blue-hover);
+}
+
+.tutorial-bar {
+  right: 8px;
+  top: 8px;
+  max-width: calc(100vw - 72px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 8px 14px;
+  border: 1px solid var(--border-dark);
+  border-radius: var(--radius-pill);
+  background: rgba(21, 23, 25, 0.92);
+}
+
+/* The position bar, on its own row, with a mark at each change of page. */
+.tutorial-timeline {
+  position: relative;
+  flex: 1 0 100%;
+  height: 16px;
+}
+
+.tutorial-timeline input {
+  display: block;
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent-blue);
+  cursor: pointer;
+}
+
+.tutorial-marks {
+  position: absolute;
+  inset: 1px 8px; /* the thumb is 16px wide: its centre never reaches the ends */
+  pointer-events: none;
+}
+
+.tutorial-marks span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text-bright);
+}
+
+.tutorial-bar[hidden],
+.layout[data-studio] .tutorial-open {
+  display: none;
+}
+
+.tutorial-bar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tutorial-bar select {
+  padding: 3px 6px;
+  border: 1px solid var(--border-dark);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  color: var(--text-primary);
+}
+
+.tutorial-play,
+.tutorial-close {
+  border: none;
+  border-radius: var(--radius-pill);
+  color: var(--text-bright);
+  cursor: pointer;
+}
+
+.tutorial-play {
+  min-width: 76px;
+  padding: 6px 14px;
+  background: var(--accent-blue);
+}
+
+.tutorial-play:hover {
+  background: var(--accent-blue-hover);
+}
+
+.tutorial-close {
+  margin-left: auto;
+  padding: 4px 8px;
+  background: transparent;
+}
+
+.tutorial-clock {
+  min-width: 78px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
