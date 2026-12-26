@@ -10,7 +10,7 @@
   "difficulty": "medium",
   "origin": "ableton",
   "targetDevice": "rgb",
-  "description": "Launchpad project by Denking in collaboration with ABSOLUTE, with the video performed by Denking. The project and its animations are aimed at non-legacy devices: it still works on every Launchpad, but the visual effects differ from the original intent. This is one of the standard cases this PWA tries to solve: the most famous projects, especially those with complex light effects, rely on a Max for Live extension that is only available in the more expensive Ableton versions. Thanks to this PWA and the conversion of the project, you can perform it at no cost.",
+  "description": "The most famous Launchpad projects, especially those with complex light effects, often use Max for Live, an extension only available with the more expensive versions of Ableton. You And Me is one of them: thanks to the conversion, it can now be played for free. It was made by Denking together with ABSOLUTE, and Denking plays it in the video. The lights were designed for RGB Launchpads: the project still works on legacy models, but the effects differ from the original ones.",
   "video": "https://www.youtube.com/watch?v=Xe2DT4fwF3c",
   "pages": [
     {
