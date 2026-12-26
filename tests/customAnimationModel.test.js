@@ -86,7 +86,7 @@ test('compilation emits one event per pad and run of the same colour', () => {
         { p: [0, 0], time: 0, dur: 150, color: 'red', level: 'full' },
         { p: [1, 0], time: 0, dur: 100, color: 'red', level: 'full' },
         { p: [1, 0], time: 100, dur: 50, color: 'green', level: 'full' },
-        { p: [0, 0], time: 150, dur: 200, color: 'red', level: 'low' }
+        { p: [0, 0], time: 150, dur: 200, color: 'red', level: 'low', continues: true }
     ]);
 });
 

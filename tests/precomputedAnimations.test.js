@@ -150,6 +150,25 @@ test('a square wave grows from the centre, or closes from the border with a trai
     activeAnimations.clear();
 });
 
+test('a pad covered by another light does not come back when the light under it changes brightness', () => {
+    const steps = levels => levels.map(([color, level], i) => ({ p: [2, 3], time: i * 100, dur: 100, mode: 'steady', color, level }));
+    const run = (levels, coverAt) => {
+        tick(clock + 1e7);
+        const start = clock;
+        activeAnimations.add(new PrecomputedAnimation('red', 0, () => steps(levels)));
+        return levels.map((_, i) => {
+            tick(start + i * 100 + 5);
+            if (i === coverAt) fader.add([2, 3], 'white', 20, 'instant');
+            tick(start + i * 100 + 60);
+            return litPads().length;
+        }).join('');
+    };
+    const dimming = [[undefined, 'full'], [undefined, 'medium'], [undefined, 'low']];
+    assert.equal(run(dimming), '111');
+    assert.equal(run(dimming, 0), '000');
+    assert.equal(run([['red', 'full'], ['red', 'low'], ['blue', 'low']], 0), '001', 'a new colour is a new light');
+});
+
 test('every library light with a brightness of its own shows it', () => {
     const checked = [];
     for (const name of Object.keys(animations).filter(key => /_red$|rainbow/.test(key) && animations[key].type === 'fixed')) {

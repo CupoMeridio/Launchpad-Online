@@ -161,6 +161,7 @@ export function normalizeCustomAnimations(list) {
  * @property {number} dur - How long the pad keeps this colour, in ms.
  * @property {string} color
  * @property {string} level - 'full' | 'medium' | 'low'.
+ * @property {boolean} [continues] - True if the pad was already lit in this colour: only the brightness changes.
  */
 
 /** How many times the frames play in a row (while held they loop anyway). */
@@ -182,14 +183,16 @@ const sameCell = (a, b) => a.color === b.color && a.level === b.level;
  */
 export function compileCustomAnimation(animation) {
     const events = [];
-    const open = new Map(); // key -> { cell, start }
+    const open = new Map(); // key -> { cell, start, continues }
     const close = (key, end) => {
-        const { cell, start } = open.get(key);
-        events.push({ p: parsePadKey(key), time: start, dur: end - start, color: cell.color, level: cell.level });
+        const { cell, start, continues } = open.get(key);
+        events.push({ p: parsePadKey(key), time: start, dur: end - start, color: cell.color, level: cell.level, ...(continues && { continues }) });
         open.delete(key);
     };
 
     let time = 0;
+    // While held, the first frame comes after the last one.
+    let before = animation.playback === 'hold' ? animation.frames.at(-1).pads : {};
     const frames = Array.from({ length: playCount(animation) }, () => animation.frames).flat();
     for (const frame of frames) {
         for (const key of [...open.keys()]) {
@@ -197,8 +200,9 @@ export function compileCustomAnimation(animation) {
             if (!next || !sameCell(next, open.get(key).cell)) close(key, time);
         }
         for (const [key, cell] of Object.entries(frame.pads)) {
-            if (!open.has(key)) open.set(key, { cell, start: time });
+            if (!open.has(key)) open.set(key, { cell, start: time, continues: before[key]?.color === cell.color });
         }
+        before = frame.pads;
         time += frame.duration;
     }
     for (const key of [...open.keys()]) close(key, time);

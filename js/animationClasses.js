@@ -365,11 +365,31 @@ export class ScrollingTextAnimation {
     }
 }
 
+/** Ms two events may be apart and still be one light: only rounding. */
+const SAME_LIGHT_GAP_MS = 0.01;
+
+/**
+ * Marks the events, sorted by time, that only change the brightness of a light
+ * already on: same pad and colour as the event before, with no gap.
+ */
+function markContinuing(events) {
+    const last = new Map(); // "x,y" -> event
+    events.forEach(event => {
+        if (!event.level) return;
+        const key = event.p.join();
+        const before = last.get(key);
+        event.continues = before !== undefined && before.color === event.color
+            && before.time + before.dur >= event.time - SAME_LIGHT_GAP_MS;
+        last.set(key, event);
+    });
+}
+
 /**
  * Generic class for animations that can be pre-calculated: `generatorFn(duration)`
  * returns the events, played in time order. An event may carry its own colour
  * (multicolour lights such as the firework and the hearts) and, in 'steady'
- * mode, its brightness level. `onTrigger` replaces the default playing of an
+ * mode, its brightness level: a pad covered by another light stays so until
+ * the next change of colour. `onTrigger` replaces the default playing of an
  * event (used by the colour sequences).
  */
 export class PrecomputedAnimation {
@@ -378,6 +398,7 @@ export class PrecomputedAnimation {
         this.colorName = colorName;
         this.events = generatorFn(duration);
         this.events.sort((a, b) => a.time - b.time);
+        markContinuing(this.events);
         this.cursor = 0;
         this.onTrigger = onTrigger;
     }
@@ -390,8 +411,8 @@ export class PrecomputedAnimation {
             if (elapsed >= event.time) {
                 if (this.onTrigger) {
                     this.onTrigger(event, this.colorName);
-                } else {
-                    const config = event.level ? { level: event.level } : null;
+                } else if (!event.continues || fader.isLitBy(event.p, this)) {
+                    const config = event.level ? { level: event.level, owner: this } : null;
                     fader.add(event.p, event.color ?? this.colorName, event.dur, event.mode || 'standard', config);
                 }
                 this.cursor++;
