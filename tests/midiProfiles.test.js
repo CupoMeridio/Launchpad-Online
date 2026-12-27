@@ -154,12 +154,12 @@ test('LaunchpadRGB maps programmer layout and 127-color palette accurately', asy
 
     // Native RGB colors: amber and orange must be distinct
     assert.equal(profile.getColor('orange'), 9);
-    assert.equal(profile.getColor('amber'), 11);
+    assert.equal(profile.getColor('amber'), 96);
     assert.notEqual(profile.getColor('amber'), profile.getColor('orange'));
     assert.equal(profile.getColor('blue'), 45);
     assert.equal(profile.getColor('cyan'), 37);
     assert.equal(profile.getColor('purple'), 53);
-    assert.equal(profile.getColor('pink'), 95);
+    assert.equal(profile.getColor('pink'), 57);
     assert.equal(profile.getColor('white'), 3);
 });
 
@@ -308,5 +308,34 @@ test('buttons around the grid: every model lights the top row and the scene colu
     assert.deepEqual(legacy.buildColorMessage(8, 2, 51), [0x90, 40, 51], 'legacy: scene column');
     for (const [x, y] of [[-1, 0], [0, 8], [8, -1], [8, 8]]) {
         assert.equal(legacy.buildColorMessage(x, y, 51), null, `legacy: no LED at ${x},${y}`);
+    }
+});
+
+test('every RGB colour has its own shades, darker at each lower level', () => {
+    // Palette entries as printed in the Launchpad X, Mini Mk3 and Pro Mk3 manuals (identical in all three).
+    const printed = {
+        1: [179, 179, 179], 2: [221, 221, 221], 3: [255, 255, 255],
+        5: [255, 97, 97], 6: [221, 97, 97], 7: [179, 97, 97],
+        9: [255, 179, 97], 10: [221, 140, 97], 11: [179, 118, 97],
+        13: [255, 255, 97], 14: [221, 221, 97], 15: [179, 179, 97],
+        21: [97, 255, 97], 22: [97, 221, 97], 23: [97, 179, 97],
+        37: [97, 238, 255], 38: [97, 199, 221], 39: [97, 161, 179],
+        45: [97, 97, 255], 46: [97, 97, 221], 47: [97, 97, 179],
+        53: [255, 97, 255], 54: [221, 97, 221], 55: [179, 97, 179],
+        57: [255, 97, 194], 58: [221, 97, 161], 59: [179, 97, 140],
+        96: [255, 194, 97], 99: [221, 204, 97], 100: [179, 161, 97]
+    };
+    const { colorPalette } = new LaunchpadRGB(null, null, 'Launchpad X', { modelType: 'mk3', productId: 0x0C, isMk3: true, isPro: false });
+    const seen = new Map();
+    for (const [color, levels] of Object.entries(colorPalette)) {
+        if (color === 'off') continue;
+        const peaks = ['full', 'medium', 'low'].map(level => {
+            const entry = levels[level];
+            assert.ok(printed[entry], `${color} ${level}: add entry ${entry} from the manual to this test`);
+            assert.ok(!seen.has(entry), `${color} ${level} is the same shade as ${seen.get(entry)}`);
+            seen.set(entry, `${color} ${level}`);
+            return Math.max(...printed[entry]);
+        });
+        assert.ok(peaks[0] > peaks[1] && peaks[1] > peaks[2], `${color} does not get darker: ${peaks}`);
     }
 });
