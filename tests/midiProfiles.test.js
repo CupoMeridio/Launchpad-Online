@@ -25,10 +25,46 @@ test('ProfileRegistry correctly pairs ports and filters out DAW ports', () => {
     assert.equal(result.input.name, 'Launchpad Mini MK3 LPMiniMK3 MIDI');
     assert.equal(result.output.name, 'Launchpad Mini MK3 LPMiniMK3 MIDI');
 
+    // Linux cuts the names at 31 characters; the DAW port comes first
+    const linuxPorts = [{ name: 'Launchpad Mini MK3 LPMiniMK3 DA' }, { name: 'Launchpad Mini MK3 LPMiniMK3 MI' }];
+    const linuxResult = findLaunchpadPorts(linuxPorts, linuxPorts);
+    assert.equal(linuxResult.input, linuxPorts[1]);
+    assert.equal(linuxResult.output, linuxPorts[1]);
+    assert.equal(createDeviceProfile(linuxResult.deviceName).productId, 0x0D, 'still a Mini Mk3');
+
     // When no Launchpad is connected
     const emptyResult = findLaunchpadPorts([].values(), [].values());
     assert.equal(emptyResult.input, null);
     assert.equal(emptyResult.output, null);
+});
+
+test('findLaunchpadPorts picks the Programmer mode port of every model, on every system', () => {
+    // [system and model, port names in order, index of the right one]
+    const cases = [
+        ['Windows, Mini Mk3', ['LPMiniMK3 MIDI', 'MIDI#2 (LPMiniMK3 MIDI)'], 1],
+        ['Windows, X', ['LPX MIDI', 'MIDI#2 (LPX MIDI)'], 1],
+        ['Windows, Pro 2015', ['Launchpad Pro', 'MIDI#2 (Launchpad Pro)', 'MIDI#3 (Launchpad Pro)'], 1],
+        ['Windows, Pro Mk3', ['LPProMK3 MIDI', 'MIDI#2 (LPProMK3 MIDI)', 'MIDI#3 (LPProMK3 MIDI)'], 0],
+        ['Windows, Mk2', ['Launchpad MK2'], 0],
+        ['Windows, Mini', ['Launchpad Mini'], 0],
+        ['macOS, X', ['Launchpad X LPX DAW #', 'Launchpad X LPX MIDI #'], 1],
+        ['macOS, Pro 2015', ['Launchpad Pro Live Port', 'Launchpad Pro Standalone Port', 'Launchpad Pro MIDI Port'], 1],
+        ['macOS, Pro Mk3', ['Launchpad Pro MK3 LPProMK3 MIDI', 'Launchpad Pro MK3 LPProMK3 DIN', 'Launchpad Pro MK3 LPProMK3 DAW'], 0],
+        ['Linux with numbers, X', ['Launchpad X MIDI 1', 'Launchpad X MIDI 2'], 1]
+    ];
+    for (const [label, names, right] of cases) {
+        const inputs = names.map(name => ({ name: name.replace('#', 'IN') }));
+        const outputs = names.map(name => ({ name: name.replace('#', 'OUT') }));
+        // The browser does not promise an order
+        for (const order of [ports => ports, ports => ports.toReversed()]) {
+            const { input, output } = findLaunchpadPorts(order(inputs), order(outputs));
+            assert.equal(input, inputs[right], `${label}: input`);
+            assert.equal(output, outputs[right], `${label}: output`);
+        }
+    }
+    // Only a DAW port: better than none
+    const daw = [{ name: 'Launchpad X LPX DAW' }];
+    assert.equal(findLaunchpadPorts(daw, daw).input, daw[0]);
 });
 
 test('ProfileRegistry resolves Legacy vs RGB profile based on device name', () => {
