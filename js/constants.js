@@ -241,16 +241,23 @@ export const ANIMATION_COLOR_TIERS = {
     orange: 'legacy',
     amber: 'legacy',
     yellow: 'legacy',
+    lime: 'legacy',
     green: 'legacy',
-    blue: 'rgb',
+    turquoise: 'rgb',
     cyan: 'rgb',
+    sky: 'rgb',
+    blue: 'rgb',
     purple: 'rgb',
+    magenta: 'rgb',
     pink: 'rgb',
     white: 'rgb'
 };
 
 // Palette order derives from the tier map, so the two never drift apart.
 export const ANIMATION_COLORS = Object.keys(ANIMATION_COLOR_TIERS);
+
+/** One round of the rainbow, for the lights of the grid that go through it. */
+export const RAINBOW = ['red', 'orange', 'yellow', 'lime', 'green', 'sky', 'blue'];
 
 
 /**
@@ -302,9 +309,12 @@ export function isRgbOnlyLight(animationName) {
 
 // Fallback substitutions for colors not physically available on bi-color LEDs (Legacy Launchpad)
 export const LEGACY_COLOR_FALLBACKS = {
-    blue: 'green',
+    turquoise: 'green',
     cyan: 'green',
+    sky: 'green',
+    blue: 'green',
     purple: 'red',
+    magenta: 'red',
     pink: 'red',
     white: 'amber'
 };

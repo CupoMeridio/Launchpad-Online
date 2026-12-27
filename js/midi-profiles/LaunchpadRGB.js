@@ -39,10 +39,14 @@ export class LaunchpadRGB extends DeviceProfile {
             'green': { full: 21, medium: 22, low: 23 },
             'amber': { full: 96, medium: 99, low: 100 },
             'yellow': { full: 13, medium: 14, low: 15 },
+            'lime': { full: 17, medium: 18, low: 19 },
             'orange': { full: 9, medium: 10, low: 11 },
-            'blue': { full: 45, medium: 46, low: 47 },
+            'turquoise': { full: 33, medium: 34, low: 35 },
             'cyan': { full: 37, medium: 38, low: 39 },
-            'purple': { full: 53, medium: 54, low: 55 },
+            'sky': { full: 41, medium: 42, low: 43 },
+            'blue': { full: 45, medium: 46, low: 47 },
+            'purple': { full: 49, medium: 50, low: 51 },
+            'magenta': { full: 53, medium: 54, low: 55 },
             'pink': { full: 57, medium: 58, low: 59 },
             'white': { full: 3, medium: 2, low: 1 }
         };

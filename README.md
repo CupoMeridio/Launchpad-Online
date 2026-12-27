@@ -28,7 +28,7 @@ You can assign sounds and lights to the pads, draw your own light animations and
 
 ## Key Features
 
-- **Modular Animation Engine**: Over 240 built-in light effects, most of them available in ten colors, for the grid and for the buttons around it.
+- **Modular Animation Engine**: Over 240 built-in light effects, most of them available in fourteen colors, for the grid and for the buttons around it.
 - **Hardware Integration**: Support for Novation Launchpad and compatible controllers via Web MIDI API.
 - **Audio Core & Visualizer**: 
   - Audio engine based on Web Audio API for sample playback.

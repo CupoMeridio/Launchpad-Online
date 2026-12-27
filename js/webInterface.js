@@ -17,11 +17,15 @@ export const webColorMap = {
     'green': { baseColor: 'hsl(120, 100%, 50%)' },
     'amber': { baseColor: 'hsl(45, 100%, 50%)' },
     'yellow': { baseColor: 'hsl(60, 100%, 50%)' },
+    'lime': { baseColor: 'hsl(80, 100%, 50%)' },
     'orange': { baseColor: 'hsl(30, 100%, 50%)' },
     // Modern RGB palette extensions
-    'blue': { baseColor: 'hsl(210, 100%, 50%)' },
+    'turquoise': { baseColor: 'hsl(165, 100%, 50%)' },
     'cyan': { baseColor: 'hsl(180, 100%, 50%)' },
-    'purple': { baseColor: 'hsl(280, 100%, 50%)' },
+    'sky': { baseColor: 'hsl(200, 100%, 50%)' },
+    'blue': { baseColor: 'hsl(228, 100%, 50%)' },
+    'purple': { baseColor: 'hsl(270, 100%, 50%)' },
+    'magenta': { baseColor: 'hsl(300, 100%, 50%)' },
     'pink': { baseColor: 'hsl(330, 100%, 50%)' },
     'white': { baseColor: 'hsl(0, 0%, 100%)' }
 };
@@ -65,7 +69,7 @@ export function isLegacyModeActive() {
 /**
  * Resolves the effective color name, taking into account hardware/skin bicolore limitations.
  * On legacy Launchpads (Classic), RGB colors map to the closest physical LED:
- * blue/cyan -> green, purple/pink -> red, white -> amber.
+ * see LEGACY_COLOR_FALLBACKS.
  * @param {string} colorName
  * @returns {string}
  */

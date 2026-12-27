@@ -24,10 +24,14 @@ const COOL_DOWN_HUES = {
     red: 'orange',
     orange: 'amber',
     amber: 'yellow',
+    lime: 'yellow',
     green: 'yellow',
+    turquoise: 'cyan',
+    sky: 'cyan',
     blue: 'cyan',
-    purple: 'pink',
-    pink: 'purple'
+    purple: 'magenta',
+    magenta: 'pink',
+    pink: 'magenta'
 };
 
 /**

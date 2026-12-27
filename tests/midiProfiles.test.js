@@ -100,6 +100,7 @@ test('LaunchpadLegacy maps notes, CCs and colors accurately', () => {
     assert.equal(profile.getColor('red'), 3);
     assert.equal(profile.getColor('green'), 48);
     assert.equal(profile.getColor('amber'), 51);
+    assert.equal(profile.getColor('lime'), 49); // A mix of its own, no fallback
     assert.equal(profile.getColor('blue'), 48); // Fallback to green
     assert.equal(profile.getColor('purple'), 3); // Fallback to red
     assert.equal(profile.getColor('white'), 51); // Fallback to amber
@@ -158,7 +159,8 @@ test('LaunchpadRGB maps programmer layout and 127-color palette accurately', asy
     assert.notEqual(profile.getColor('amber'), profile.getColor('orange'));
     assert.equal(profile.getColor('blue'), 45);
     assert.equal(profile.getColor('cyan'), 37);
-    assert.equal(profile.getColor('purple'), 53);
+    assert.equal(profile.getColor('purple'), 49);
+    assert.equal(profile.getColor('magenta'), 53);
     assert.equal(profile.getColor('pink'), 57);
     assert.equal(profile.getColor('white'), 3);
 });
@@ -318,9 +320,13 @@ test('every RGB colour has its own shades, darker at each lower level', () => {
         5: [255, 97, 97], 6: [221, 97, 97], 7: [179, 97, 97],
         9: [255, 179, 97], 10: [221, 140, 97], 11: [179, 118, 97],
         13: [255, 255, 97], 14: [221, 221, 97], 15: [179, 179, 97],
+        17: [194, 255, 97], 18: [161, 221, 97], 19: [129, 179, 97],
         21: [97, 255, 97], 22: [97, 221, 97], 23: [97, 179, 97],
+        33: [97, 255, 233], 34: [97, 221, 194], 35: [97, 179, 150],
         37: [97, 238, 255], 38: [97, 199, 221], 39: [97, 161, 179],
+        41: [97, 199, 255], 42: [97, 161, 221], 43: [97, 129, 179],
         45: [97, 97, 255], 46: [97, 97, 221], 47: [97, 97, 179],
+        49: [161, 97, 255], 50: [129, 97, 221], 51: [118, 97, 179],
         53: [255, 97, 255], 54: [221, 97, 221], 55: [179, 97, 179],
         57: [255, 97, 194], 58: [221, 97, 161], 59: [179, 97, 140],
         96: [255, 194, 97], 99: [221, 204, 97], 100: [179, 161, 97]
@@ -337,5 +343,21 @@ test('every RGB colour has its own shades, darker at each lower level', () => {
             return Math.max(...printed[entry]);
         });
         assert.ok(peaks[0] > peaks[1] && peaks[1] > peaks[2], `${color} does not get darker: ${peaks}`);
+    }
+});
+
+test('every colour of the app is known to the screen, to both Launchpad families and to the translations', async () => {
+    const { ANIMATION_COLOR_TIERS, LEGACY_COLOR_FALLBACKS } = await import('../js/constants.js');
+    const { webColorMap } = await import('../js/webInterface.js');
+    const { readFileSync } = await import('node:fs');
+    const rgb = new LaunchpadRGB(null, null, 'Launchpad X', { modelType: 'mk3', productId: 0x0C, isMk3: true, isPro: false });
+    const legacy = new LaunchpadLegacy(null, null, 'Launchpad Mini');
+    const names = JSON.parse(readFileSync(new URL('../locales/en.json', import.meta.url), 'utf8'));
+    for (const [color, tier] of Object.entries(ANIMATION_COLOR_TIERS)) {
+        assert.ok(webColorMap[color], `${color} on screen`);
+        assert.ok(rgb.colorPalette[color], `${color} on RGB models`);
+        assert.equal(Boolean(legacy.colorPalette[color]), tier === 'legacy', `${color} on bicolour models`);
+        assert.equal(Boolean(LEGACY_COLOR_FALLBACKS[color]), tier === 'rgb', `${color} replacement`);
+        assert.ok(names[`creator.led${color[0].toUpperCase()}${color.slice(1)}`], `${color} name`);
     }
 });

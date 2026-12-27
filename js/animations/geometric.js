@@ -6,7 +6,7 @@
  */
 
 import { activeAnimations, fader } from '../animationEngine.js';
-import { isLightPosition } from '../constants.js';
+import { RAINBOW, isLightPosition } from '../constants.js';
 import {
     PrecomputedAnimation,
     maxCornerDistance,
@@ -129,9 +129,6 @@ export function buildRingsEvents(dur = 2000) {
     return events;
 }
 
-/** One round of the rainbow, a colour per step: green and blue last two. */
-const RAINBOW = ['red', 'orange', 'yellow', 'green', 'green', 'blue', 'blue'];
-
 /**
  * Steps before the rainbow reaches a pad from the two edges facing each other:
  * down the lower left half of the grid and back up the upper left one; the
@@ -213,7 +210,7 @@ const crossArms = (x, y, distance) => [[x + distance, y], [x - distance, y], [x,
     .filter(p => isLightPosition(...p));
 
 /** The colours of a neon short cross: the pad, the buttons next to it, the ones after. */
-const NEON = ['cyan', 'pink', 'yellow'];
+const NEON = ['cyan', 'magenta', 'yellow'];
 
 /**
  * Short cross: the pad, then the buttons next to it, then the ones after them,
@@ -414,7 +411,7 @@ export function register(animations, colors) {
                 activeAnimations.add(new PrecomputedAnimation(null, duration, dur => buildFlowEvents(flow, dur)));
             },
             type: 'fixed',
-            swatchColors: [...new Set(RAINBOW)]
+            swatchColors: RAINBOW
         };
     });
 
