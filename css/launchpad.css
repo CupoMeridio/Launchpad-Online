@@ -741,7 +741,8 @@
   - .tutorial-cue: what to press next. A white border between two black lines
     (visible on every light and Launchpad colour) that fills up from the bottom:
     --cue-level goes from 0 to 1, the moment to press.
-  - .tutorial-press: that moment, for as long as the press lasts.
+  - .tutorial-press: that moment, for as long as the press lasts, or until the learner
+    presses it when it is their turn.
   - .tutorial-open / .tutorial-bar: the button that opens it and its controls.
 */
 .tutorial-cue {

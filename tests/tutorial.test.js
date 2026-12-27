@@ -10,6 +10,7 @@ const { launchpad } = installBrowserStubs();
 
 const { buildPerformanceTimeline, buildPressCues, removePerformancePage, normalizePerformance, PERFORMANCE_TAIL_MS } = await import('../js/performanceModel.js');
 const { PerformancePlayer } = await import('../js/performancePlayer.js');
+const { PerformancePractice, buildPracticeSteps } = await import('../js/performancePractice.js');
 const { validateProject } = await import('../js/projectValidator.js');
 const { normalizeProjectData } = await import('../js/projectModel.js');
 const { buildDraftFromProject, buildProjectExport } = await import('../js/projectCreatorModel.js');
@@ -212,7 +213,7 @@ function openSong(t, project = createProject()) {
     const { requestAnimationFrame, cancelAnimationFrame } = globalThis;
     globalThis.requestAnimationFrame = callback => setTimeout(callback, 10);
     globalThis.cancelAnimationFrame = clearTimeout;
-    const controls = ['tutorial-open', 'tutorial-bar', 'tutorial-play', 'tutorial-section', 'tutorial-seek', 'tutorial-speed', 'tutorial-repeat', 'tutorial-clock', 'tutorial-close'];
+    const controls = ['tutorial-mode', 'tutorial-open', 'tutorial-bar', 'tutorial-play', 'tutorial-section', 'tutorial-seek', 'tutorial-speed', 'tutorial-repeat', 'tutorial-clock', 'tutorial-close'];
     controls.forEach(id => registerById(id));
     byId('tutorial-bar').hidden = true; // as in index.html
     tutorial.initTutorial();
@@ -325,6 +326,114 @@ test('after a jump the pads have the step of that moment, and the first one once
     triggerPad(5);
     assert.deepEqual(played, ['b.wav', 'a.wav']);
     releasePad(5);
+});
+
+test('presses close together are one step, whatever their order', () => {
+    const steps = buildPracticeSteps(buildPerformanceTimeline([
+        { time: 0, pad: 1 }, { time: 30, pad: 2 }, { time: 60, pad: 1 }, { time: 300, pad: 3 }, { time: 310, page: 1 }, { time: 320, pad: 4 }
+    ]));
+    assert.deepEqual(steps.map(({ time, page, pads }) => [time, page, [...pads.keys()]]), [[0, 0, [1, 2]], [60, 0, [1]], [300, 0, [3]], [320, 1, [4]]]);
+});
+
+test('a chord is complete when all its pads were pressed; a pad to press again starts to fill again', () => {
+    const practice = new PerformancePractice(buildPerformanceTimeline([{ time: 1000, pad: 1 }, { time: 1010, pad: 2 }, { time: 1200, pad: 2 }]));
+    assert.equal(practice.press(1, 0, 100), null, 'its cue is not there yet');
+    assert.equal(practice.press(1, 1, 1000), null, 'another page');
+    assert.deepEqual(practice.press(2, 0, 900), { presses: 0, completed: null });
+    assert.equal(practice.press(2, 0, 900), null, 'already pressed');
+    assert.deepEqual(practice.getCues(1000, 0, Infinity), [{ pad: 1, level: 1 }, { pad: 2, level: 0 }]);
+    assert.deepEqual(practice.press(1, 0, 1000), { presses: 0, completed: 1000 });
+    assert.equal(practice.getWaitTime(), 1200);
+    assert.deepEqual(practice.getCues(1100, 0, Infinity), [{ pad: 2, level: 0.5 }]);
+    assert.deepEqual(practice.press(2, 0, 1200), { presses: 1, completed: 1200 });
+    assert.equal(practice.getWaitTime(), Infinity);
+
+    const twice = new PerformancePractice(buildPerformanceTimeline([{ time: 1000, pad: 1 }, { time: 1000, pad: 1 }]));
+    twice.press(1, 0, 1000);
+    assert.deepEqual(twice.getCues(1000, 0, Infinity), [{ pad: 1, level: 1 }], 'pressed twice at once, it is due again');
+});
+
+/** Chooses what the tutorial does, as its menu would. */
+function chooseMode(mode) {
+    byId('tutorial-mode').value = mode;
+    byId('tutorial-mode').dispatch('change', {});
+}
+const tap = pad => { triggerPad(pad); releasePad(pad); };
+
+test('in "your turn" the song waits for the right pad and the right page', t => {
+    const { played, advance } = openSong(t);
+    chooseMode('practice');
+    registerById('notification-container');
+    tutorial.openTutorial();
+    assert.equal(byId('notification-container').children.length, 1, 'it says that the song waits');
+    advance(5000);
+    assert.deepEqual(played, [], 'nothing plays by itself');
+    assert.equal(byId('tutorial-clock').textContent, '0:00 / 0:04');
+    assert.equal(isPressed(5), true, 'it waits, with a full border');
+
+    tap(6);
+    advance(500);
+    assert.equal(isPressed(5), true, 'a wrong pad does not count');
+    tap(5);
+    advance(20);
+    assert.equal(isPressed(5), false);
+    advance(500);
+    tap(5);
+    advance(500);
+    tap(6);
+    advance(5000);
+    assert.equal(getCurrentPage(), 0, 'the page is up to the learner');
+    tap(7);
+    assert.equal(launchpad.pads[7].classList.contains('tutorial-cue'), false, 'first the page');
+    setCurrentPage(1);
+    advance(20);
+    assert.equal(isPressed(7), true);
+    tap(7);
+    setCurrentPage(0);
+    advance(5000);
+    tap(5);
+    advance(5000);
+    assert.deepEqual(played, ['c.wav', 'a.wav', 'b.wav', 'c.wav', 'd.wav', 'a.wav']);
+    assert.equal(byId('tutorial-clock').textContent, '0:04 / 0:04', 'then it ends');
+});
+
+test('changing mode goes on from the same moment; wrong presses do not move the sequence of a pad', t => {
+    const { played, advance } = openSong(t);
+    chooseMode('watch');
+    tutorial.openTutorial();
+    advance(850);
+    assert.deepEqual(played, ['a.wav']);
+    chooseMode('practice');
+    drag(150);
+    drop();
+    advance(500);
+    tap(5); // right: its second sound
+    assert.deepEqual(played, ['a.wav', 'b.wav']);
+    advance(500);
+    tap(5); // wrong now
+    assert.equal(played.length, 3);
+    chooseMode('watch');
+    advance(2100);
+    assert.deepEqual(played.slice(3), ['c.wav', 'd.wav', 'a.wav']);
+
+    tutorial.closeTutorial();
+    tap(5);
+    assert.equal(played.at(-1), 'a.wav', 'closed, the pads are free again');
+});
+
+test('in "your turn" a repeated page starts again after its last step', t => {
+    const { played, advance } = openSong(t);
+    byId('tutorial-repeat').checked = true;
+    chooseMode('practice');
+    tutorial.openTutorial();
+    byId('tutorial-section').dispatch('change', { target: { value: '1' } });
+    for (let round = 0; round < 2; round++) {
+        advance(1500);
+        assert.equal(getCurrentPage(), 1);
+        tap(7);
+    }
+    assert.deepEqual(played, ['d.wav', 'd.wav']);
+    byId('tutorial-repeat').checked = false;
 });
 
 test('without a performance there is no tutorial', t => {

@@ -2,7 +2,8 @@
  * PERFORMANCE PLAYER (performancePlayer.js)
  *
  * Runs a performance timeline (see performanceModel.js) in time: play, pause,
- * start from a section or from any moment, repeat a section, speed. It only
+ * start from a section or from any moment, repeat a section, speed. It can also
+ * wait at a moment until it is told to go on (see performancePractice.js). It only
  * decides when each action happens; what a press does is up to the handlers.
  */
 
@@ -30,6 +31,7 @@ export class PerformancePlayer {
         this.rangeStart = 0;
         this.position = 0; // ms of the song, when `anchor` was taken; before the section during a lead-in
         this.anchor = 0;
+        this.waitAt = Infinity; // the song stands still from this moment on, in ms
         this.timer = null;
         this.heldPads = new Set();
     }
@@ -37,7 +39,7 @@ export class PerformancePlayer {
     /** @returns {number} Where the song is now, in ms (at normal speed). */
     getPosition() {
         const elapsed = this.running ? (performance.now() - this.anchor) * this.speed : 0;
-        return Math.min(this.position + elapsed, this.timeline.duration);
+        return Math.min(this.position + elapsed, this.timeline.duration, this.waitAt);
     }
 
     /** @returns {boolean} */
@@ -81,6 +83,18 @@ export class PerformancePlayer {
     /** @param {boolean} repeat - Go back to the start of the section at its end. */
     setRepeatSection(repeat) {
         this.repeatSection = repeat;
+        if (this.running) this.#run();
+    }
+
+    /**
+     * What it waited for happened, maybe a little early: the song goes on from that moment.
+     * @param {number} time - In ms.
+     * @param {number} waitAt - Where to wait next.
+     */
+    goOn(time, waitAt) {
+        this.position = time;
+        this.anchor = performance.now();
+        this.waitAt = waitAt;
         if (this.running) this.#run();
     }
 
@@ -141,6 +155,7 @@ export class PerformancePlayer {
             this.#runAction(actions[this.cursor++]);
         }
         if (position < end) {
+            if (position >= this.waitAt) return; // until goOn
             const next = Math.min(actions[this.cursor]?.time ?? end, end);
             this.timer = setTimeout(() => this.#run(), Math.max(0, (next - position) / this.speed));
         } else if (this.repeatSection) {

@@ -114,6 +114,17 @@ export function getPadSource() {
     return currentPadSource;
 }
 
+/** Told of every pad pressed, before it plays (see setPressObserver). */
+let pressObserver = null;
+
+/**
+ * Lets the tutorial follow what the learner presses, whatever the pad source is.
+ * @param {(function(number): void)|null} observer - Receives the pad index (0-63).
+ */
+export function setPressObserver(observer) {
+    pressObserver = observer;
+}
+
 /**
  * Reads a pad's round-robin step cursor without advancing it.
  * Letting the pad source read (but never mutate) the cursor keeps the
@@ -171,6 +182,7 @@ export function triggerPad(index) {
     if (!pad) return;
 
     currentPadSource?.onPadPress?.(index);
+    pressObserver?.(index);
 
     const playback = currentPadSource ? currentPadSource.getPadPlayback(index) : getProjectPadPlayback(index);
     if (!playback) return;

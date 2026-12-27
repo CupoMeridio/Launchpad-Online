@@ -166,6 +166,16 @@ export function buildPerformanceTimeline(events) {
 }
 
 /**
+ * @param {number} position - Of the song, in ms.
+ * @param {number} from - When the cue starts to fill.
+ * @param {number} time - When it is full.
+ * @returns {number} How full it is: 1 from the moment to press on, less than 0 before it starts.
+ */
+export function getCueLevel(position, from, time) {
+    return position >= time ? 1 : (position - from) / (time - from);
+}
+
+/**
  * @typedef {object} PressCue
  * @property {number} [pad] - The pad to press...
  * @property {number} [page] - ...or the page to change to.

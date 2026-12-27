@@ -34,6 +34,8 @@ You can assign sounds and lights to the pads, draw your own light animations and
   - Audio engine based on Web Audio API for sample playback.
   - Real-time audio visualizer with customizable rendering options.
 - **In-App Studio Creator**: Integrated visual editor to build, customize, and configure projects directly within the application, featuring live preview and complete project ZIP export and import.
+- **Tutorial**: Learn to play a project. Watch it being played by itself, with a border on each pad that fills up until the moment to press it, or take your turn: the song waits for you to press the right pads. You can slow it down, repeat a page and start from any point. It is there for the projects that hold a recorded performance.
+- **Performance Recording**: Record your own performance in the Studio while you play, on screen or on the Launchpad. It is saved in the project, for the tutorial.
 - **Custom Light Editor**: Draw your own animations frame by frame, painting directly on the pads, on screen or on the Launchpad.
 - **Multisampling Support**: Multi-step audio and light sequence assignment per pad with round-robin playback and momentary hold preview.
 - **Customization & Aesthetics**:
@@ -53,7 +55,6 @@ You can assign sounds and lights to the pads, draw your own light animations and
 
 Planned features for future development:
 
-- **Tutorial Mode**: Watch a project being played automatically, to learn which pads to press and when.
 - **UniPad Project Import**: Open a UniPad project (UniPack `.zip`) and convert it automatically, so that it can be played and edited in the Studio.
 - **Project Library Expansion**: Continuous addition of ready-to-play projects to the built-in library.
 - **Performance Optimization**: Continuous research into app optimization to ensure lightweight and fast execution across browsers and the widest possible range of devices.
@@ -105,6 +106,7 @@ Launchpad-Online/
 │   │   ├── themeEditor.js  # Draft appearance (background, skin, icon, visualizer, layout)
 │   │   ├── animationEditor.js # Custom Lights view: animation library, frames, brush, drawing on the pads
 │   │   ├── preview.js      # Pad step preview and hold-to-play
+│   │   ├── performanceRecording.js # Live test: record, play back and delete the performance
 │   │   ├── importExport.js # Project .zip export and import
 │   │   └── dom.js          # Small DOM helpers
 │   ├── creatorSession/     # Studio Creator session: draft, metadata and animation editing
@@ -135,6 +137,10 @@ Launchpad-Online/
 │   ├── logger.js           # Diagnostics
 │   ├── midi.js             # Native Web MIDI hardware integration
 │   ├── notifications.js    # On-screen toast notifications
+│   ├── performanceModel.js # Recorded performance: format, timeline, cues
+│   ├── performancePlayer.js # Runs a performance in time
+│   ├── performancePractice.js # "Your turn": what to press next, and whether it was right
+│   ├── performanceRecorder.js # Writes down what is played as a performance
 │   ├── physicalInterface.js # Physical Launchpad mapping & batching
 │   ├── project.js          # Project and page management
 │   ├── projectBrowser.js   # Project picker: search, filters, sorting, imports
@@ -151,6 +157,7 @@ Launchpad-Online/
 │   ├── staticCatalog.js    # Built-in catalog (projects, videos, skins) loader
 │   ├── sidebarNavigator.js # Side menu driven by the Launchpad arrows (highlight, act, back)
 │   ├── topRowControls.js   # Launchpad top row: stop all, menu, restart sequences, arrows
+│   ├── tutorial.js         # Tutorial: controls, and cues on the pads
 │   ├── launchpadAppearance.js # Launchpad skin, stickers, icon, rotation/size (preference vs project override)
 │   ├── ui.js               # UI shell: sidebar, menus, tabs, accent colour, resizable panels
 │   ├── visibilityManager.js # Page visibility changes

@@ -4,17 +4,20 @@
  * Plays a project by itself, to show how it is played: sounds, lights and
  * changes of page of its recorded performance (see performanceModel.js),
  * with a border on each pad (and page button) that fills up from the bottom and
- * is full at the moment to press it. The button that opens it is there
+ * is full at the moment to press it. The learner can also try: then the song
+ * waits, at each step, for the right pads (see performancePractice.js). The button that opens it is there
  * only for projects that have a performance. The Studio uses it too, to play
  * back what was recorded: it works on whatever the pads are playing.
  */
 
 import { audioEngine } from './audio.js';
 import { getTranslation } from './i18n.js';
-import { changeSoundSet, cuePadStep, getPlayedPage, releasePad, restartPadSequences, triggerPad } from './interaction.js';
+import { changeSoundSet, cuePadStep, getPlayedPage, releasePad, restartPadSequences, setPressObserver, triggerPad } from './interaction.js';
 import { stopAllLights } from './lights.js';
-import { buildPerformanceTimeline, buildPressCues, CUE_LEAD_MS, formatTime } from './performanceModel.js';
+import { buildPerformanceTimeline, buildPressCues, CUE_LEAD_MS, formatTime, getCueLevel } from './performanceModel.js';
+import { showNotification } from './notifications.js';
 import { PerformancePlayer } from './performancePlayer.js';
+import { PerformancePractice } from './performancePractice.js';
 import { getActiveProject } from './projectState.js';
 import { getLightElement, getPadElement } from './webInterface.js';
 import { SCENE_BUTTONS_X } from './constants.js';
@@ -23,6 +26,8 @@ import { SCENE_BUTTONS_X } from './constants.js';
 let player = null;
 /** @type {import('./performanceModel.js').PressCue[]} */
 let cues = [];
+/** @type {PerformancePractice|null} While the learner tries: the pads are theirs to press. */
+let practice = null;
 let frame = null;
 /** The elements showing a cue. */
 let cuedElements = new Set();
@@ -41,24 +46,66 @@ export function cueSequencesAt(timeline, time) {
         .forEach(({ page, pad, presses }) => cuePadStep(page, pad, presses + 1));
 }
 
+function showPage(page) {
+    if (page !== getPlayedPage()) changeSoundSet(page);
+}
+
 const playerHandlers = {
     onPage: page => {
-        if (page !== getPlayedPage()) changeSoundSet(page);
+        if (!practice) showPage(page);
     },
     onPress: ({ pad, page, presses }) => {
+        if (practice) return;
         // The learner may have changed page, or pressed the pad, in the meantime.
-        playerHandlers.onPage(page);
+        showPage(page);
         cuePadStep(page, pad, presses);
         triggerPad(pad);
     },
-    onRelease: releasePad,
-    // Also for the learner who plays on from there.
-    onJump: time => cueSequencesAt(player.timeline, time),
+    onRelease: pad => {
+        if (!practice) releasePad(pad);
+    },
+    onJump: time => {
+        // Also for the learner who plays on from there.
+        cueSequencesAt(player.timeline, time);
+        practice?.startFrom(time);
+        player.waitAt = practice?.getWaitTime() ?? Infinity;
+        // The learner starts from the right page, then changes it.
+        if (practice) showPage(player.timeline.sections[player.sectionIndex].page);
+    },
     onChange: () => {
         renderControls();
         renderMoment();
     }
 };
+
+/** The learner pressed a pad. A wrong one sounds as usual, but the song does not go on. */
+function handleLearnerPress(pad) {
+    if (!player.running) return;
+    const page = getPlayedPage();
+    const press = practice.press(pad, page, player.getPosition());
+    if (!press) return;
+    cuePadStep(page, pad, press.presses); // the wrong presses do not count
+    if (press.completed !== null) player.goOn(press.completed, practice.getWaitTime());
+}
+
+/** Lets the learner press the pads, or goes back to playing them, from the moment the song is at. */
+function setPractice(enabled) {
+    practice = enabled ? new PerformancePractice(player.timeline) : null;
+    setPressObserver(enabled ? handleLearnerPress : null);
+    if (enabled) showNotification(getTranslation('tutorial.practiceStart'), 'info', 6000);
+}
+
+function changeMode() {
+    if (!player) return;
+    const { running } = player;
+    const position = Math.max(0, player.getPosition());
+    pauseTutorial();
+    setPractice(isPracticeChosen());
+    player.seek(position);
+    if (running && !player.hasEnded()) player.play();
+}
+
+const isPracticeChosen = () => byId('tutorial-mode')?.value === 'practice';
 
 /** Shows the position and the cues of this moment, and again at every frame while playing. */
 function renderMoment() {
@@ -68,18 +115,25 @@ function renderMoment() {
     if (player.running) frame = requestAnimationFrame(renderMoment);
 }
 
+/** @returns {{pad?: number, page?: number, level: number}[]} What to press, or about to be: `level` is 1 at the moment to press. */
+function getCuesNow() {
+    const position = player.getPosition();
+    const { start, end } = player.getRange();
+    const currentPage = getPlayedPage();
+    if (practice) return practice.getCues(position, currentPage, end);
+    return cues
+        .filter(cue => position >= cue.from && position < cue.end && cue.time >= start && cue.time < end)
+        .filter(cue => cue.page !== currentPage) // already there
+        .map(({ pad, page, from, time }) => ({ pad, page, level: getCueLevel(position, from, time) }));
+}
+
 /** Draws the cues of this moment (none once the tutorial is closed). */
 function renderCues() {
     const shown = new Set();
     if (player) {
-        const position = player.getPosition();
-        const { start, end } = player.getRange();
-        for (const cue of cues) {
-            if (position < cue.from || position >= cue.end || cue.time < start || cue.time >= end) continue;
-            if (cue.page === getPlayedPage()) continue; // already there
-            const element = cue.pad === undefined ? getLightElement(SCENE_BUTTONS_X, cue.page) : getPadElement(cue.pad);
+        for (const { pad, page, level } of getCuesNow()) {
+            const element = pad === undefined ? getLightElement(SCENE_BUTTONS_X, page) : getPadElement(pad);
             if (!element) continue;
-            const level = Math.min(1, (position - cue.from) / (cue.time - cue.from));
             element.classList.add('tutorial-cue');
             element.classList.toggle('tutorial-press', level === 1);
             element.style.setProperty('--cue-level', level.toFixed(3));
@@ -181,6 +235,7 @@ export function openTutorial(performance = getActiveProject()?.performance, opti
     player = new PerformancePlayer(timeline, playerHandlers, CUE_LEAD_MS);
     player.setSpeed(Number(byId('tutorial-speed')?.value) || 1);
     player.setRepeatSection(Boolean(byId('tutorial-repeat')?.checked));
+    setPractice(isPracticeChosen());
     renderSections();
     const record = byId('tutorial-record');
     if (record) record.hidden = !options.onRecordFrom;
@@ -209,6 +264,7 @@ export function closeTutorial() {
     if (!player) return;
     pauseTutorial();
     restartPadSequences();
+    setPractice(false);
     player = null;
     playAfterSeek = null;
     renderCues();
@@ -227,6 +283,7 @@ export function initTutorial() {
         if (player) hooks.onRecordFrom?.(Math.max(0, player.getPosition()));
     });
     byId('tutorial-play')?.addEventListener('click', () => (player?.running ? pauseTutorial() : player?.play()));
+    byId('tutorial-mode')?.addEventListener('change', changeMode);
     byId('tutorial-section')?.addEventListener('change', event => {
         silence();
         player?.goToSection(Number(event.target.value));

@@ -441,6 +441,10 @@
       <button type="button" id="tutorial-open" class="tutorial-open" data-i18n="tutorial.open" data-i18n-title="tutorial.openHint" hidden>Tutorial</button>
       <div id="tutorial-bar" class="tutorial-bar" role="group" aria-label="Tutorial" data-i18n-aria-label="tutorial.open" hidden>
         <button type="button" id="tutorial-play" class="tutorial-play" data-i18n="tutorial.play">Play</button>
+        <select id="tutorial-mode" aria-label="What the tutorial does" data-i18n-aria-label="tutorial.mode" data-i18n-title="tutorial.modeHint">
+          <option value="watch" data-i18n="tutorial.watch">Watch</option>
+          <option value="practice" data-i18n="tutorial.practice">Your turn</option>
+        </select>
         <span id="tutorial-clock" class="tutorial-clock"></span>
         <label><span data-i18n="tutorial.page">Page</span> <select id="tutorial-section"></select></label>
         <label data-i18n-title="tutorial.repeatHint"><input type="checkbox" id="tutorial-repeat"> <span data-i18n="tutorial.repeat">Repeat page</span></label>
