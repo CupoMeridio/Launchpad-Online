@@ -79,7 +79,9 @@ test('pressing pads through the DOM plays the step buffer, lights the pad and ro
     pad.dispatch('mouseup');
     assert.equal(pad.classList.contains('pressed'), false, 'released pad is cleared');
     pad.dispatch('mousedown');
-    pad.dispatch('mouseout', { relatedTarget: null });
+    pad.dispatch('mouseout', { relatedTarget: null, buttons: 0 });
+    assert.equal(pad.classList.contains('pressed'), true, 'without the button down, the pad may be held on the Launchpad');
+    pad.dispatch('mouseout', { relatedTarget: null, buttons: 1 });
     assert.equal(pad.classList.contains('pressed'), false, 'leaving a pressed pad releases it');
 
     assert.deepEqual(played.map(p => [p.key, p.stepIndex]), [['project:0:3', 0], ['project:0:3', 1]]);

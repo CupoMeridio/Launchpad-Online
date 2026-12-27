@@ -315,8 +315,10 @@ export function initInteraction() {
         }
     };
 
-    // Mouseout is used to stop sound when moving the cursor out of a pad while pressed
+    // Moving the cursor out of a pad while pressing it releases it. Without the button
+    // down the mouse has nothing to release: the pad may be held on the Launchpad.
     const handleMouseOut = (e) => {
+        if (!(e.buttons & 1)) return;
         const pad = e.target.closest('.grid-item');
         if (pad && !pad.contains(e.relatedTarget) && pad.dataset.index !== undefined) {
             releasePad(parseInt(pad.dataset.index, 10));
