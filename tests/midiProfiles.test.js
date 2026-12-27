@@ -177,7 +177,7 @@ test('LaunchpadRGB maps programmer layout and 127-color palette accurately', asy
     // Message building
     assert.deepEqual(profile.buildColorMessage(0, 0, 5), [0x90, 81, 5]); // Top-left red
     assert.deepEqual(profile.buildColorMessage(7, 7, 21), [0x90, 18, 21]); // Bottom-right green
-    assert.deepEqual(profile.buildColorMessage(8, 0, 45), [0x90, 89, 45]); // Scene 0 blue
+    assert.deepEqual(profile.buildColorMessage(8, 0, 45), [0xB0, 89, 45]); // Scene 0 blue
     assert.deepEqual(profile.buildColorMessage(0, -1, 13), [0xB0, 91, 13]); // Automap 0 yellow (CC 91 on Mk3)
 
     // Launchpad MK2 uses CC 104-111 and Session Mode SysEx (layout 0x00)
@@ -312,7 +312,7 @@ test('buttons around the grid: every model lights the top row and the scene colu
     const proMk3 = createDeviceProfile('Launchpad Pro MK3', null, null);
     for (const profile of [pro, proMk3]) {
         assert.deepEqual(profile.buildColorMessage(0, -1, 5), [0xB0, 91, 5], `${profile.name}: top row, left end`);
-        assert.deepEqual(profile.buildColorMessage(8, 0, 5), [0x90, 89, 5], `${profile.name}: scene column, top`);
+        assert.deepEqual(profile.buildColorMessage(8, 0, 5), [0xB0, 89, 5], `${profile.name}: scene column, top`);
         assert.deepEqual(profile.buildColorMessage(-1, 0, 5), [0xB0, 80, 5], `${profile.name}: left column, top`);
         assert.deepEqual(profile.buildColorMessage(-1, 7, 5), [0xB0, 10, 5], `${profile.name}: left column, bottom`);
         assert.deepEqual(profile.buildColorMessage(0, 8, 5), [0xB0, 1, 5], `${profile.name}: bottom row, left end`);
@@ -326,17 +326,17 @@ test('buttons around the grid: every model lights the top row and the scene colu
     createDeviceProfile('Launchpad Pro', { send: bytes => sent.push(Array.from(bytes)) }, null).clear();
     const cleared = sent.at(-1);
     const clearsCc = cc => cleared.some((byte, i) => i % 3 === 0 && byte === 0xB0 && cleared[i + 1] === cc && cleared[i + 2] === 0);
-    for (const cc of [10, 80, 1, 8]) assert.ok(clearsCc(cc), `the Pro clears CC ${cc}`);
+    for (const cc of [10, 80, 1, 8, 19, 89]) assert.ok(clearsCc(cc), `the Pro clears CC ${cc}`);
 
     const models = [
-        ['Launchpad Mini MK3', [0xB0, 91, 5]],
-        ['Launchpad X', [0xB0, 91, 5]],
-        ['Launchpad MK2', [0xB0, 104, 5]]
+        ['Launchpad Mini MK3', [0xB0, 91, 5], 0xB0],
+        ['Launchpad X', [0xB0, 91, 5], 0xB0],
+        ['Launchpad MK2', [0xB0, 104, 5], 0x90] // the only one with notes on the scene column
     ];
-    for (const [name, topLeft] of models) {
+    for (const [name, topLeft, sceneStatus] of models) {
         const profile = createDeviceProfile(name, null, null);
         assert.deepEqual(profile.buildColorMessage(0, -1, 5), topLeft, `${name}: top row`);
-        assert.deepEqual(profile.buildColorMessage(8, 7, 5), [0x90, 19, 5], `${name}: scene column, bottom`);
+        assert.deepEqual(profile.buildColorMessage(8, 7, 5), [sceneStatus, 19, 5], `${name}: scene column, bottom`);
         assert.equal(profile.buildColorMessage(-1, 0, 5), null, `${name}: no left column`);
         assert.equal(profile.buildColorMessage(0, 8, 5), null, `${name}: no bottom row`);
     }

@@ -14,7 +14,7 @@
  */
 
 import { DeviceProfile } from './DeviceProfile.js';
-import { AUTOMAP_BUTTONS_Y, BOTTOM_BUTTONS_Y, LEFT_BUTTONS_X } from '../constants.js';
+import { AUTOMAP_BUTTONS_Y, BOTTOM_BUTTONS_Y, LEFT_BUTTONS_X, SCENE_BUTTONS_X } from '../constants.js';
 import { debug, logger } from '../logger.js';
 
 export class LaunchpadRGB extends DeviceProfile {
@@ -31,6 +31,9 @@ export class LaunchpadRGB extends DeviceProfile {
         this.isMk3 = model.isMk3;
         // Top-row (Automap) buttons: CC 91-98 on Pro, Mini Mk3 and X, 104-111 on Mk2.
         this.topRowFirstCc = this.isPro || this.isMk3 ? 91 : 104;
+        // Scene buttons light with the message they send: notes on the Mk2, CCs on
+        // the others (the 2015 Pro needs CCs, the Mk3 models accept both).
+        this.sceneStatus = this.isPro || this.isMk3 ? 0xB0 : 0x90;
 
         // Novation standard 127-color RGB velocity palette
         this.colorPalette = {
@@ -101,11 +104,12 @@ export class LaunchpadRGB extends DeviceProfile {
         if (!this.midiOut) return;
         try {
             const batch = [];
-            // Clear 8x8 grid pads (notes 11-88) and 8 scene buttons (notes 19-89)
+            // Clear 8x8 grid pads (notes 11-88) and 8 scene buttons (19-89)
             for (let row = 1; row <= 8; row++) {
-                for (let col = 1; col <= 9; col++) {
+                for (let col = 1; col <= 8; col++) {
                     batch.push(0x90, row * 10 + col, 0x00);
                 }
+                batch.push(this.sceneStatus, row * 10 + 9, 0x00);
             }
             // Clear the top-row CCs
             for (let cc = this.topRowFirstCc; cc <= this.topRowFirstCc + 7; cc++) {
@@ -186,8 +190,9 @@ export class LaunchpadRGB extends DeviceProfile {
     /**
      * Builds MIDI bytes for RGB Launchpad. In Programmer mode each LED is
      * numbered "row column" in decimal over a 10x10 layout, 0 at the bottom
-     * left: (8 - y) * 10 + (x + 1). Grid pads and scene buttons take notes, the
-     * other buttons CCs; the Mk2 top row keeps CC 104-111 (see topRowFirstCc).
+     * left: (8 - y) * 10 + (x + 1). Grid pads take notes, the other buttons CCs,
+     * except on the Mk2: its scene buttons take notes (see sceneStatus) and its
+     * top row keeps CC 104-111 (see topRowFirstCc).
      * @param {number} x
      * @param {number} y
      * @param {number} colorCode
@@ -197,8 +202,9 @@ export class LaunchpadRGB extends DeviceProfile {
         if (!this.hasLedAt(x, y)) return null;
         if (y === AUTOMAP_BUTTONS_Y) return [0xB0, this.topRowFirstCc + x, colorCode];
         const led = (8 - y) * 10 + (x + 1);
-        const isNote = x >= 0 && y >= 0 && y <= 7; // grid pads and scene buttons
-        return [isNote ? 0x90 : 0xB0, led, colorCode];
+        if (x === SCENE_BUTTONS_X) return [this.sceneStatus, led, colorCode];
+        const isGridPad = x >= 0 && y <= 7;
+        return [isGridPad ? 0x90 : 0xB0, led, colorCode];
     }
 
     /**
