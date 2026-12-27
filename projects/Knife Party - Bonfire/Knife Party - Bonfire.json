@@ -774,7 +774,7 @@
         [],
         [],
         [
-          "quadrant_top_right_hold_purple"
+          "quadrant_top_right_hold_magenta"
         ],
         [
           "quadrant_top_right_hold_pink"
@@ -2453,13 +2453,13 @@
       {"duration":9966,"pads":{"6,3":{"color":"blue","level":"full"},"7,3":{"color":"blue","level":"full"},"6,2":{"color":"blue","level":"full"},"7,2":{"color":"blue","level":"full"}}}
     ] },
     { "id": "p1-pad55", "name": "Page 1 - Pad 55", "playback": "once", "frames": [
-      {"duration":9966,"pads":{"5,3":{"color":"purple","level":"full"},"5,2":{"color":"purple","level":"full"},"5,1":{"color":"purple","level":"full"},"5,0":{"color":"purple","level":"full"}}}
+      {"duration":9966,"pads":{"5,3":{"color":"magenta","level":"full"},"5,2":{"color":"magenta","level":"full"},"5,1":{"color":"magenta","level":"full"},"5,0":{"color":"magenta","level":"full"}}}
     ] },
     { "id": "p1-pad56", "name": "Page 1 - Pad 56", "playback": "once", "frames": [
-      {"duration":9966,"pads":{"7,0":{"color":"cyan","level":"full"},"6,0":{"color":"cyan","level":"full"},"7,1":{"color":"cyan","level":"full"}}}
+      {"duration":9966,"pads":{"7,0":{"color":"turquoise","level":"full"},"6,0":{"color":"turquoise","level":"full"},"7,1":{"color":"turquoise","level":"full"}}}
     ] },
     { "id": "p1-pad57", "name": "Page 1 - Pad 57", "playback": "hold", "frames": [
-      {"duration":10000,"pads":{"0,7":{"color":"blue","level":"full"},"1,7":{"color":"blue","level":"full"},"2,7":{"color":"blue","level":"full"},"1,6":{"color":"blue","level":"full"}}}
+      {"duration":10000,"pads":{"0,7":{"color":"sky","level":"full"},"1,7":{"color":"sky","level":"full"},"2,7":{"color":"sky","level":"full"},"1,6":{"color":"sky","level":"full"}}}
     ] },
     { "id": "p1-pad58", "name": "Page 1 - Pad 58", "playback": "once", "frames": [
       {"duration":20,"pads":{"6,1":{"color":"orange","level":"full"},"7,1":{"color":"orange","level":"full"},"6,0":{"color":"orange","level":"full"},"7,0":{"color":"orange","level":"full"}}},
@@ -2553,13 +2553,13 @@
       {"duration":20,"pads":{"6,3":{"color":"orange","level":"full"},"7,3":{"color":"orange","level":"full"},"6,2":{"color":"orange","level":"full"},"7,2":{"color":"orange","level":"full"},"0,5":{"color":"red","level":"full"},"1,5":{"color":"red","level":"full"},"0,4":{"color":"red","level":"full"},"1,4":{"color":"red","level":"full"}}}
     ] },
     { "id": "p2-pad25", "name": "Page 2 - Pad 25", "playback": "once", "frames": [
-      {"duration":25,"pads":{"1,0":{"color":"cyan","level":"full"},"0,6":{"color":"purple","level":"full"},"6,7":{"color":"orange","level":"full"},"7,1":{"color":"red","level":"full"}}},
-      {"duration":25,"pads":{"1,0":{"color":"cyan","level":"full"},"0,6":{"color":"purple","level":"full"},"6,7":{"color":"orange","level":"full"},"7,1":{"color":"red","level":"full"},"2,1":{"color":"cyan","level":"full"},"1,5":{"color":"purple","level":"full"},"5,6":{"color":"orange","level":"full"},"6,2":{"color":"red","level":"full"}}},
-      {"duration":25,"pads":{"1,0":{"color":"cyan","level":"full"},"0,6":{"color":"purple","level":"full"},"6,7":{"color":"orange","level":"full"},"7,1":{"color":"red","level":"full"},"2,1":{"color":"cyan","level":"full"},"1,5":{"color":"purple","level":"full"},"5,6":{"color":"orange","level":"full"},"6,2":{"color":"red","level":"full"},"3,2":{"color":"cyan","level":"full"},"2,4":{"color":"purple","level":"full"},"4,5":{"color":"orange","level":"full"},"5,3":{"color":"red","level":"full"}}},
-      {"duration":25,"pads":{"1,0":{"color":"cyan","level":"full"},"0,6":{"color":"purple","level":"full"},"6,7":{"color":"orange","level":"full"},"7,1":{"color":"red","level":"full"},"2,1":{"color":"cyan","level":"full"},"1,5":{"color":"purple","level":"full"},"5,6":{"color":"orange","level":"full"},"6,2":{"color":"red","level":"full"},"3,2":{"color":"cyan","level":"full"},"2,4":{"color":"purple","level":"full"},"4,5":{"color":"orange","level":"full"},"5,3":{"color":"red","level":"full"},"4,3":{"color":"cyan","level":"full"},"3,3":{"color":"purple","level":"full"},"3,4":{"color":"orange","level":"full"},"4,4":{"color":"red","level":"full"}}},
-      {"duration":25,"pads":{"2,1":{"color":"cyan","level":"full"},"1,5":{"color":"purple","level":"full"},"5,6":{"color":"orange","level":"full"},"6,2":{"color":"red","level":"full"},"3,2":{"color":"cyan","level":"full"},"2,4":{"color":"purple","level":"full"},"4,5":{"color":"orange","level":"full"},"5,3":{"color":"red","level":"full"},"4,3":{"color":"cyan","level":"full"},"3,3":{"color":"purple","level":"full"},"3,4":{"color":"orange","level":"full"},"4,4":{"color":"red","level":"full"}}},
-      {"duration":25,"pads":{"3,2":{"color":"cyan","level":"full"},"2,4":{"color":"purple","level":"full"},"4,5":{"color":"orange","level":"full"},"5,3":{"color":"red","level":"full"},"4,3":{"color":"cyan","level":"full"},"3,3":{"color":"purple","level":"full"},"3,4":{"color":"orange","level":"full"},"4,4":{"color":"red","level":"full"}}},
-      {"duration":25,"pads":{"4,3":{"color":"cyan","level":"full"},"3,3":{"color":"purple","level":"full"},"3,4":{"color":"orange","level":"full"},"4,4":{"color":"red","level":"full"}}}
+      {"duration":25,"pads":{"1,0":{"color":"cyan","level":"full"},"0,6":{"color":"magenta","level":"full"},"6,7":{"color":"orange","level":"full"},"7,1":{"color":"red","level":"full"}}},
+      {"duration":25,"pads":{"1,0":{"color":"cyan","level":"full"},"0,6":{"color":"magenta","level":"full"},"6,7":{"color":"orange","level":"full"},"7,1":{"color":"red","level":"full"},"2,1":{"color":"cyan","level":"full"},"1,5":{"color":"magenta","level":"full"},"5,6":{"color":"orange","level":"full"},"6,2":{"color":"red","level":"full"}}},
+      {"duration":25,"pads":{"1,0":{"color":"cyan","level":"full"},"0,6":{"color":"magenta","level":"full"},"6,7":{"color":"orange","level":"full"},"7,1":{"color":"red","level":"full"},"2,1":{"color":"cyan","level":"full"},"1,5":{"color":"magenta","level":"full"},"5,6":{"color":"orange","level":"full"},"6,2":{"color":"red","level":"full"},"3,2":{"color":"cyan","level":"full"},"2,4":{"color":"magenta","level":"full"},"4,5":{"color":"orange","level":"full"},"5,3":{"color":"red","level":"full"}}},
+      {"duration":25,"pads":{"1,0":{"color":"cyan","level":"full"},"0,6":{"color":"magenta","level":"full"},"6,7":{"color":"orange","level":"full"},"7,1":{"color":"red","level":"full"},"2,1":{"color":"cyan","level":"full"},"1,5":{"color":"magenta","level":"full"},"5,6":{"color":"orange","level":"full"},"6,2":{"color":"red","level":"full"},"3,2":{"color":"cyan","level":"full"},"2,4":{"color":"magenta","level":"full"},"4,5":{"color":"orange","level":"full"},"5,3":{"color":"red","level":"full"},"4,3":{"color":"cyan","level":"full"},"3,3":{"color":"magenta","level":"full"},"3,4":{"color":"orange","level":"full"},"4,4":{"color":"red","level":"full"}}},
+      {"duration":25,"pads":{"2,1":{"color":"cyan","level":"full"},"1,5":{"color":"magenta","level":"full"},"5,6":{"color":"orange","level":"full"},"6,2":{"color":"red","level":"full"},"3,2":{"color":"cyan","level":"full"},"2,4":{"color":"magenta","level":"full"},"4,5":{"color":"orange","level":"full"},"5,3":{"color":"red","level":"full"},"4,3":{"color":"cyan","level":"full"},"3,3":{"color":"magenta","level":"full"},"3,4":{"color":"orange","level":"full"},"4,4":{"color":"red","level":"full"}}},
+      {"duration":25,"pads":{"3,2":{"color":"cyan","level":"full"},"2,4":{"color":"magenta","level":"full"},"4,5":{"color":"orange","level":"full"},"5,3":{"color":"red","level":"full"},"4,3":{"color":"cyan","level":"full"},"3,3":{"color":"magenta","level":"full"},"3,4":{"color":"orange","level":"full"},"4,4":{"color":"red","level":"full"}}},
+      {"duration":25,"pads":{"4,3":{"color":"cyan","level":"full"},"3,3":{"color":"magenta","level":"full"},"3,4":{"color":"orange","level":"full"},"4,4":{"color":"red","level":"full"}}}
     ] },
     { "id": "p2-pad26", "name": "Page 2 - Pad 26", "playback": "once", "frames": [
       {"duration":40,"pads":{"7,0":{"color":"red","level":"full"},"7,7":{"color":"red","level":"full"},"0,0":{"color":"yellow","level":"full"},"0,7":{"color":"yellow","level":"full"}}},
