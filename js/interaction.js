@@ -30,6 +30,7 @@ import {
  * @typedef {object} PadSource
  * @property {function(number): (PadPlayback|null)} getPadPlayback - Resolves the playback for a pad index (0-63).
  * @property {function(number): void} [onPadPress] - Notified before a pad plays.
+ * @property {function(number): void} [onPadRelease] - Notified when a pad is released (also if it was not pressed).
  * @property {function(number, number): boolean} [onSideButtonPress] - A button around the grid was
  *   pressed, at (x, y): returns true to take the press (e.g. painting a frame), so the button
  *   does not do its own function (page, top row).
@@ -37,6 +38,7 @@ import {
  *   another pad or button around the grid, at (x, y) (e.g. painting a stroke). Without it,
  *   dragging does nothing.
  * @property {function(): void} [onDragEnd] - The press that started a drag ended.
+ * @property {function(): number} [getPage] - The page on, when the source has its own pages.
  * @property {function(number): void} [onPageChange] - Handles page buttons (replaces project paging).
  */
 
@@ -124,7 +126,7 @@ export function getPadStepCursor(counterKey) {
 }
 
 /**
- * Sets the step a pad of the active project plays next.
+ * Sets the step a pad plays next.
  * @param {number} page
  * @param {number} index - Pad index (0-63).
  * @param {number} presses - How many times it was pressed before (past the last step it starts again).
@@ -203,6 +205,8 @@ export function triggerPad(index) {
 export function releasePad(index) {
     const pad = getPadElement(index);
     if (!pad) return;
+
+    currentPadSource?.onPadRelease?.(index);
 
     const animationName = activePressAnimations.get(index);
     activePressAnimations.delete(index);
@@ -366,6 +370,11 @@ export function showActivePage(pageIndex) {
 export function syncPerformancePageButtons(pageIndex = getCurrentPage()) {
     if (currentPadSource || pageIndex === null) return;
     showActivePage(pageIndex);
+}
+
+/** @returns {number|null} The page the pads play from: of the pad source, or of the active project. */
+export function getPlayedPage() {
+    return currentPadSource?.getPage ? currentPadSource.getPage() : getCurrentPage();
 }
 
 /**

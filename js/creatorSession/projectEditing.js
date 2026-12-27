@@ -25,6 +25,7 @@ import {
     removePadStepSample,
     assignPadStepSample
 } from '../projectCreatorModel.js';
+import { normalizePerformance } from '../performanceModel.js';
 import { normalizeVisualizer } from '../appearanceModel.js';
 import { CreatorSessionCore } from './core.js';
 
@@ -219,6 +220,14 @@ export class ProjectEditing extends CreatorSessionCore {
         if (!page || padIndex === null) return false;
         removePadStepSample(page, padIndex, stepIndex);
         this.changes.commit({ type: 'pads', field: 'sample' });
+        return true;
+    }
+
+    /** @param {object[]} events - The recorded performance (see performanceModel.js); empty to remove it. */
+    setPerformance(events) {
+        if (!this.draft) return false;
+        this.draft.performance = normalizePerformance(events);
+        this.changes.commit({ type: 'performance' });
         return true;
     }
 

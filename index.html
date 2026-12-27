@@ -425,6 +425,12 @@
             <strong id="studio-live-project-name" class="studio-live-title"></strong>
             <span id="studio-live-page-indicator" class="studio-live-page-badge"></span>
           </div>
+          <div class="studio-performance">
+            <button type="button" id="studio-record" class="studio-record-btn" data-i18n-title="creator.performance.hint">Record</button>
+            <span id="studio-performance-status" class="studio-live-page-badge"></span>
+            <button type="button" id="studio-performance-play" class="studio-performance-btn" data-i18n="creator.performance.play" hidden>Play back</button>
+            <button type="button" id="studio-performance-delete" class="studio-performance-btn" data-i18n-title="creator.performance.deleteHint" data-i18n="creator.performance.delete" hidden>Delete</button>
+          </div>
           <button type="button" id="studio-exit-live" class="studio-exit-live-btn">
             <span data-i18n="creator.backToEdit">Back to editing</span>
           </button>
@@ -445,10 +451,11 @@
             <option value="0.5">50%</option>
             <option value="0.25">25%</option>
           </select></label>
+        <button type="button" id="tutorial-record" class="tutorial-record" data-i18n="creator.performance.resume" data-i18n-title="creator.performance.resumeHint" hidden>Record from here</button>
         <button type="button" id="tutorial-close" class="tutorial-close" aria-label="Close the tutorial" data-i18n-aria-label="tutorial.close" data-i18n-title="tutorial.close">✕</button>
         <div class="tutorial-timeline">
           <!-- step: how far an arrow key moves it, in ms -->
-          <input type="range" id="tutorial-seek" min="0" max="0" step="1000" value="0" aria-label="Position in the song" data-i18n-aria-label="tutorial.seek" data-i18n-title="tutorial.seekHint">
+          <input type="range" id="tutorial-seek" min="0" max="0" step="100" value="0" aria-label="Position in the song" data-i18n-aria-label="tutorial.seek" data-i18n-title="tutorial.seekHint">
           <div id="tutorial-marks" class="tutorial-marks" aria-hidden="true"></div>
         </div>
       </div>
@@ -533,6 +540,9 @@
         <label for="creator-video" data-i18n="creator.video">Tutorial video (YouTube)</label>
         <input type="url" id="creator-video" maxlength="300" autocomplete="off"
           data-i18n-placeholder="creator.videoPlaceholder" placeholder="https://youtu.be/...">
+        <p class="inspector-subheading" data-i18n="creator.performance.title">Performance for the tutorial</p>
+        <p id="creator-performance-status" class="creator-performance-status"></p>
+        <p class="creator-target-note" data-i18n="creator.performance.where">It is recorded in the live test: whoever opens the project can watch it in the tutorial.</p>
       </section>
       <div class="creator-view-tab-bar" role="tablist" aria-label="Editor sections"
         data-i18n-aria-label="a11y.editorSections">

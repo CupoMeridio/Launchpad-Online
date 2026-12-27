@@ -1,20 +1,21 @@
 /**
  * TUTORIAL (tutorial.js)
  *
- * Plays the active project by itself, to show how it is played: sounds, lights
- * and changes of page of its recorded performance (see performanceModel.js),
+ * Plays a project by itself, to show how it is played: sounds, lights and
+ * changes of page of its recorded performance (see performanceModel.js),
  * with a border on each pad (and page button) that fills up from the bottom and
  * is full at the moment to press it. The button that opens it is there
- * only for projects that have a performance.
+ * only for projects that have a performance. The Studio uses it too, to play
+ * back what was recorded: it works on whatever the pads are playing.
  */
 
 import { audioEngine } from './audio.js';
 import { getTranslation } from './i18n.js';
-import { changeSoundSet, cuePadStep, releasePad, restartPadSequences, triggerPad } from './interaction.js';
+import { changeSoundSet, cuePadStep, getPlayedPage, releasePad, restartPadSequences, triggerPad } from './interaction.js';
 import { stopAllLights } from './lights.js';
-import { buildPerformanceTimeline, buildPressCues, CUE_LEAD_MS } from './performanceModel.js';
+import { buildPerformanceTimeline, buildPressCues, CUE_LEAD_MS, formatTime } from './performanceModel.js';
 import { PerformancePlayer } from './performancePlayer.js';
-import { getActiveProject, getCurrentPage } from './projectState.js';
+import { getActiveProject } from './projectState.js';
 import { getLightElement, getPadElement } from './webInterface.js';
 import { SCENE_BUTTONS_X } from './constants.js';
 
@@ -27,12 +28,22 @@ let frame = null;
 let cuedElements = new Set();
 /** While the position bar is dragged: whether to go on playing when it is let go. Null otherwise. */
 let playAfterSeek = null;
+/** @type {{onClose?: function(): void, onRecordFrom?: function(number): void}} */
+let hooks = {};
 
 const byId = id => document.getElementById(id);
 
+/** Gives every pad the step it has at a moment of the performance. */
+export function cueSequencesAt(timeline, time) {
+    restartPadSequences();
+    timeline.actions
+        .filter(action => action.type === 'press' && action.time < time)
+        .forEach(({ page, pad, presses }) => cuePadStep(page, pad, presses + 1));
+}
+
 const playerHandlers = {
     onPage: page => {
-        if (page !== getCurrentPage()) changeSoundSet(page);
+        if (page !== getPlayedPage()) changeSoundSet(page);
     },
     onPress: ({ pad, page, presses }) => {
         // The learner may have changed page, or pressed the pad, in the meantime.
@@ -41,13 +52,8 @@ const playerHandlers = {
         triggerPad(pad);
     },
     onRelease: releasePad,
-    onJump: time => {
-        // Every pad gets the step it has at that moment, also for the learner who plays on from there.
-        restartPadSequences();
-        player.timeline.actions
-            .filter(action => action.type === 'press' && action.time < time)
-            .forEach(({ page, pad, presses }) => cuePadStep(page, pad, presses + 1));
-    },
+    // Also for the learner who plays on from there.
+    onJump: time => cueSequencesAt(player.timeline, time),
     onChange: () => {
         renderControls();
         renderMoment();
@@ -70,7 +76,7 @@ function renderCues() {
         const { start, end } = player.getRange();
         for (const cue of cues) {
             if (position < cue.from || position >= cue.end || cue.time < start || cue.time >= end) continue;
-            if (cue.page === getCurrentPage()) continue; // already there
+            if (cue.page === getPlayedPage()) continue; // already there
             const element = cue.pad === undefined ? getLightElement(SCENE_BUTTONS_X, cue.page) : getPadElement(cue.pad);
             if (!element) continue;
             const level = Math.min(1, (position - cue.from) / (cue.time - cue.from));
@@ -86,12 +92,6 @@ function renderCues() {
         element.style.removeProperty('--cue-level');
     });
     cuedElements = shown;
-}
-
-/** @returns {string} Milliseconds as m:ss. */
-function formatTime(ms) {
-    const seconds = Math.floor(ms / 1000);
-    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 function renderClock() {
@@ -161,16 +161,29 @@ export function syncTutorialButton() {
     if (button) button.hidden = player !== null || !getActiveProject()?.performance.length;
 }
 
-/** Opens the controls and starts playing. */
-export function openTutorial() {
-    const performance = getActiveProject()?.performance;
+export function isTutorialOpen() {
+    return player !== null;
+}
+
+/**
+ * Opens the controls and starts playing.
+ * @param {object[]} [performance] - Of what the pads are playing; by default, of the active project.
+ * @param {object} [options]
+ * @param {function(): void} [options.onClose] - Called once it is closed.
+ * @param {function(number): void} [options.onRecordFrom] - The performance is to be recorded again from
+ *   this moment (in ms); without it, the button for it is not there.
+ */
+export function openTutorial(performance = getActiveProject()?.performance, options = {}) {
     if (player || !performance?.length) return;
+    hooks = options;
     const timeline = buildPerformanceTimeline(performance);
     cues = buildPressCues(timeline);
     player = new PerformancePlayer(timeline, playerHandlers, CUE_LEAD_MS);
     player.setSpeed(Number(byId('tutorial-speed')?.value) || 1);
     player.setRepeatSection(Boolean(byId('tutorial-repeat')?.checked));
     renderSections();
+    const record = byId('tutorial-record');
+    if (record) record.hidden = !options.onRecordFrom;
     const bar = byId('tutorial-bar');
     if (bar) bar.hidden = false;
     syncTutorialButton();
@@ -202,12 +215,17 @@ export function closeTutorial() {
     const bar = byId('tutorial-bar');
     if (bar) bar.hidden = true;
     syncTutorialButton();
+    hooks.onClose?.();
 }
 
 /** Binds the controls. Called once, at startup. */
 export function initTutorial() {
-    byId('tutorial-open')?.addEventListener('click', openTutorial);
+    byId('tutorial-open')?.addEventListener('click', () => openTutorial());
     byId('tutorial-close')?.addEventListener('click', closeTutorial);
+    byId('tutorial-record')?.addEventListener('click', () => {
+        pauseTutorial();
+        if (player) hooks.onRecordFrom?.(Math.max(0, player.getPosition()));
+    });
     byId('tutorial-play')?.addEventListener('click', () => (player?.running ? pauseTutorial() : player?.play()));
     byId('tutorial-section')?.addEventListener('change', event => {
         silence();

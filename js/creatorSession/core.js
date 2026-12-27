@@ -40,6 +40,7 @@ import {
  * - 'animations':  a custom animation changed; `field` is 'list' (added/removed),
  *                  'meta' (name, playback), 'frames' (added/removed/moved), 'pads', 'timing'
  *                  or 'stroke' (pads painted by dragging: frequent, one per pad crossed);
+ * - 'performance': the recorded performance changed;
  * - 'animationEditor': the animation, frame or brush being edited changed.
  * @typedef {{type: string, field?: string, aspect?: string, keys?: string[]}} SessionChange
  */

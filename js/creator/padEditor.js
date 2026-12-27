@@ -12,9 +12,11 @@ import {
     MIN_LIGHT_DURATION_SEC
 } from '../constants.js';
 import { getNaturalDurationMs, getShortestFrameMs, MIN_VISIBLE_FRAME_MS, parseCustomLightName } from '../customAnimationModel.js';
+import { confirmDialog } from '../dialog.js';
 import { getTranslation, translate } from '../i18n.js';
 import { animations } from '../lights.js';
 import { showNotification } from '../notifications.js';
+import { countPresses, removePerformancePage } from '../performanceModel.js';
 import { getActiveDeviceProfile } from '../physicalInterface.js';
 import { checkDraftDeviceConsistency, getPadSteps } from '../projectCreatorModel.js';
 import { creatorSession } from '../projectCreatorState.js';
@@ -335,6 +337,19 @@ export function selectProjectPage(index) {
     });
 }
 
+/** Removes the active page, asking first if the recorded performance is played on it too. */
+async function removeProjectPage() {
+    const { performance } = creatorSession.getDraft();
+    const page = creatorSession.getActivePageIndex();
+    const presses = countPresses(performance) - countPresses(removePerformancePage(performance, page));
+    if (presses > 0 && !(await confirmDialog({
+        message: translate('creator.performance.confirmRemovePage', { page: page + 1, presses }),
+        confirmLabel: getTranslation('creator.removePage'),
+        cancelLabel: getTranslation('creator.cancel')
+    }))) return;
+    creatorSession.removePage(page);
+}
+
 async function assignSample(file) {
     if (!file) return;
     stopPreview();
@@ -356,9 +371,7 @@ export function initPadEditorListeners() {
             showNotification(translate('creator.maxPagesReached', { max: MAX_PROJECT_PAGES }), 'warning', 6000);
         }
     });
-    listen('creator-remove-page', 'click', () => {
-        creatorSession.removePage();
-    });
+    listen('creator-remove-page', 'click', removeProjectPage);
 
     listen('creator-import-sound', 'click', chooseSample);
     listen('creator-sample-file', 'change', event => {

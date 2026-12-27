@@ -611,13 +611,17 @@ main {
     pointer-events: none;
 }
 
+/* Below the bars at the top of the screen (tutorial, live test of the Studio), not over them. */
+body:has(.tutorial-bar:not([hidden]), .studio-live-toolbar:not([hidden])) #notification-container {
+    top: 90px;
+}
+
 .notification {
     padding: 10px 15px;
     border-radius: var(--radius-sm);
     color: var(--text-bright);
     opacity: 0;
     transition: opacity 0.5s ease-in-out;
-    pointer-events: auto;
 }
 
 .notification.show {

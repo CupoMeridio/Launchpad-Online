@@ -856,6 +856,7 @@
 }
 
 .tutorial-play,
+.tutorial-record,
 .tutorial-close {
   border: none;
   border-radius: var(--radius-pill);
@@ -867,6 +868,12 @@
   min-width: 76px;
   padding: 6px 14px;
   background: var(--accent-blue);
+}
+
+.tutorial-record {
+  padding: 5px 14px;
+  background: transparent;
+  border: 1px solid var(--border-hover);
 }
 
 .tutorial-play:hover {

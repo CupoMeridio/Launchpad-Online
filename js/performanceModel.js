@@ -49,6 +49,35 @@ export function normalizePerformance(events) {
     return Array.isArray(events) ? events.map(event => ({ ...event })).sort((a, b) => a.time - b.time) : [];
 }
 
+/** @param {number} ms @returns {string} As m:ss. */
+export function formatTime(ms) {
+    const seconds = Math.floor(ms / 1000);
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/** @param {object[]} events @returns {number} How many times a pad is pressed. */
+export function countPresses(events) {
+    return events.filter(event => event.pad !== undefined).length;
+}
+
+/**
+ * Where to record a performance again from: the first press from `time` on is
+ * the one to replace, so that the new one can take its exact place.
+ * @param {object[]} events - Normalized performance.
+ * @param {number} time - In ms.
+ * @returns {{kept: object[], page: number, time: number}} What comes before
+ *   (it stays), the page on at that moment, and when the first new press falls.
+ */
+export function cutPerformance(events, time) {
+    const replaced = events.findIndex(event => event.pad !== undefined && event.time >= time);
+    const kept = replaced === -1 ? [...events] : events.slice(0, replaced);
+    return {
+        kept,
+        page: kept.findLast(event => event.page !== undefined)?.page ?? 0,
+        time: replaced === -1 ? time : events[replaced].time
+    };
+}
+
 /**
  * The performance without a page that was removed from the project: what was
  * played on it goes, with its time, and the pages after it shift by one.
@@ -72,7 +101,7 @@ export function removePerformancePage(events, removedPage) {
         if (event.page !== undefined) moved.page = page > removedPage ? page - 1 : page;
         kept.push(moved);
     }
-    return kept.some(event => event.pad !== undefined) ? kept : [];
+    return countPresses(kept) > 0 ? kept : [];
 }
 
 /**
