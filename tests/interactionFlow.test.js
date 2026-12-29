@@ -74,12 +74,15 @@ test('pressing pads through the DOM plays the step buffer, lights the pad and ro
 
     const pad = launchpad.pads[3];
     pad.dispatch('mousedown');
-    assert.equal(pad.classList.contains('active'), true, 'pressed pad shows as active');
+    assert.equal(pad.classList.contains('pressed'), true, 'pressed pad shows as pressed');
+    assert.equal(pad.classList.contains('active'), false, 'without a light it takes no colour');
     pad.dispatch('mouseup');
-    assert.equal(pad.classList.contains('active'), false, 'released pad is cleared');
+    assert.equal(pad.classList.contains('pressed'), false, 'released pad is cleared');
     pad.dispatch('mousedown');
-    pad.dispatch('mouseout', { relatedTarget: null });
-    assert.equal(pad.classList.contains('active'), false, 'leaving a pressed pad releases it');
+    pad.dispatch('mouseout', { relatedTarget: null, buttons: 0 });
+    assert.equal(pad.classList.contains('pressed'), true, 'without the button down, the pad may be held on the Launchpad');
+    pad.dispatch('mouseout', { relatedTarget: null, buttons: 1 });
+    assert.equal(pad.classList.contains('pressed'), false, 'leaving a pressed pad releases it');
 
     assert.deepEqual(played.map(p => [p.key, p.stepIndex]), [['project:0:3', 0], ['project:0:3', 1]]);
 });
@@ -89,7 +92,7 @@ test('an empty pad still gives press feedback but plays nothing', (t) => {
     const played = recordPlayback(t);
 
     launchpad.pads[10].dispatch('mousedown');
-    assert.equal(launchpad.pads[10].classList.contains('active'), true);
+    assert.equal(launchpad.pads[10].classList.contains('pressed'), true);
     launchpad.pads[10].dispatch('mouseup');
     assert.deepEqual(played, []);
 });

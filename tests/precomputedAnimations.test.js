@@ -15,6 +15,7 @@ const { fader, activeAnimations, scheduler } = await import('../js/animationEngi
 const { triggerAnimation, releaseAnimation, stopAllLights, animations } = await import('../js/lights.js');
 const { PrecomputedAnimation } = await import('../js/animationClasses.js');
 const { buildDoubleSweepEvents, buildSquareWaveEvents, buildSquareWaveReverseEvents, buildCornerEvents, buildShortCrossEvents, buildHalfCrossEvents, buildFlashCrossEvents, buildRingsEvents, buildMirrorEvents, buildCenterSquareEvents } = await import('../js/animations/geometric.js');
+const { buildCoolDownEvents } = await import('../js/animations/basic.js');
 const { buildHeldRunEvents, buildRowFillEvents } = await import('../js/animations/directional.js');
 const { webColorMap, LED_LEVELS } = await import('../js/webInterface.js');
 
@@ -236,8 +237,8 @@ test('a short cross leaves the pad in three moves, two of them lit at a time', (
     assert.deepEqual([10, 30, 60, 80, 100].map(ms => at(3, 4, ms)), ['3,4', together('3,4', near), together(near, far), far, '']);
     assert.equal(at(7, 0, 80), '5,0 7,2', 'two buttons away there is nothing outside the grid');
     assert.equal(at(7, 1, 80), '5,1 7,-1 7,3');
-    const colors = buildShortCrossEvents(3, 4, 100, ['cyan', 'pink', 'yellow']).map(({ color }) => color);
-    assert.deepEqual(colors, ['cyan', ...Array(4).fill('pink'), ...Array(4).fill('yellow')]);
+    const colors = buildShortCrossEvents(3, 4, 100, ['cyan', 'magenta', 'yellow']).map(({ color }) => color);
+    assert.deepEqual(colors, ['cyan', ...Array(4).fill('magenta'), ...Array(4).fill('yellow')]);
     triggerAnimation('cross_short_neon', 3, 4);
     assert.deepEqual([...activeAnimations].at(-1).events.map(({ color }) => color), colors, 'the neon one has its own colours');
 });
@@ -280,7 +281,7 @@ const padStory = (events, x, y) => events.filter(({ p }) => p[0] === x && p[1] =
 test('rainbow rings flow from the centre, with more rounds when they last longer', () => {
     const flow = dur => { triggerAnimation('rings_rainbow', 0, 0, dur / 1000); return [...activeAnimations].at(-1).events; };
     const events = flow(1200); // 20 steps: 6 to the corners, 2 rounds of 7 colours
-    assert.deepEqual(padStory(events, 3, 3).map(({ color }) => color).slice(0, 8), ['red', 'orange', 'yellow', 'green', 'green', 'blue', 'blue', 'red']);
+    assert.deepEqual(padStory(events, 3, 3).map(({ color }) => color).slice(0, 8), ['red', 'orange', 'yellow', 'lime', 'green', 'sky', 'blue', 'red']);
     assert.equal(padStory(events, 3, 3).length, 14);
     assert.equal(padStory(events, 0, 7)[0].time, 360);
     assert.equal(padStory(flow(2040), 3, 3).length, 28);
@@ -384,8 +385,8 @@ test('a rainbow row fill goes from red to blue, and stays blue', () => {
     tick(1);
     assert.deepEqual(colorsOf(), [webColorMap.red.baseColor]);
     tick(46);
-    assert.deepEqual(colorsOf(), ['green', 'yellow', 'orange', 'red'].map(name => webColorMap[name].baseColor));
-    play(200);
+    assert.deepEqual(colorsOf(), ['lime', 'yellow', 'orange', 'red'].map(name => webColorMap[name].baseColor));
+    play(240);
     assert.equal(animations.row_fill_rainbow.swatchColors.at(-1), 'blue'); // shown as green on this red and green Launchpad
     assert.deepEqual(colorsOf(), Array(8).fill(webColorMap.green.baseColor));
     tick(1990);
@@ -550,4 +551,17 @@ test('sparkle_hold keeps the pressed pad lit with one random spark at a time, un
     tick(clock + 1); // at once, also the spark just lit
     assert.deepEqual(litPads(), []);
     assert.equal(activeAnimations.size, 0);
+});
+
+test('cool down goes from white to its colour through a neighbouring hue, and ends dim', () => {
+    const look = color => buildCoolDownEvents(3, 4, color, 700).map(({ time, dur, color: c, level }) => [time, dur, c, level]);
+    assert.deepEqual(look('blue'), [
+        [0, 100, 'white', 'full'], [100, 300, 'cyan', 'full'], [400, 200, 'blue', 'full'], [600, 100, 'blue', 'low']
+    ]);
+    assert.deepEqual(look('cyan').map(([, , c]) => c), ['white', 'cyan', 'cyan', 'cyan'], 'no hue in between');
+
+    triggerAnimation('cool_down_red', 3, 4, 0.7);
+    assert.deepEqual([...play(690).keys()], [35], 'only the pressed pad');
+    play(740);
+    assert.equal(litNow(), '', 'off after the given duration');
 });

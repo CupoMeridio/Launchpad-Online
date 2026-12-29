@@ -550,7 +550,7 @@
 }
 
 .project-filter-label {
-    min-width: 86px;
+    min-width: 160px;
     color: var(--text-muted);
     font-size: 11px;
     font-weight: 600;
@@ -901,14 +901,14 @@
     color: var(--accent-blue);
 }
 
+.project-card-origin[data-origin="unipad"] {
+    border-color: #b78cff;
+    color: #b78cff;
+}
+
 .project-card-origin[data-origin="original"] {
     border-color: var(--success-color);
     color: var(--success-color);
-}
-
-.project-card-device[data-device="universal"] {
-    border-color: var(--border-hover);
-    color: var(--text-muted);
 }
 
 .project-card-device[data-device="legacy"] {

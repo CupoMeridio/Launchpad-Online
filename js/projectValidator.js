@@ -14,7 +14,6 @@ import {
     MAX_PROJECT_PAGES,
     MAX_PAD_STEPS,
     MIN_LIGHT_DURATION_SEC,
-    MAX_LIGHT_DURATION_SEC,
     LAUNCHPAD_ROTATION_MIN,
     LAUNCHPAD_ROTATION_MAX,
     LAUNCHPAD_SIZE_MIN,
@@ -32,13 +31,13 @@ import {
     MAX_CUSTOM_FRAMES,
     MAX_REPEATS,
     MIN_FRAME_DURATION_MS,
-    MAX_FRAME_DURATION_MS,
     CUSTOM_ANIMATION_ID_PATTERN,
     isValidFrameDuration,
     isValidRepeats,
     parsePadKey,
     parseCustomLightName
 } from './customAnimationModel.js';
+import { describePerformanceEventError } from './performanceModel.js';
 
 const HEX_COLOR_PATTERN = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
@@ -108,7 +107,8 @@ const PROJECT_FIELDS = {
     launchpadRotation: numberBetween(LAUNCHPAD_ROTATION_MIN, LAUNCHPAD_ROTATION_MAX),
     launchpadSize: numberBetween(LAUNCHPAD_SIZE_MIN, LAUNCHPAD_SIZE_MAX),
     targetDevice: oneOf(TARGET_DEVICES, ' if provided'),
-    animations: value => (Array.isArray(value) ? null : 'must be an array if provided')
+    animations: value => (Array.isArray(value) ? null : 'must be an array if provided'),
+    performance: value => (Array.isArray(value) ? null : 'must be an array if provided')
 };
 
 /** Optional fields of the nested `visualizer` object. */
@@ -143,9 +143,9 @@ const PAGE_STEP_FIELDS = [
         fieldName: 'lightDurations',
         entryLabel: 'Light duration',
         stepRule: step => (
-            typeof step === 'number' && Number.isFinite(step) && step >= MIN_LIGHT_DURATION_SEC && step <= MAX_LIGHT_DURATION_SEC
+            typeof step === 'number' && Number.isFinite(step) && step >= MIN_LIGHT_DURATION_SEC
                 ? null
-                : `must be between ${MIN_LIGHT_DURATION_SEC} and ${MAX_LIGHT_DURATION_SEC} seconds`
+                : `must be at least ${MIN_LIGHT_DURATION_SEC} seconds`
         )
     }
 ];
@@ -206,6 +206,7 @@ export function validateProject(project) {
 
     const animationIds = Array.isArray(project.animations) ? validateCustomAnimations(project.animations, errors) : new Set();
     validateCustomLightReferences(project.pages, animationIds, errors);
+    if (Array.isArray(project.performance)) validatePerformance(project.performance, project.pages.length, errors);
 
     return { isValid: errors.length === 0, errors };
 }
@@ -271,6 +272,13 @@ function validatePage(page, pageIndex) {
     return errors;
 }
 
+function validatePerformance(events, pageCount, errors) {
+    events.forEach((event, index) => {
+        const message = describePerformanceEventError(event, pageCount);
+        if (message) errors.push(`Performance, Event ${index + 1}: ${message}`);
+    });
+}
+
 // ----------------------------------------------------------------------------
 // Custom light animations
 // ----------------------------------------------------------------------------
@@ -290,7 +298,7 @@ function validateFrame(frame, label, errors) {
     }
     const duration = frame.duration;
     if (!isValidFrameDuration(duration)) {
-        errors.push(`${label}: duration must be between ${MIN_FRAME_DURATION_MS} and ${MAX_FRAME_DURATION_MS} ms`);
+        errors.push(`${label}: duration must be at least ${MIN_FRAME_DURATION_MS} ms`);
     }
     if (!isPlainObject(frame.pads)) {
         errors.push(`${label}: "pads" must be an object`);

@@ -232,7 +232,6 @@ export const DEFAULT_VISUALIZER_GRADIENT_DIRECTION = 'vertical';
 export const MAX_PROJECT_PAGES = 8;
 export const DEFAULT_LIGHT_DURATION_SEC = 2.5;
 export const MIN_LIGHT_DURATION_SEC = 0.1;
-export const MAX_LIGHT_DURATION_SEC = 60.0;
 
 // Single source of truth for the LED palette: each color maps to the hardware
 // tier it requires. 'legacy' colors work on every Launchpad, 'rgb' colors need
@@ -242,10 +241,14 @@ export const ANIMATION_COLOR_TIERS = {
     orange: 'legacy',
     amber: 'legacy',
     yellow: 'legacy',
+    lime: 'legacy',
     green: 'legacy',
-    blue: 'rgb',
+    turquoise: 'rgb',
     cyan: 'rgb',
+    sky: 'rgb',
+    blue: 'rgb',
     purple: 'rgb',
+    magenta: 'rgb',
     pink: 'rgb',
     white: 'rgb'
 };
@@ -253,21 +256,28 @@ export const ANIMATION_COLOR_TIERS = {
 // Palette order derives from the tier map, so the two never drift apart.
 export const ANIMATION_COLORS = Object.keys(ANIMATION_COLOR_TIERS);
 
+/** One round of the rainbow, for the lights of the grid that go through it. */
+export const RAINBOW = ['red', 'orange', 'yellow', 'lime', 'green', 'sky', 'blue'];
 
-export const TARGET_DEVICES = ['universal', 'legacy', 'rgb'];
-export const DEFAULT_TARGET_DEVICE = 'universal';
+
+/**
+ * The Launchpad family a project's lights were designed for. Every project plays
+ * on every model: this only explains why its colours may differ on another one.
+ */
+export const TARGET_DEVICES = ['legacy', 'rgb'];
+export const DEFAULT_TARGET_DEVICE = 'rgb';
 
 /** Difficulty classes shown in the project browser and set in the editor. */
 export const PROJECT_DIFFICULTIES = ['easy', 'medium', 'hard'];
 
-/** Where a project comes from: an Ableton conversion or an original app project. */
-export const PROJECT_ORIGINS = ['ableton', 'original'];
+/** Where a project comes from: an Ableton or UniPad conversion, or an original app project. */
+export const PROJECT_ORIGINS = ['ableton', 'unipad', 'original'];
 
 /**
  * Validates and normalizes the target hardware declared by a project.
- * Falls back to 'universal' whenever the value is absent or unrecognized.
+ * Falls back to 'rgb' (every colour available) whenever the value is absent or unrecognized.
  * @param {string|null} [targetDevice]
- * @returns {'universal' | 'legacy' | 'rgb'}
+ * @returns {'legacy' | 'rgb'}
  */
 export function normalizeTargetDevice(targetDevice) {
     return (typeof targetDevice === 'string' && TARGET_DEVICES.includes(targetDevice))
@@ -299,9 +309,12 @@ export function isRgbOnlyLight(animationName) {
 
 // Fallback substitutions for colors not physically available on bi-color LEDs (Legacy Launchpad)
 export const LEGACY_COLOR_FALLBACKS = {
-    blue: 'green',
+    turquoise: 'green',
     cyan: 'green',
+    sky: 'green',
+    blue: 'green',
     purple: 'red',
+    magenta: 'red',
     pink: 'red',
     white: 'amber'
 };

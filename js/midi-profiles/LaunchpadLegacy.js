@@ -29,6 +29,7 @@ export class LaunchpadLegacy extends DeviceProfile {
             'green': { full: 48, medium: 32, low: 16 },
             'amber': { full: 51, medium: 34, low: 17 },
             'yellow': { full: 50, medium: 33, low: 17 },
+            'lime': { full: 49, medium: 33, low: 17 }, // Dimmer levels cannot differ from yellow
             'orange': { full: 35, medium: 19, low: 18 }
         };
 

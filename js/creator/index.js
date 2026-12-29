@@ -8,7 +8,7 @@
  */
 
 import { audioEngine } from '../audio.js';
-import { LAUNCHPAD_COLS, LAUNCHPAD_PADS } from '../constants.js';
+import { AUTOMAP_BUTTONS_Y, LAUNCHPAD_COLS, LAUNCHPAD_PADS } from '../constants.js';
 import { getTranslation } from '../i18n.js';
 import {
     getPadStepCursor,
@@ -20,8 +20,12 @@ import {
 import { restoreProjectAppearance } from '../project.js';
 import { setCustomAnimations } from '../customAnimations.js';
 import { closeDialog, openDialog } from '../dialog.js';
+import { showNotification } from '../notifications.js';
+import { getActiveDeviceProfile } from '../physicalInterface.js';
 import { creatorSession } from '../projectCreatorState.js';
 import { setSidebarOpen } from '../sidebarNavigator.js';
+import { TOP_ROW } from '../topRowControls.js';
+import { closeTutorial, isTutorialOpen } from '../tutorial.js';
 import { getPadElement } from '../webInterface.js';
 import { bindMetadataFields, listen, setProps } from './dom.js';
 import {
@@ -48,6 +52,16 @@ import {
     selectProjectPage,
     updateTargetDeviceWarnings
 } from './padEditor.js';
+import {
+    discardRecording,
+    finishRecording,
+    initPerformanceRecordingListeners,
+    isRecording,
+    recordPageChange,
+    recordPress,
+    recordRelease,
+    renderPerformance
+} from './performanceRecording.js';
 import { initPreviewListeners, stopAllDraftPads, stopPreview } from './preview.js';
 import {
     THEME_PREVIEWS,
@@ -65,6 +79,18 @@ function isPaintingFrames() {
     return creatorSession.getActiveCreatorView() === 'animations' && creatorSession.getStudioSubMode() === 'edit';
 }
 
+/**
+ * While recording, the top row works for the recording too: "stop all" ends
+ * it, and "restart sequences" is refused, since the tutorial could not repeat it.
+ * @returns {boolean} True if the button must not do its own function.
+ */
+function handleTopRowWhileRecording(index) {
+    if (index === TOP_ROW.STOP_ALL) finishRecording();
+    if (index !== TOP_ROW.RESTART_SEQUENCES) return false;
+    showNotification(getTranslation('creator.performance.noRestart'), 'warning');
+    return true;
+}
+
 const creatorPadSource = {
     getPadPlayback: (index) => (isPaintingFrames() ? null : creatorSession.getPadPlayback(index, getPadStepCursor)),
     onPadPress: (index) => {
@@ -72,9 +98,13 @@ const creatorPadSource = {
             creatorSession.paintPad(index % LAUNCHPAD_COLS, Math.floor(index / LAUNCHPAD_COLS));
         } else if (creatorSession.getStudioSubMode() === 'edit') {
             selectProjectPad(index);
+        } else {
+            recordPress(index);
         }
     },
+    onPadRelease: recordRelease,
     onSideButtonPress: (x, y) => {
+        if (isRecording() && y === AUTOMAP_BUTTONS_Y) return handleTopRowWhileRecording(x);
         if (!isPaintingFrames()) return false;
         creatorSession.paintPad(x, y);
         return true;
@@ -84,7 +114,10 @@ const creatorPadSource = {
         if (isPaintingFrames()) creatorSession.continueStroke(x, y);
     },
     onDragEnd: () => creatorSession.endStroke(),
-    onPageChange: selectProjectPage
+    getPage: () => creatorSession.getActivePageIndex(),
+    onPageChange: (index) => {
+        if (selectProjectPage(index)) recordPageChange(index);
+    }
 };
 
 /**
@@ -146,15 +179,16 @@ function planAnimationChange({ field }) {
  * @type {Record<string, function(import('../projectCreatorState.js').SessionChange, boolean): string[]>}
  */
 const CHANGE_PLANNERS = {
-    draft: () => ['registerAnimations', 'stopPlayback', 'resetCounters', 'modeUi', 'viewUi', 'previewAppearance',
-        'tabs', 'grid', 'inspector', 'theme', 'warnings', 'liveToolbar', 'pageButtons', 'animationEditor'],
-    page: (_change, isEditMode) => ['stopPlayback', 'grid', 'liveToolbar', 'pageButtons', ...(isEditMode ? ['tabs', 'inspector'] : [])],
+    draft: () => ['endPerformance', 'registerAnimations', 'stopPlayback', 'resetCounters', 'modeUi', 'viewUi', 'previewAppearance',
+        'tabs', 'grid', 'inspector', 'theme', 'warnings', 'liveToolbar', 'performance', 'pageButtons', 'animationEditor'],
+    // In the live test the sounds go on across a change of page, as in the finished project.
+    page: (_change, isEditMode) => ['grid', 'liveToolbar', 'performance', 'pageButtons', ...(isEditMode ? ['stopPlayback', 'tabs', 'inspector'] : [])],
     selection: () => ['grid', 'inspector'],
     // The duration input is the source of the value: re-rendering the
     // inspector would rewrite it while the user is still typing.
     pads: (change) => (change.field === 'duration' ? [] : ['grid', 'inspector', 'warnings']),
     meta: (change) => (change.field === 'targetDevice'
-        ? ['rebuildPresets', 'presets', 'warnings', 'animationEditor']
+        ? ['inspector', 'rebuildPresets', 'presets', 'warnings', 'animationEditor']
         : ['liveToolbar']),
     theme: (change) => [`preview:${change.aspect}`, ...(themeFormNeedsRender(change) ? ['theme'] : [])],
     mode: (_change, isEditMode) => ['resetCounters', 'stopPlayback', 'modeUi', 'liveToolbar', ...(isEditMode ? ['grid', 'inspector'] : [])],
@@ -162,7 +196,8 @@ const CHANGE_PLANNERS = {
     view: () => ['viewUi', 'grid', 'inspector', 'animationEditor'],
     lightPicker: () => ['textBox', 'presets'],
     animations: planAnimationChange,
-    animationEditor: () => ['animationEditor', 'animationCanvas']
+    animationEditor: () => ['animationEditor', 'animationCanvas'],
+    performance: () => ['performance']
 };
 
 /**
@@ -179,6 +214,8 @@ function planSessionChange(change, plan) {
 
 /** Plan steps in execution order: reactions first, then renders. */
 const PLAN_STEPS = [
+    // Recorded or played back, it belonged to the draft that was replaced.
+    ['endPerformance', () => { discardRecording(); closeTutorial(); }],
     // The draft's custom animations must be playable before anything previews them.
     ['registerAnimations', () => setCustomAnimations('draft', creatorSession.getDraft()?.animations || [])],
     ['stopPlayback', () => { stopPreview(); stopAllDraftPads(); }],
@@ -196,6 +233,7 @@ const PLAN_STEPS = [
     ['theme', renderThemeView],
     ['warnings', updateTargetDeviceWarnings],
     ['liveToolbar', updateLiveToolbar],
+    ['performance', renderPerformance],
     ['pageButtons', syncCreatorPageButtons],
     ['animationEditor', renderAnimationEditor],
     // A full repaint, when planned too, comes after and supersedes the incremental one.
@@ -259,6 +297,8 @@ function forceCloseCreator() {
 export function openCreator() {
     if (creatorSession.isEditorActive()) return;
 
+    closeTutorial();
+
     // Stop all audio playback from the performance session
     audioEngine.stopAllSounds();
 
@@ -267,14 +307,14 @@ export function openCreator() {
     setSidebarOpen(false);
 
     // Fresh session: the 'draft' change renders the whole editor.
-    creatorSession.open();
+    creatorSession.open(null, getActiveDeviceProfile()?.type);
 }
 
 function updateLiveToolbar() {
     const toolbar = document.getElementById('studio-live-toolbar');
     if (!toolbar) return;
     const isLive = (creatorSession.getStudioSubMode() === 'live' && creatorSession.isEditorActive());
-    toolbar.hidden = !isLive;
+    toolbar.hidden = !isLive || isTutorialOpen();
     if (isLive) {
         const titleEl = document.getElementById('studio-live-project-name');
         const pageEl = document.getElementById('studio-live-page-indicator');
@@ -294,6 +334,10 @@ function updateLiveToolbar() {
  * @param {'edit'|'live'} mode
  */
 function setStudioSubMode(mode) {
+    if (mode === 'edit') {
+        finishRecording(); // what was played so far is kept
+        closeTutorial();
+    }
     creatorSession.batch(() => {
         if (!creatorSession.setStudioSubMode(mode)) return;
         if (mode === 'edit' && creatorSession.getActivePadIndex() === null) {
@@ -357,6 +401,7 @@ function initEditorShellListeners() {
     listen('creator-close', 'click', requestCloseCreator);
     listen(window, 'keydown', event => {
         if (event.key !== 'Escape' || !creatorSession.isEditorActive()) return;
+        if (document.querySelector('dialog[open]')) return; // it only closes the question
         if (creatorSession.getStudioSubMode() === 'live') {
             setStudioSubMode('edit');
         } else {
@@ -381,6 +426,7 @@ function initEditorShellListeners() {
     });
     listen(window, 'deviceprofilechange', () => {
         if (creatorSession.isEditorActive()) {
+            creatorSession.followConnectedDevice(getActiveDeviceProfile()?.type);
             updateTargetDeviceWarnings();
             syncCreatorPageButtons(); // A Launchpad just connected shows the draft page
             syncAnimationCanvas(); // and the frame being drawn
@@ -399,6 +445,7 @@ export function initializeProjectCreator() {
     initEditorShellListeners();
     initPadEditorListeners();
     initPreviewListeners();
+    initPerformanceRecordingListeners(updateLiveToolbar);
     initLightPickerListeners();
     initThemeEditorListeners();
     initImportExportListeners();

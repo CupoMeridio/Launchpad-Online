@@ -7,6 +7,7 @@
 
 import { activeAnimations } from '../animationEngine.js';
 import { PrecomputedAnimation } from '../animationClasses.js';
+import { RAINBOW } from '../constants.js';
 
 // Rain: single-line sweeps in 4 cardinal directions from the pressed pad
 export const RAIN_VECTORS = {
@@ -219,8 +220,6 @@ export function buildHeldRunEvents(lines, dur = 600, held = 1) {
 
 /** Ms between two pads of a row fill, unless a short duration needs it faster. */
 const ROW_FILL_STEP_MS = 15;
-/** The colours a rainbow row fill goes through; the last one stays. */
-const ROW_FILL_RAINBOW = ['red', 'orange', 'yellow', 'green', 'blue'];
 
 /**
  * The row of pad (x, y) fills from the pad outwards and stays lit until the end.
@@ -248,7 +247,7 @@ const rowFill = (colorName, colors) => ({
 });
 
 export function register(animations, colors) {
-    animations['row_fill_rainbow'] = { ...rowFill(null, ROW_FILL_RAINBOW), swatchColors: ROW_FILL_RAINBOW };
+    animations['row_fill_rainbow'] = { ...rowFill(null, RAINBOW), swatchColors: RAINBOW };
 
     colors.forEach(colorName => {
         // Rain animations (down, up, left, right)

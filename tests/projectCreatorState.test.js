@@ -292,8 +292,8 @@ test('session metadata and appearance edits are validated and notified', () => {
     assert.equal(session.setName('Live Set'), true);
     assert.equal(session.setName('Live Set'), false, 'unchanged name is a no-op');
     assert.equal(session.setTargetDevice('legacy'), true);
-    assert.equal(session.setTargetDevice('not-a-device'), true, 'unknown targets normalize to universal');
-    assert.equal(session.getDraft().targetDevice, 'universal');
+    assert.equal(session.setTargetDevice('not-a-device'), true, 'unknown targets normalize to rgb');
+    assert.equal(session.getDraft().targetDevice, 'rgb');
 
     const file = { name: 'cover.png' };
     assert.equal(session.setAppearanceAsset('skin', file), true);
@@ -428,7 +428,9 @@ test('animation editor: frame operations keep a sensible selection', () => {
     session.createAnimation('Chase');
 
     assert.equal(session.setFrameDuration(250), true);
-    assert.equal(session.setFrameDuration(1), false, 'out of range');
+    assert.equal(session.setFrameDuration(1), false, 'too short');
+    assert.equal(session.setFrameDuration(120000), true, 'no maximum');
+    session.setFrameDuration(250);
     session.paintPad(0, 0);
     assert.equal(session.duplicateActiveFrame(), true);
     assert.equal(session.getActiveFrameIndex(), 1);

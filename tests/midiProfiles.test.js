@@ -25,10 +25,46 @@ test('ProfileRegistry correctly pairs ports and filters out DAW ports', () => {
     assert.equal(result.input.name, 'Launchpad Mini MK3 LPMiniMK3 MIDI');
     assert.equal(result.output.name, 'Launchpad Mini MK3 LPMiniMK3 MIDI');
 
+    // Linux cuts the names at 31 characters; the DAW port comes first
+    const linuxPorts = [{ name: 'Launchpad Mini MK3 LPMiniMK3 DA' }, { name: 'Launchpad Mini MK3 LPMiniMK3 MI' }];
+    const linuxResult = findLaunchpadPorts(linuxPorts, linuxPorts);
+    assert.equal(linuxResult.input, linuxPorts[1]);
+    assert.equal(linuxResult.output, linuxPorts[1]);
+    assert.equal(createDeviceProfile(linuxResult.deviceName).productId, 0x0D, 'still a Mini Mk3');
+
     // When no Launchpad is connected
     const emptyResult = findLaunchpadPorts([].values(), [].values());
     assert.equal(emptyResult.input, null);
     assert.equal(emptyResult.output, null);
+});
+
+test('findLaunchpadPorts picks the Programmer mode port of every model, on every system', () => {
+    // [system and model, port names in order, index of the right one]
+    const cases = [
+        ['Windows, Mini Mk3', ['LPMiniMK3 MIDI', 'MIDI#2 (LPMiniMK3 MIDI)'], 1],
+        ['Windows, X', ['LPX MIDI', 'MIDI#2 (LPX MIDI)'], 1],
+        ['Windows, Pro 2015', ['Launchpad Pro', 'MIDI#2 (Launchpad Pro)', 'MIDI#3 (Launchpad Pro)'], 1],
+        ['Windows, Pro Mk3', ['LPProMK3 MIDI', 'MIDI#2 (LPProMK3 MIDI)', 'MIDI#3 (LPProMK3 MIDI)'], 0],
+        ['Windows, Mk2', ['Launchpad MK2'], 0],
+        ['Windows, Mini', ['Launchpad Mini'], 0],
+        ['macOS, X', ['Launchpad X LPX DAW #', 'Launchpad X LPX MIDI #'], 1],
+        ['macOS, Pro 2015', ['Launchpad Pro Live Port', 'Launchpad Pro Standalone Port', 'Launchpad Pro MIDI Port'], 1],
+        ['macOS, Pro Mk3', ['Launchpad Pro MK3 LPProMK3 MIDI', 'Launchpad Pro MK3 LPProMK3 DIN', 'Launchpad Pro MK3 LPProMK3 DAW'], 0],
+        ['Linux with numbers, X', ['Launchpad X MIDI 1', 'Launchpad X MIDI 2'], 1]
+    ];
+    for (const [label, names, right] of cases) {
+        const inputs = names.map(name => ({ name: name.replace('#', 'IN') }));
+        const outputs = names.map(name => ({ name: name.replace('#', 'OUT') }));
+        // The browser does not promise an order
+        for (const order of [ports => ports, ports => ports.toReversed()]) {
+            const { input, output } = findLaunchpadPorts(order(inputs), order(outputs));
+            assert.equal(input, inputs[right], `${label}: input`);
+            assert.equal(output, outputs[right], `${label}: output`);
+        }
+    }
+    // Only a DAW port: better than none
+    const daw = [{ name: 'Launchpad X LPX DAW' }];
+    assert.equal(findLaunchpadPorts(daw, daw).input, daw[0]);
 });
 
 test('ProfileRegistry resolves Legacy vs RGB profile based on device name', () => {
@@ -100,6 +136,7 @@ test('LaunchpadLegacy maps notes, CCs and colors accurately', () => {
     assert.equal(profile.getColor('red'), 3);
     assert.equal(profile.getColor('green'), 48);
     assert.equal(profile.getColor('amber'), 51);
+    assert.equal(profile.getColor('lime'), 49); // A mix of its own, no fallback
     assert.equal(profile.getColor('blue'), 48); // Fallback to green
     assert.equal(profile.getColor('purple'), 3); // Fallback to red
     assert.equal(profile.getColor('white'), 51); // Fallback to amber
@@ -128,13 +165,19 @@ test('LaunchpadRGB maps programmer layout and 127-color palette accurately', asy
     assert.deepEqual(profile.parseMessage([0x90, 18, 127]), { x: 7, y: 7, pressed: true }); // Bottom-right
     assert.deepEqual(profile.parseMessage([0x90, 89, 127]), { x: 8, y: 0, pressed: true }); // Top Scene button
     assert.deepEqual(profile.parseMessage([0x90, 19, 0]), { x: 8, y: 7, pressed: false }); // Bottom Scene release
+    // The Mini Mk3 sends its scene buttons as CC 89 (top) to 19 (bottom), not as notes
+    assert.deepEqual(profile.parseMessage([0xB0, 89, 127]), { x: 8, y: 0, pressed: true }); // Top Scene button (CC)
+    assert.deepEqual(profile.parseMessage([0xB0, 29, 127]), { x: 8, y: 6, pressed: true });
+    assert.deepEqual(profile.parseMessage([0xB0, 19, 0]), { x: 8, y: 7, pressed: false }); // Bottom Scene release (CC)
+    assert.equal(profile.parseMessage([0xB0, 9, 127]), null);
+    assert.equal(profile.parseMessage([0xB0, 99, 127]), null); // Logo, not a scene button
     // Mini Mk3 in Programmer Mode uses CC 91-98 for top row
     assert.deepEqual(profile.parseMessage([0xB0, 91, 127]), { x: 0, y: -1, pressed: true }); // Top Automap 0
 
     // Message building
     assert.deepEqual(profile.buildColorMessage(0, 0, 5), [0x90, 81, 5]); // Top-left red
     assert.deepEqual(profile.buildColorMessage(7, 7, 21), [0x90, 18, 21]); // Bottom-right green
-    assert.deepEqual(profile.buildColorMessage(8, 0, 45), [0x90, 89, 45]); // Scene 0 blue
+    assert.deepEqual(profile.buildColorMessage(8, 0, 45), [0xB0, 89, 45]); // Scene 0 blue
     assert.deepEqual(profile.buildColorMessage(0, -1, 13), [0xB0, 91, 13]); // Automap 0 yellow (CC 91 on Mk3)
 
     // Launchpad MK2 uses CC 104-111 and Session Mode SysEx (layout 0x00)
@@ -148,12 +191,13 @@ test('LaunchpadRGB maps programmer layout and 127-color palette accurately', asy
 
     // Native RGB colors: amber and orange must be distinct
     assert.equal(profile.getColor('orange'), 9);
-    assert.equal(profile.getColor('amber'), 11);
+    assert.equal(profile.getColor('amber'), 96);
     assert.notEqual(profile.getColor('amber'), profile.getColor('orange'));
     assert.equal(profile.getColor('blue'), 45);
     assert.equal(profile.getColor('cyan'), 37);
-    assert.equal(profile.getColor('purple'), 53);
-    assert.equal(profile.getColor('pink'), 95);
+    assert.equal(profile.getColor('purple'), 49);
+    assert.equal(profile.getColor('magenta'), 53);
+    assert.equal(profile.getColor('pink'), 57);
     assert.equal(profile.getColor('white'), 3);
 });
 
@@ -268,7 +312,7 @@ test('buttons around the grid: every model lights the top row and the scene colu
     const proMk3 = createDeviceProfile('Launchpad Pro MK3', null, null);
     for (const profile of [pro, proMk3]) {
         assert.deepEqual(profile.buildColorMessage(0, -1, 5), [0xB0, 91, 5], `${profile.name}: top row, left end`);
-        assert.deepEqual(profile.buildColorMessage(8, 0, 5), [0x90, 89, 5], `${profile.name}: scene column, top`);
+        assert.deepEqual(profile.buildColorMessage(8, 0, 5), [0xB0, 89, 5], `${profile.name}: scene column, top`);
         assert.deepEqual(profile.buildColorMessage(-1, 0, 5), [0xB0, 80, 5], `${profile.name}: left column, top`);
         assert.deepEqual(profile.buildColorMessage(-1, 7, 5), [0xB0, 10, 5], `${profile.name}: left column, bottom`);
         assert.deepEqual(profile.buildColorMessage(0, 8, 5), [0xB0, 1, 5], `${profile.name}: bottom row, left end`);
@@ -282,17 +326,17 @@ test('buttons around the grid: every model lights the top row and the scene colu
     createDeviceProfile('Launchpad Pro', { send: bytes => sent.push(Array.from(bytes)) }, null).clear();
     const cleared = sent.at(-1);
     const clearsCc = cc => cleared.some((byte, i) => i % 3 === 0 && byte === 0xB0 && cleared[i + 1] === cc && cleared[i + 2] === 0);
-    for (const cc of [10, 80, 1, 8]) assert.ok(clearsCc(cc), `the Pro clears CC ${cc}`);
+    for (const cc of [10, 80, 1, 8, 19, 89]) assert.ok(clearsCc(cc), `the Pro clears CC ${cc}`);
 
     const models = [
-        ['Launchpad Mini MK3', [0xB0, 91, 5]],
-        ['Launchpad X', [0xB0, 91, 5]],
-        ['Launchpad MK2', [0xB0, 104, 5]]
+        ['Launchpad Mini MK3', [0xB0, 91, 5], 0xB0],
+        ['Launchpad X', [0xB0, 91, 5], 0xB0],
+        ['Launchpad MK2', [0xB0, 104, 5], 0x90] // the only one with notes on the scene column
     ];
-    for (const [name, topLeft] of models) {
+    for (const [name, topLeft, sceneStatus] of models) {
         const profile = createDeviceProfile(name, null, null);
         assert.deepEqual(profile.buildColorMessage(0, -1, 5), topLeft, `${name}: top row`);
-        assert.deepEqual(profile.buildColorMessage(8, 7, 5), [0x90, 19, 5], `${name}: scene column, bottom`);
+        assert.deepEqual(profile.buildColorMessage(8, 7, 5), [sceneStatus, 19, 5], `${name}: scene column, bottom`);
         assert.equal(profile.buildColorMessage(-1, 0, 5), null, `${name}: no left column`);
         assert.equal(profile.buildColorMessage(0, 8, 5), null, `${name}: no bottom row`);
     }
@@ -302,5 +346,54 @@ test('buttons around the grid: every model lights the top row and the scene colu
     assert.deepEqual(legacy.buildColorMessage(8, 2, 51), [0x90, 40, 51], 'legacy: scene column');
     for (const [x, y] of [[-1, 0], [0, 8], [8, -1], [8, 8]]) {
         assert.equal(legacy.buildColorMessage(x, y, 51), null, `legacy: no LED at ${x},${y}`);
+    }
+});
+
+test('every RGB colour has its own shades, darker at each lower level', () => {
+    // Palette entries as printed in the Launchpad X, Mini Mk3 and Pro Mk3 manuals (identical in all three).
+    const printed = {
+        1: [179, 179, 179], 2: [221, 221, 221], 3: [255, 255, 255],
+        5: [255, 97, 97], 6: [221, 97, 97], 7: [179, 97, 97],
+        9: [255, 179, 97], 10: [221, 140, 97], 11: [179, 118, 97],
+        13: [255, 255, 97], 14: [221, 221, 97], 15: [179, 179, 97],
+        17: [194, 255, 97], 18: [161, 221, 97], 19: [129, 179, 97],
+        21: [97, 255, 97], 22: [97, 221, 97], 23: [97, 179, 97],
+        33: [97, 255, 233], 34: [97, 221, 194], 35: [97, 179, 150],
+        37: [97, 238, 255], 38: [97, 199, 221], 39: [97, 161, 179],
+        41: [97, 199, 255], 42: [97, 161, 221], 43: [97, 129, 179],
+        45: [97, 97, 255], 46: [97, 97, 221], 47: [97, 97, 179],
+        49: [161, 97, 255], 50: [129, 97, 221], 51: [118, 97, 179],
+        53: [255, 97, 255], 54: [221, 97, 221], 55: [179, 97, 179],
+        57: [255, 97, 194], 58: [221, 97, 161], 59: [179, 97, 140],
+        96: [255, 194, 97], 99: [221, 204, 97], 100: [179, 161, 97]
+    };
+    const { colorPalette } = new LaunchpadRGB(null, null, 'Launchpad X', { modelType: 'mk3', productId: 0x0C, isMk3: true, isPro: false });
+    const seen = new Map();
+    for (const [color, levels] of Object.entries(colorPalette)) {
+        if (color === 'off') continue;
+        const peaks = ['full', 'medium', 'low'].map(level => {
+            const entry = levels[level];
+            assert.ok(printed[entry], `${color} ${level}: add entry ${entry} from the manual to this test`);
+            assert.ok(!seen.has(entry), `${color} ${level} is the same shade as ${seen.get(entry)}`);
+            seen.set(entry, `${color} ${level}`);
+            return Math.max(...printed[entry]);
+        });
+        assert.ok(peaks[0] > peaks[1] && peaks[1] > peaks[2], `${color} does not get darker: ${peaks}`);
+    }
+});
+
+test('every colour of the app is known to the screen, to both Launchpad families and to the translations', async () => {
+    const { ANIMATION_COLOR_TIERS, LEGACY_COLOR_FALLBACKS } = await import('../js/constants.js');
+    const { webColorMap } = await import('../js/webInterface.js');
+    const { readFileSync } = await import('node:fs');
+    const rgb = new LaunchpadRGB(null, null, 'Launchpad X', { modelType: 'mk3', productId: 0x0C, isMk3: true, isPro: false });
+    const legacy = new LaunchpadLegacy(null, null, 'Launchpad Mini');
+    const names = JSON.parse(readFileSync(new URL('../locales/en.json', import.meta.url), 'utf8'));
+    for (const [color, tier] of Object.entries(ANIMATION_COLOR_TIERS)) {
+        assert.ok(webColorMap[color], `${color} on screen`);
+        assert.ok(rgb.colorPalette[color], `${color} on RGB models`);
+        assert.equal(Boolean(legacy.colorPalette[color]), tier === 'legacy', `${color} on bicolour models`);
+        assert.equal(Boolean(LEGACY_COLOR_FALLBACKS[color]), tier === 'rgb', `${color} replacement`);
+        assert.ok(names[`creator.led${color[0].toUpperCase()}${color.slice(1)}`], `${color} name`);
     }
 });

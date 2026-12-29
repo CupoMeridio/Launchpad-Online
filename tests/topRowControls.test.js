@@ -78,7 +78,7 @@ test('the 8th button restarts the sequences without disturbing a pad being held'
     triggerPad(0); // held: step 3
     assert.equal(handleTopRowPress(TOP_ROW.RESTART_SEQUENCES), 'restart');
     releasePad(0);
-    assert.equal(launchpad.pads[0].classList.contains('active'), false, 'the held pad is still released normally');
+    assert.equal(launchpad.pads[0].classList.contains('pressed'), false, 'the held pad is still released normally');
 
     triggerPad(0); releasePad(0);
     assert.deepEqual(played, [0, 1, 2, 0], 'back to the first step');

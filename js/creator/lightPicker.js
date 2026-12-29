@@ -9,7 +9,6 @@ import {
     ANIMATION_COLORS,
     ANIMATION_COLOR_TIERS,
     DEFAULT_LIGHT_DURATION_SEC,
-    DEFAULT_TARGET_DEVICE,
     LAUNCHPAD_COLS,
     getColorFromAnimationName
 } from '../constants.js';
@@ -290,7 +289,7 @@ export function renderLightPresets() {
     renderLightCategoryTabs(categoryContainer, activeLightCategory);
 
     const draft = creatorSession.getDraft();
-    const targetDevice = draft?.targetDevice || DEFAULT_TARGET_DEVICE;
+    const targetDevice = draft?.targetDevice;
 
     if (activeLightCategory === lastRenderedCategory && search === lastRenderedSearch && targetDevice === lastRenderedTargetDevice && presetContainer.children.length > 0) {
         // Same swatches as last time: only refresh which one is selected.

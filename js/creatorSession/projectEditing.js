@@ -11,7 +11,6 @@
 
 import {
     DEFAULT_LIGHT_DURATION_SEC,
-    MAX_LIGHT_DURATION_SEC,
     MIN_LIGHT_DURATION_SEC,
     PROJECT_DIFFICULTIES,
     PROJECT_ORIGINS,
@@ -26,13 +25,14 @@ import {
     removePadStepSample,
     assignPadStepSample
 } from '../projectCreatorModel.js';
+import { normalizePerformance } from '../performanceModel.js';
 import { normalizeVisualizer } from '../appearanceModel.js';
 import { CreatorSessionCore } from './core.js';
 
 const APPEARANCE_ASSET_KEYS = ['background', 'skin', 'icon'];
 
 function isValidLightDuration(value) {
-    return Number.isFinite(value) && value >= MIN_LIGHT_DURATION_SEC && value <= MAX_LIGHT_DURATION_SEC;
+    return Number.isFinite(value) && value >= MIN_LIGHT_DURATION_SEC;
 }
 
 export class ProjectEditing extends CreatorSessionCore {
@@ -54,6 +54,20 @@ export class ProjectEditing extends CreatorSessionCore {
         if (!this.draft || normalized === this.draft.targetDevice) return false;
         this.draft.targetDevice = normalized;
         this.changes.commit({ type: 'meta', field: 'targetDevice' });
+        return true;
+    }
+
+    /**
+     * A Launchpad was connected: a new project still untouched is designed for
+     * it. Any other keeps its target, which the user or its author chose.
+     * @param {string} [connectedType] - 'legacy' | 'rgb', undefined when disconnected.
+     * @returns {boolean} True if the target changed.
+     */
+    followConnectedDevice(connectedType) {
+        if (!connectedType || !this.isNewProject || this.draft.changeCount > 0) return false;
+        if (this.draft.targetDevice === connectedType) return false;
+        this.draft.targetDevice = connectedType;
+        this.changes.notify({ type: 'meta', field: 'targetDevice' }); // Not an edit: nothing to save
         return true;
     }
 
@@ -206,6 +220,14 @@ export class ProjectEditing extends CreatorSessionCore {
         if (!page || padIndex === null) return false;
         removePadStepSample(page, padIndex, stepIndex);
         this.changes.commit({ type: 'pads', field: 'sample' });
+        return true;
+    }
+
+    /** @param {object[]} events - The recorded performance (see performanceModel.js); empty to remove it. */
+    setPerformance(events) {
+        if (!this.draft) return false;
+        this.draft.performance = normalizePerformance(events);
+        this.changes.commit({ type: 'performance' });
         return true;
     }
 

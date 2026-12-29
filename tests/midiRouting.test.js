@@ -91,10 +91,10 @@ test('grid notes play and release the matching pad', () => {
 
     receive(0x90, 1 * 16 + 3, 127);
     assert.deepEqual(played.map(p => p.key), ['project:0:11']);
-    assert.equal(pad.classList.contains('active'), true);
+    assert.equal(pad.classList.contains('pressed'), true);
 
     receive(0x90, 1 * 16 + 3, 0);
-    assert.equal(pad.classList.contains('active'), false, 'velocity 0 releases the pad');
+    assert.equal(pad.classList.contains('pressed'), false, 'velocity 0 releases the pad');
 });
 
 test('scene buttons change the page on press only', () => {

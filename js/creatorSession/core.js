@@ -15,6 +15,7 @@
  */
 
 import { LAUNCHPAD_PADS, MAX_PROJECT_PAGES } from '../constants.js';
+import { removePerformancePage } from '../performanceModel.js';
 import {
     createDraft,
     createProjectPage,
@@ -39,6 +40,7 @@ import {
  * - 'animations':  a custom animation changed; `field` is 'list' (added/removed),
  *                  'meta' (name, playback), 'frames' (added/removed/moved), 'pads', 'timing'
  *                  or 'stroke' (pads painted by dragging: frequent, one per pad crossed);
+ * - 'performance': the recorded performance changed;
  * - 'animationEditor': the animation, frame or brush being edited changed.
  * @typedef {{type: string, field?: string, aspect?: string, keys?: string[]}} SessionChange
  */
@@ -131,6 +133,7 @@ export class CreatorSessionCore {
     // subclasses override, since they would run before the subclass is set up.
     #resetCore() {
         this.draft = null;
+        this.isNewProject = false;
         this.editorActive = false;
         this.activePageIndex = 0;
         this.activePadIndex = null;
@@ -141,10 +144,16 @@ export class CreatorSessionCore {
         this.pendingTextAnimation = null;
     }
 
-    open(initialDraft = null) {
+    /**
+     * @param {object|null} [initialDraft] - An imported project; null starts a new one.
+     * @param {string} [connectedType] - 'legacy' | 'rgb': the connected Launchpad, which
+     *   a new project is designed for. Without one, the default applies.
+     */
+    open(initialDraft = null, connectedType = undefined) {
         // One place defines a clean session; opening then only layers the new draft.
         this.reset();
-        this.draft = initialDraft || createDraft();
+        this.draft = initialDraft || createDraft('', null, { targetDevice: connectedType });
+        this.isNewProject = !initialDraft;
         this.editorActive = true;
         this.activePadIndex = 0;
         this.changes.notify({ type: 'draft' });
@@ -245,6 +254,7 @@ export class CreatorSessionCore {
         }
         const previousActive = this.activePageIndex;
         this.draft.pages.splice(index, 1);
+        this.draft.performance = removePerformancePage(this.draft.performance, index);
         // Removing a page before the active one shifts its index; removing the
         // active one selects the neighbour that took its place.
         const nextActive = index < previousActive ? previousActive - 1 : previousActive;

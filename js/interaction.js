@@ -30,6 +30,7 @@ import {
  * @typedef {object} PadSource
  * @property {function(number): (PadPlayback|null)} getPadPlayback - Resolves the playback for a pad index (0-63).
  * @property {function(number): void} [onPadPress] - Notified before a pad plays.
+ * @property {function(number): void} [onPadRelease] - Notified when a pad is released (also if it was not pressed).
  * @property {function(number, number): boolean} [onSideButtonPress] - A button around the grid was
  *   pressed, at (x, y): returns true to take the press (e.g. painting a frame), so the button
  *   does not do its own function (page, top row).
@@ -37,6 +38,7 @@ import {
  *   another pad or button around the grid, at (x, y) (e.g. painting a stroke). Without it,
  *   dragging does nothing.
  * @property {function(): void} [onDragEnd] - The press that started a drag ended.
+ * @property {function(): number} [getPage] - The page on, when the source has its own pages.
  * @property {function(number): void} [onPageChange] - Handles page buttons (replaces project paging).
  */
 
@@ -51,18 +53,11 @@ let currentPadSource = null;
 const padStepCounters = new Map();
 const activePressAnimations = new Map();
 /**
- * Pads showing press feedback. A press the pad source ignores (e.g. painting a
- * custom animation frame) adds none, so its release must not clear the LED.
- */
-const pressedPads = new Set();
-
-/**
  * Resets pad step round-robin counters (e.g. on project load).
  */
 export function resetPadStepCounters() {
     restartPadSequences();
     activePressAnimations.clear();
-    pressedPads.clear();
 }
 
 /**
@@ -119,6 +114,17 @@ export function getPadSource() {
     return currentPadSource;
 }
 
+/** Told of every pad pressed, before it plays (see setPressObserver). */
+let pressObserver = null;
+
+/**
+ * Lets the tutorial follow what the learner presses, whatever the pad source is.
+ * @param {(function(number): void)|null} observer - Receives the pad index (0-63).
+ */
+export function setPressObserver(observer) {
+    pressObserver = observer;
+}
+
 /**
  * Reads a pad's round-robin step cursor without advancing it.
  * Letting the pad source read (but never mutate) the cursor keeps the
@@ -128,6 +134,16 @@ export function getPadSource() {
  */
 export function getPadStepCursor(counterKey) {
     return padStepCounters.get(counterKey) || 0;
+}
+
+/**
+ * Sets the step a pad plays next.
+ * @param {number} page
+ * @param {number} index - Pad index (0-63).
+ * @param {number} presses - How many times it was pressed before (past the last step it starts again).
+ */
+export function cuePadStep(page, index, presses) {
+    padStepCounters.set(`${page}:${index}`, presses);
 }
 
 /**
@@ -166,6 +182,7 @@ export function triggerPad(index) {
     if (!pad) return;
 
     currentPadSource?.onPadPress?.(index);
+    pressObserver?.(index);
 
     const playback = currentPadSource ? currentPadSource.getPadPlayback(index) : getProjectPadPlayback(index);
     if (!playback) return;
@@ -190,8 +207,7 @@ export function triggerPad(index) {
         padStepCounters.set(playback.counterKey, (playback.stepIndex + 1) % playback.totalSteps);
     }
 
-    pressedPads.add(index);
-    pad.classList.add('active');
+    pad.classList.add('pressed'); // no colour: only lights colour a pad
 }
 
 /**
@@ -202,6 +218,8 @@ export function releasePad(index) {
     const pad = getPadElement(index);
     if (!pad) return;
 
+    currentPadSource?.onPadRelease?.(index);
+
     const animationName = activePressAnimations.get(index);
     activePressAnimations.delete(index);
 
@@ -211,7 +229,7 @@ export function releasePad(index) {
         releaseAnimation(animationName, x, y);
     }
 
-    if (pressedPads.delete(index)) pad.classList.remove('active');
+    pad.classList.remove('pressed');
 }
 
 /**
@@ -313,8 +331,10 @@ export function initInteraction() {
         }
     };
 
-    // Mouseout is used to stop sound when moving the cursor out of a pad while pressed
+    // Moving the cursor out of a pad while pressing it releases it. Without the button
+    // down the mouse has nothing to release: the pad may be held on the Launchpad.
     const handleMouseOut = (e) => {
+        if (!(e.buttons & 1)) return;
         const pad = e.target.closest('.grid-item');
         if (pad && !pad.contains(e.relatedTarget) && pad.dataset.index !== undefined) {
             releasePad(parseInt(pad.dataset.index, 10));
@@ -362,6 +382,11 @@ export function showActivePage(pageIndex) {
 export function syncPerformancePageButtons(pageIndex = getCurrentPage()) {
     if (currentPadSource || pageIndex === null) return;
     showActivePage(pageIndex);
+}
+
+/** @returns {number|null} The page the pads play from: of the pad source, or of the active project. */
+export function getPlayedPage() {
+    return currentPadSource?.getPage ? currentPadSource.getPage() : getCurrentPage();
 }
 
 /**

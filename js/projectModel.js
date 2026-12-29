@@ -7,6 +7,7 @@
 
 import { normalizeAppearance } from './appearanceModel.js';
 import { normalizeCustomAnimations } from './customAnimationModel.js';
+import { normalizePerformance } from './performanceModel.js';
 import { LAUNCHPAD_PADS, DEFAULT_LIGHT_DURATION_SEC, isAppAssetPath } from './constants.js';
 
 /**
@@ -41,6 +42,7 @@ export function createPathResolver(configPath) {
  * @property {PadStep[][][]} pages - `pages[pageIndex][padIndex]` is the pad's step list.
  * @property {object} appearance - Normalized appearance (see appearanceModel.js).
  * @property {object[]} animations - The project's custom light animations (see customAnimationModel.js).
+ * @property {object[]} performance - The recorded performance, empty without one (see performanceModel.js).
  */
 
 /**
@@ -145,7 +147,8 @@ export function normalizeProjectData(project, configPath = '') {
         project,
         pages,
         appearance: normalizeAppearance(project, resolvePath),
-        animations: normalizeCustomAnimations(project?.animations)
+        animations: normalizeCustomAnimations(project?.animations),
+        performance: normalizePerformance(project?.performance)
     };
 }
 

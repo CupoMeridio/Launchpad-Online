@@ -14,7 +14,7 @@
  */
 
 import { DeviceProfile } from './DeviceProfile.js';
-import { AUTOMAP_BUTTONS_Y, BOTTOM_BUTTONS_Y, LEFT_BUTTONS_X } from '../constants.js';
+import { AUTOMAP_BUTTONS_Y, BOTTOM_BUTTONS_Y, LEFT_BUTTONS_X, SCENE_BUTTONS_X } from '../constants.js';
 import { debug, logger } from '../logger.js';
 
 export class LaunchpadRGB extends DeviceProfile {
@@ -31,19 +31,26 @@ export class LaunchpadRGB extends DeviceProfile {
         this.isMk3 = model.isMk3;
         // Top-row (Automap) buttons: CC 91-98 on Pro, Mini Mk3 and X, 104-111 on Mk2.
         this.topRowFirstCc = this.isPro || this.isMk3 ? 91 : 104;
+        // Scene buttons light with the message they send: notes on the Mk2, CCs on
+        // the others (the 2015 Pro needs CCs, the Mk3 models accept both).
+        this.sceneStatus = this.isPro || this.isMk3 ? 0xB0 : 0x90;
 
         // Novation standard 127-color RGB velocity palette
         this.colorPalette = {
             'off': { full: 0, medium: 0, low: 0 },
             'red': { full: 5, medium: 6, low: 7 },
             'green': { full: 21, medium: 22, low: 23 },
-            'amber': { full: 11, medium: 10, low: 9 },
+            'amber': { full: 96, medium: 99, low: 100 },
             'yellow': { full: 13, medium: 14, low: 15 },
+            'lime': { full: 17, medium: 18, low: 19 },
             'orange': { full: 9, medium: 10, low: 11 },
-            'blue': { full: 45, medium: 46, low: 47 },
+            'turquoise': { full: 33, medium: 34, low: 35 },
             'cyan': { full: 37, medium: 38, low: 39 },
-            'purple': { full: 53, medium: 54, low: 55 },
-            'pink': { full: 95, medium: 94, low: 93 },
+            'sky': { full: 41, medium: 42, low: 43 },
+            'blue': { full: 45, medium: 46, low: 47 },
+            'purple': { full: 49, medium: 50, low: 51 },
+            'magenta': { full: 53, medium: 54, low: 55 },
+            'pink': { full: 57, medium: 58, low: 59 },
             'white': { full: 3, medium: 2, low: 1 }
         };
     }
@@ -97,11 +104,12 @@ export class LaunchpadRGB extends DeviceProfile {
         if (!this.midiOut) return;
         try {
             const batch = [];
-            // Clear 8x8 grid pads (notes 11-88) and 8 scene buttons (notes 19-89)
+            // Clear 8x8 grid pads (notes 11-88) and 8 scene buttons (19-89)
             for (let row = 1; row <= 8; row++) {
-                for (let col = 1; col <= 9; col++) {
+                for (let col = 1; col <= 8; col++) {
                     batch.push(0x90, row * 10 + col, 0x00);
                 }
+                batch.push(this.sceneStatus, row * 10 + 9, 0x00);
             }
             // Clear the top-row CCs
             for (let cc = this.topRowFirstCc; cc <= this.topRowFirstCc + 7; cc++) {
@@ -119,6 +127,7 @@ export class LaunchpadRGB extends DeviceProfile {
     /**
      * Parses incoming MIDI message:
      * - Note On / Off in Programmer Mode (notes 11-88 grid, 19-89 scene)
+     * - CC 19-89 for the scene buttons of the Mini Mk3, X and Pro
      * - CC 91-98 (Pro, Mini Mk3, X) or CC 104-111 (Mk2) for top Automap buttons
      *
      * @param {Uint8Array|number[]} msg
@@ -133,9 +142,23 @@ export class LaunchpadRGB extends DeviceProfile {
             return this.parseNote(data1, status === 0x90 && data2 > 0);
         }
         if (status === 0xB0) {
-            return this.parseLeftColumnControl(data1, data2 > 0) ?? this.parseTopRowControl(data1, data2 > 0);
+            return this.parseLeftColumnControl(data1, data2 > 0)
+                ?? this.parseTopRowControl(data1, data2 > 0)
+                ?? this.parseSceneControl(data1, data2 > 0);
         }
         return null;
+    }
+
+    /**
+     * Scene buttons sent as CCs. The Mini Mk3, X and Pro report the right column
+     * as CC 89 (top) to 19 (bottom), not as notes; the numbers are the same, so
+     * the position is read the same way.
+     * @param {number} cc
+     * @param {boolean} pressed
+     * @returns {{ x: number, y: number, pressed: boolean }|null}
+     */
+    parseSceneControl(cc, pressed) {
+        return cc % 10 === 9 ? this.parseNote(cc, pressed) : null;
     }
 
     /**
@@ -167,8 +190,9 @@ export class LaunchpadRGB extends DeviceProfile {
     /**
      * Builds MIDI bytes for RGB Launchpad. In Programmer mode each LED is
      * numbered "row column" in decimal over a 10x10 layout, 0 at the bottom
-     * left: (8 - y) * 10 + (x + 1). Grid pads and scene buttons take notes, the
-     * other buttons CCs; the Mk2 top row keeps CC 104-111 (see topRowFirstCc).
+     * left: (8 - y) * 10 + (x + 1). Grid pads take notes, the other buttons CCs,
+     * except on the Mk2: its scene buttons take notes (see sceneStatus) and its
+     * top row keeps CC 104-111 (see topRowFirstCc).
      * @param {number} x
      * @param {number} y
      * @param {number} colorCode
@@ -178,8 +202,9 @@ export class LaunchpadRGB extends DeviceProfile {
         if (!this.hasLedAt(x, y)) return null;
         if (y === AUTOMAP_BUTTONS_Y) return [0xB0, this.topRowFirstCc + x, colorCode];
         const led = (8 - y) * 10 + (x + 1);
-        const isNote = x >= 0 && y >= 0 && y <= 7; // grid pads and scene buttons
-        return [isNote ? 0x90 : 0xB0, led, colorCode];
+        if (x === SCENE_BUTTONS_X) return [this.sceneStatus, led, colorCode];
+        const isGridPad = x >= 0 && y <= 7;
+        return [isGridPad ? 0x90 : 0xB0, led, colorCode];
     }
 
     /**

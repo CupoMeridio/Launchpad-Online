@@ -22,6 +22,7 @@ import { stopAnimationLoop, startAnimationLoop } from './lights.js';
 import { validateProject, getErrorSummary } from './projectValidator.js';
 import { normalizeProjectData, collectSoundUrls, assignStepBuffers } from './projectModel.js';
 import { setCustomAnimations } from './customAnimations.js';
+import { closeTutorial, syncTutorialButton } from './tutorial.js';
 import { revokeObjectUrls } from './projectZip.js';
 import { debug, logger } from './logger.js';
 import { PROJECT_LOADING_TIMEOUT_MS } from './constants.js';
@@ -264,6 +265,7 @@ function commitLoadedProject(runtimeProject, button, objectUrls) {
     debug(`Project "${runtimeProject.project.name}" loaded.`);
     resetPadStepCounters();
     changeSoundSet(0);
+    syncTutorialButton();
 
     revokeObjectUrls(importedObjectUrls);
     importedObjectUrls = objectUrls;
@@ -307,6 +309,7 @@ async function prepareProject(getProject, configPath, progressText, isCurrentLoa
 async function runProjectLoad(getProject, { button = null, configPath = '', objectUrls = [] }) {
     const loadId = ++loadSequence;
     const isCurrentLoad = () => loadId === loadSequence;
+    closeTutorial();
     beginLoadingProject();
 
     const overlay = document.getElementById('audio-unlock-overlay');

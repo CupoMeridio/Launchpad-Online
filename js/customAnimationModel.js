@@ -31,7 +31,6 @@ export const MAX_CUSTOM_FRAMES = 256;
 /** Enough for a whole song section, few enough to compile at once. */
 export const MAX_REPEATS = 32;
 export const MIN_FRAME_DURATION_MS = 10;
-export const MAX_FRAME_DURATION_MS = 10000;
 export const DEFAULT_FRAME_DURATION_MS = 100;
 export const CUSTOM_ANIMATION_ID_PATTERN = /^[a-z0-9-]{1,32}$/;
 
@@ -115,7 +114,7 @@ function normalizeCell(cell) {
 
 function normalizeFrame(frame) {
     const duration = Number.isFinite(frame?.duration)
-        ? Math.min(MAX_FRAME_DURATION_MS, Math.max(MIN_FRAME_DURATION_MS, frame.duration))
+        ? Math.max(MIN_FRAME_DURATION_MS, frame.duration)
         : DEFAULT_FRAME_DURATION_MS;
     const pads = {};
     Object.entries(frame?.pads || {}).forEach(([key, cell]) => {
@@ -247,7 +246,7 @@ export function usesRgbOnlyColors(animation) {
 
 /** @returns {boolean} True if `ms` is an allowed frame duration. */
 export function isValidFrameDuration(ms) {
-    return Number.isFinite(ms) && ms >= MIN_FRAME_DURATION_MS && ms <= MAX_FRAME_DURATION_MS;
+    return Number.isFinite(ms) && ms >= MIN_FRAME_DURATION_MS;
 }
 
 /** @returns {boolean} True if `count` is an allowed number of repeats. */

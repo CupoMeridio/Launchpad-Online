@@ -6,21 +6,22 @@
 
 import { audioEngine } from '../audio.js';
 import {
-    DEFAULT_LIGHT_DURATION_SEC,
-    DEFAULT_TARGET_DEVICE,
     LAUNCHPAD_PADS,
     MAX_PAD_STEPS,
-    MAX_PROJECT_PAGES
+    MAX_PROJECT_PAGES,
+    MIN_LIGHT_DURATION_SEC
 } from '../constants.js';
 import { getNaturalDurationMs, getShortestFrameMs, MIN_VISIBLE_FRAME_MS, parseCustomLightName } from '../customAnimationModel.js';
+import { confirmDialog } from '../dialog.js';
 import { getTranslation, translate } from '../i18n.js';
 import { animations } from '../lights.js';
 import { showNotification } from '../notifications.js';
+import { countPresses, removePerformancePage } from '../performanceModel.js';
 import { getActiveDeviceProfile } from '../physicalInterface.js';
 import { checkDraftDeviceConsistency, getPadSteps } from '../projectCreatorModel.js';
 import { creatorSession } from '../projectCreatorState.js';
 import { getPadElement } from '../webInterface.js';
-import { listen, setProps } from './dom.js';
+import { bindNumberInput, listen, setProps } from './dom.js';
 import {
     getAnimationColor,
     getAnimationDisplayName,
@@ -53,7 +54,6 @@ export function renderPageTabs() {
         tabs.appendChild(button);
     });
 
-    setProps('creator-add-page', { disabled: draft.pages.length >= MAX_PROJECT_PAGES });
     setProps('creator-remove-page', { disabled: draft.pages.length <= 1 });
 }
 
@@ -112,7 +112,7 @@ export function clearPadDecorations() {
     for (let index = 0; index < LAUNCHPAD_PADS; index++) {
         const pad = getPadElement(index);
         if (!pad) continue;
-        pad.classList.remove('creator-pad-assigned', 'creator-pad-selected', 'creator-pad-colorless', 'active');
+        pad.classList.remove('creator-pad-assigned', 'creator-pad-selected', 'creator-pad-colorless', 'pressed');
         delete pad.dataset.creatorLed;
         delete pad.dataset.steps;
         pad.style.removeProperty('--creator-led-color');
@@ -125,20 +125,15 @@ export function updateTargetDeviceWarnings() {
     const warningEl = document.getElementById('creator-target-warning');
     const draft = creatorSession.getDraft();
     if (!warningEl || !draft) return;
+    setProps('creator-target-legacy-note', { hidden: draft.targetDevice !== 'legacy' });
     const messages = [];
     const rgbLightCount = checkDraftDeviceConsistency(draft);
     if (rgbLightCount > 0) {
         messages.push(translate('creator.warning.legacyWithRgb', { count: rgbLightCount }));
     }
-    const connectedProfile = getActiveDeviceProfile();
-    if (connectedProfile) {
-        const connectedType = connectedProfile.type;
-        const target = draft.targetDevice || DEFAULT_TARGET_DEVICE;
-        if (target === 'legacy' && connectedType === 'rgb') {
-            messages.push(translate('creator.warning.hardwareMismatch', { connected: 'RGB', target: 'Legacy' }));
-        } else if (target === 'rgb' && connectedType === 'legacy') {
-            messages.push(translate('creator.warning.hardwareMismatch', { connected: 'Legacy', target: 'RGB' }));
-        }
+    // The opposite case needs no warning: RGB models show every legacy colour.
+    if (draft.targetDevice === 'rgb' && getActiveDeviceProfile()?.type === 'legacy') {
+        messages.push(translate('creator.warning.rgbOnLegacy'));
     }
     if (messages.length > 0) {
         warningEl.hidden = false;
@@ -160,7 +155,7 @@ function updateInspectorProjectHeader(draft, page) {
         }
     }
     setProps('project-creator-name', { value: draft.name });
-    setProps('creator-target-device', { value: draft.targetDevice || DEFAULT_TARGET_DEVICE });
+    setProps('creator-target-device', { value: draft.targetDevice });
     setProps('creator-artist', { value: draft.artist || '' });
     setProps('creator-title', { value: draft.title || '' });
     setProps('creator-creator', { value: draft.creator || '' });
@@ -175,7 +170,6 @@ function updateInspectorProjectHeader(draft, page) {
 function renderStepPills(steps, activeStepIndex) {
     const stepIndicator = document.getElementById('creator-step-indicator');
     const stepPillsContainer = document.getElementById('creator-step-pills');
-    const addStepBtn = document.getElementById('creator-add-step');
     const removeStepBtn = document.getElementById('creator-remove-step');
 
     if (stepIndicator) {
@@ -185,9 +179,6 @@ function renderStepPills(steps, activeStepIndex) {
         });
     }
 
-    if (addStepBtn) {
-        addStepBtn.disabled = steps.length >= MAX_PAD_STEPS;
-    }
     if (removeStepBtn) {
         removeStepBtn.disabled = steps.length <= 1;
     }
@@ -346,6 +337,19 @@ export function selectProjectPage(index) {
     });
 }
 
+/** Removes the active page, asking first if the recorded performance is played on it too. */
+async function removeProjectPage() {
+    const { performance } = creatorSession.getDraft();
+    const page = creatorSession.getActivePageIndex();
+    const presses = countPresses(performance) - countPresses(removePerformancePage(performance, page));
+    if (presses > 0 && !(await confirmDialog({
+        message: translate('creator.performance.confirmRemovePage', { page: page + 1, presses }),
+        confirmLabel: getTranslation('creator.removePage'),
+        cancelLabel: getTranslation('creator.cancel')
+    }))) return;
+    creatorSession.removePage(page);
+}
+
 async function assignSample(file) {
     if (!file) return;
     stopPreview();
@@ -363,11 +367,11 @@ function chooseSample() {
 
 export function initPadEditorListeners() {
     listen('creator-add-page', 'click', () => {
-        creatorSession.addPage();
+        if (!creatorSession.addPage()) {
+            showNotification(translate('creator.maxPagesReached', { max: MAX_PROJECT_PAGES }), 'warning', 6000);
+        }
     });
-    listen('creator-remove-page', 'click', () => {
-        creatorSession.removePage();
-    });
+    listen('creator-remove-page', 'click', removeProjectPage);
 
     listen('creator-import-sound', 'click', chooseSample);
     listen('creator-sample-file', 'change', event => {
@@ -383,14 +387,10 @@ export function initPadEditorListeners() {
     });
 
     listen('creator-add-step', 'click', () => {
-        const padIndex = creatorSession.getActivePadIndex();
-        const page = creatorSession.getCurrentPage();
-        if (padIndex === null || !page) return;
-        if (getPadSteps(page, padIndex).length >= MAX_PAD_STEPS) {
+        if (creatorSession.getActivePadIndex() === null || !creatorSession.getCurrentPage()) return;
+        if (creatorSession.addStep() === -1) {
             showNotification(translate('creator.maxStepsReached', { max: MAX_PAD_STEPS }), 'warning');
-            return;
         }
-        creatorSession.addStep();
     });
     listen('creator-remove-step', 'click', () => {
         creatorSession.removeStep();
@@ -409,15 +409,10 @@ export function initPadEditorListeners() {
         );
     });
 
-    // The session validates and rounds the value; invalid input is ignored
-    // while typing and reverted to the stored duration once committed.
-    const durationInput = document.getElementById('creator-light-duration');
-    listen(durationInput, 'input', event => {
-        creatorSession.setStepLightDuration(undefined, undefined, event.target.value);
-    });
-    listen(durationInput, 'change', () => {
-        if (!creatorSession.setStepLightDuration(undefined, undefined, durationInput.value)) {
-            durationInput.value = String(creatorSession.getCurrentStep()?.duration ?? DEFAULT_LIGHT_DURATION_SEC);
-        }
+    bindNumberInput('creator-light-duration', {
+        set: value => creatorSession.setStepLightDuration(undefined, undefined, value),
+        target: () => creatorSession.getCurrentStep(),
+        field: 'duration',
+        min: MIN_LIGHT_DURATION_SEC
     });
 }

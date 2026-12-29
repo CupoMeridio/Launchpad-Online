@@ -28,7 +28,7 @@ export function stopAllDraftPads() {
     audioEngine.stopSoundsWithPrefix('draft:');
     for (let i = 0; i < LAUNCHPAD_PADS; i++) {
         const pad = getPadElement(i);
-        if (pad) pad.classList.remove('active');
+        if (pad) pad.classList.remove('pressed');
     }
 }
 

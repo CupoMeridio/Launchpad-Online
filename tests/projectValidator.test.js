@@ -145,11 +145,13 @@ test('validates optional LED animation data', () => {
 
     project.pages[0].lights[4] = [42];
     project.pages[0].lightSyncToSound[2] = ['yes'];
-    project.pages[0].lightDurations[3] = [120];
+    project.pages[0].lightDurations[3] = [0.05];
+    project.pages[0].lightDurations[5] = [600]; // no maximum
     const errors = validateProject(project).errors.join('\n');
     assert.match(errors, /Light 4, Step 0: must be a string or empty/);
     assert.match(errors, /Light sync 2, Step 0: must be a boolean/);
-    assert.match(errors, /Light duration 3, Step 0: must be between 0.1 and 60 seconds/);
+    assert.match(errors, /Light duration 3, Step 0: must be at least 0.1 seconds/);
+    assert.doesNotMatch(errors, /Light duration 5/);
 });
 
 test('validates visualizer configuration options', () => {
@@ -239,22 +241,19 @@ test('validates optional targetDevice configuration option', () => {
     const project = createValidProject();
     assert.equal(validateProject(project).isValid, true);
 
-    project.targetDevice = 'universal';
+    project.targetDevice = 'rgb';
     assert.equal(validateProject(project).isValid, true);
 
     project.targetDevice = 'legacy';
     assert.equal(validateProject(project).isValid, true);
 
-    project.targetDevice = 'rgb';
-    assert.equal(validateProject(project).isValid, true);
-
     project.targetDevice = 'invalid-device';
     let errors = validateProject(project).errors.join('\n');
-    assert.match(errors, /"targetDevice" must be one of: universal, legacy, rgb/);
+    assert.match(errors, /"targetDevice" must be one of: legacy, rgb/);
 
     project.targetDevice = 123;
     errors = validateProject(project).errors.join('\n');
-    assert.match(errors, /"targetDevice" must be one of: universal, legacy, rgb/);
+    assert.match(errors, /"targetDevice" must be one of: legacy, rgb/);
 });
 
 test('validates optional catalog metadata fields', () => {
@@ -275,7 +274,7 @@ test('validates optional catalog metadata fields', () => {
     project.difficulty = 'hard';
     project.origin = 'remix';
     errors = validateProject(project).errors.join('\n');
-    assert.match(errors, /"origin" must be one of: ableton, original/);
+    assert.match(errors, /"origin" must be one of: ableton, unipad, original/);
 
     project.origin = 'original';
     project.description = 42;
@@ -312,7 +311,7 @@ test('custom animations: malformed fields are reported precisely', () => {
     })).errors.join('\n');
     assert.match(errors, /Animation 1: "id" must use lowercase letters/);
     assert.match(errors, /Animation 1: "playback" must be one of: once, hold/);
-    assert.match(errors, /Animation 1, Frame 1: duration must be between 10 and 10000 ms/);
+    assert.match(errors, /Animation 1, Frame 1: duration must be at least 10 ms/);
     assert.match(errors, /Frame 1, pad "9,9": is not a pad of the grid nor a button around it/);
     assert.match(errors, /Frame 1, pad "1,1": has an unknown color "nope"/);
     assert.match(errors, /Frame 1, pad "2,2": level must be one of: full, medium, low/);
@@ -320,7 +319,7 @@ test('custom animations: malformed fields are reported precisely', () => {
 
     for (const duration of ['100', null, Number.NaN, Infinity]) {
         const frames = [{ duration, pads: {} }];
-        assert.match(validateProject(withCustomAnimation({ frames })).errors.join('\n'), /Frame 1: duration must be between/, String(duration));
+        assert.match(validateProject(withCustomAnimation({ frames })).errors.join('\n'), /Frame 1: duration must be at least/, String(duration));
     }
 
     for (const repeats of [0, 1.5, '2', 33]) {

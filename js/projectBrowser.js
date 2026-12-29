@@ -19,7 +19,7 @@
  */
 
 import { getTranslation, applyTranslations, translate } from './i18n.js';
-import { normalizeTargetDevice, PROJECT_DIFFICULTIES, PROJECT_ORIGINS } from './constants.js';
+import { PROJECT_DIFFICULTIES, PROJECT_ORIGINS, TARGET_DEVICES } from './constants.js';
 import { closeDialog, confirmDialog, isDialogOpen, openDialog } from './dialog.js';
 import { splitProjectName } from './projectCreatorModel.js';
 import { showNotification } from './notifications.js';
@@ -61,12 +61,12 @@ const DIFFICULTY_OPTIONS = [
 const ORIGIN_OPTIONS = [
     { value: '', i18n: 'projectBrowser.filterAll', fallback: 'All' },
     { value: 'ableton', i18n: 'projectBrowser.origin.ableton', fallback: 'Ableton' },
+    { value: 'unipad', i18n: 'projectBrowser.origin.unipad', fallback: 'UniPad' },
     { value: 'original', i18n: 'projectBrowser.origin.original', fallback: 'Original' }
 ];
 
 const DEVICE_OPTIONS = [
     { value: '', i18n: 'projectBrowser.filterAll', fallback: 'All' },
-    { value: 'universal', i18n: 'projectBrowser.device.universal', fallback: 'Universal' },
     { value: 'legacy', i18n: 'projectBrowser.device.legacy', fallback: 'Legacy' },
     { value: 'rgb', i18n: 'projectBrowser.device.rgb', fallback: 'RGB' }
 ];
@@ -131,7 +131,7 @@ function projectOrigin(project) {
 }
 
 function projectTargetDevice(project) {
-    return project.targetDevice ? normalizeTargetDevice(project.targetDevice) : '';
+    return TARGET_DEVICES.includes(project.targetDevice) ? project.targetDevice : '';
 }
 
 function compareText(collator, field, a, b) {
@@ -230,6 +230,7 @@ function createBadge(kind, value) {
         badge.classList.add('project-card-origin');
     } else {
         badge.classList.add('project-card-device');
+        badge.setAttribute('data-i18n-title', `projectBrowser.device.${value}Hint`);
     }
     badge.dataset[kind] = value;
     badge.setAttribute('data-i18n', `projectBrowser.${kind}.${value}`);

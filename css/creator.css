@@ -147,6 +147,13 @@
     resize: vertical;
 }
 
+.creator-target-note {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--text-muted);
+}
+
 .creator-target-warning {
     margin: 0;
     padding: 6px 8px;
@@ -818,13 +825,17 @@
     left: 50%;
     transform: translateX(-50%);
     z-index: 30;
+    width: max-content;
     max-width: 90vw;
 }
 
 .studio-live-toolbar-content {
-    display: inline-flex;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     align-items: center;
-    gap: 16px;
+    gap: 8px 16px;
+    white-space: nowrap;
     background: rgba(21, 23, 25, 0.92);
     backdrop-filter: blur(12px);
     border: 1px solid var(--border-dark);
@@ -863,6 +874,45 @@
     color: var(--text-accent-dim);
     font-size: 12px;
     font-weight: 500;
+}
+
+/* Recording of the performance, in the live test toolbar */
+.studio-performance {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.creator-performance-status {
+    margin: 0;
+    font-size: 13px;
+}
+
+.studio-record-btn,
+.studio-performance-btn {
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-bright);
+    background: transparent;
+    border: 1px solid var(--border-hover);
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+}
+
+.studio-record-btn::before {
+    content: '●';
+    margin-right: 6px;
+    color: var(--danger-color);
+}
+
+.studio-record-btn.recording {
+    background: var(--error-color);
+}
+
+.studio-record-btn.recording::before {
+    content: '■';
+    color: inherit;
 }
 
 .studio-exit-live-btn {

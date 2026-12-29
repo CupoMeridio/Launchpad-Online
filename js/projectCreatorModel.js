@@ -11,6 +11,7 @@ import {
     normalizeTargetDevice,
     isAppAssetPath
 } from './constants.js';
+import { normalizePerformance } from './performanceModel.js';
 import { validateProject } from './projectValidator.js';
 import { normalizeAppearance, normalizeVisualizer, createDefaultAppearance, isFileAsset } from './appearanceModel.js';
 import { createPadStep, readPagePads, writePagePads } from './projectModel.js';
@@ -21,7 +22,7 @@ import { normalizeCustomAnimations, parseCustomLightName, usesRgbOnlyColors } fr
  * Legacy Launchpads only support the five base colors, so RGB-only variants
  * (and any group left with no variants) are removed for a 'legacy' target.
  * @param {Array<object>} groups - Catalog groups whose `variants[].tier` marks the required hardware.
- * @param {string} [targetDevice] - 'universal' | 'legacy' | 'rgb'.
+ * @param {string} [targetDevice] - 'legacy' | 'rgb'.
  * @returns {Array<object>} Groups compatible with the target device.
  */
 export function filterCatalogByDevice(groups, targetDevice = DEFAULT_TARGET_DEVICE) {
@@ -330,15 +331,16 @@ export function normalizeProjectMetadata(source = {}) {
  * @param {string} [name=''] - Project name.
  * @param {Array<object>|null} [pages=null] - Project pages, defaults to 1 blank page.
  * @param {object} [options]
- * @param {string} [options.targetDevice] - 'universal' | 'legacy' | 'rgb'.
+ * @param {string} [options.targetDevice] - 'legacy' | 'rgb'.
  * @param {object} [options.appearance] - Canonical appearance (see appearanceModel.js);
  *   each asset is a catalog path string, an uploaded File, or null.
  * @param {object[]} [options.animations] - Custom light animations (see customAnimationModel.js).
+ * @param {object[]} [options.performance] - Recorded performance (see performanceModel.js).
  * @param {object} [options.metadata] - Catalog metadata (artist, title, creator, difficulty,
  *   origin, description, video); missing artist/title derive from `name`.
  * @returns {object} Draft object with changeCount and savedChangeCount tracking.
  */
-export function createDraft(name = '', pages = null, { targetDevice, appearance, animations, metadata = {} } = {}) {
+export function createDraft(name = '', pages = null, { targetDevice, appearance, animations, performance, metadata = {} } = {}) {
     const projectName = typeof name === 'string' ? name.trim() : '';
     return {
         name: projectName,
@@ -354,7 +356,8 @@ export function createDraft(name = '', pages = null, { targetDevice, appearance,
             ...appearance,
             visualizer: normalizeVisualizer({ visualizer: appearance?.visualizer })
         },
-        animations: normalizeCustomAnimations(animations)
+        animations: normalizeCustomAnimations(animations),
+        performance: normalizePerformance(performance)
     };
 }
 
@@ -464,6 +467,7 @@ export function buildDraftFromProject(projectData, fileMap = new Map()) {
         targetDevice: projectData.targetDevice,
         appearance: normalizeAppearance(projectData, path => (isAppAssetPath(path) ? path : getFile(path))),
         animations: projectData.animations,
+        performance: projectData.performance,
         metadata: projectData
     });
     draft.missingAssets = missingAssets;
@@ -564,6 +568,9 @@ export function buildProjectExport(draft) {
     exportAppearance(draft.appearance || createDefaultAppearance(), project, files);
     if (draft.animations?.length > 0) {
         project.animations = normalizeCustomAnimations(draft.animations);
+    }
+    if (draft.performance?.length > 0) {
+        project.performance = draft.performance;
     }
 
     const validation = validateProject(project);

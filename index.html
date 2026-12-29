@@ -425,12 +425,44 @@
             <strong id="studio-live-project-name" class="studio-live-title"></strong>
             <span id="studio-live-page-indicator" class="studio-live-page-badge"></span>
           </div>
+          <div class="studio-performance">
+            <button type="button" id="studio-record" class="studio-record-btn" data-i18n-title="creator.performance.hint">Record</button>
+            <span id="studio-performance-status" class="studio-live-page-badge"></span>
+            <button type="button" id="studio-performance-play" class="studio-performance-btn" data-i18n="creator.performance.play" hidden>Play back</button>
+            <button type="button" id="studio-performance-delete" class="studio-performance-btn" data-i18n-title="creator.performance.deleteHint" data-i18n="creator.performance.delete" hidden>Delete</button>
+          </div>
           <button type="button" id="studio-exit-live" class="studio-exit-live-btn">
             <span data-i18n="creator.backToEdit">Back to editing</span>
           </button>
         </div>
       </div>
       <button id="openSidebar"><span class="icon">☰</span></button>
+      <!-- TUTORIAL: plays the project by itself; only for projects with a recorded performance (js/tutorial.js) -->
+      <button type="button" id="tutorial-open" class="tutorial-open" data-i18n="tutorial.open" data-i18n-title="tutorial.openHint" hidden>Tutorial</button>
+      <div id="tutorial-bar" class="tutorial-bar" role="group" aria-label="Tutorial" data-i18n-aria-label="tutorial.open" hidden>
+        <button type="button" id="tutorial-play" class="tutorial-play" data-i18n="tutorial.play">Play</button>
+        <select id="tutorial-mode" aria-label="What the tutorial does" data-i18n-aria-label="tutorial.mode" data-i18n-title="tutorial.modeHint">
+          <option value="watch" data-i18n="tutorial.watch">Watch</option>
+          <option value="practice" data-i18n="tutorial.practice">Your turn</option>
+        </select>
+        <span id="tutorial-clock" class="tutorial-clock"></span>
+        <label><span data-i18n="tutorial.page">Page</span> <select id="tutorial-section"></select></label>
+        <label data-i18n-title="tutorial.repeatHint"><input type="checkbox" id="tutorial-repeat"> <span data-i18n="tutorial.repeat">Repeat page</span></label>
+        <label data-i18n-title="tutorial.speedHint"><span data-i18n="tutorial.speed">Speed</span>
+          <select id="tutorial-speed">
+            <option value="1">100%</option>
+            <option value="0.75">75%</option>
+            <option value="0.5">50%</option>
+            <option value="0.25">25%</option>
+          </select></label>
+        <button type="button" id="tutorial-record" class="tutorial-record" data-i18n="creator.performance.resume" data-i18n-title="creator.performance.resumeHint" hidden>Record from here</button>
+        <button type="button" id="tutorial-close" class="tutorial-close" aria-label="Close the tutorial" data-i18n-aria-label="tutorial.close" data-i18n-title="tutorial.close">✕</button>
+        <div class="tutorial-timeline">
+          <!-- step: how far an arrow key moves it, in ms -->
+          <input type="range" id="tutorial-seek" min="0" max="0" step="100" value="0" aria-label="Position in the song" data-i18n-aria-label="tutorial.seek" data-i18n-title="tutorial.seekHint">
+          <div id="tutorial-marks" class="tutorial-marks" aria-hidden="true"></div>
+        </div>
+      </div>
       <main>
         <!--
           LAUNCHPAD
@@ -444,7 +476,6 @@
             Edit the builders there to change the pads/buttons markup.
           -->
         </div>
-        <div id="notification-container"></div>
       </main>
     </div>
     <div id="inspector-resizer" class="inspector-resizer" role="separator" aria-orientation="vertical"
@@ -480,10 +511,10 @@
         <input type="text" id="project-creator-name" maxlength="60" autocomplete="off">
         <label for="creator-target-device" data-i18n="creator.targetDevice">Target device</label>
         <select id="creator-target-device">
-          <option value="universal" data-i18n="creator.targetDevice.universal">Universal (all models)</option>
           <option value="legacy" data-i18n="creator.targetDevice.legacy">Legacy (Classic / S / Mini)</option>
           <option value="rgb" data-i18n="creator.targetDevice.rgb">RGB (Mk2 / Pro / X / Mini Mk3)</option>
         </select>
+        <p id="creator-target-legacy-note" class="creator-target-note" data-i18n="creator.targetDevice.legacyNote" hidden>Only the colours legacy Launchpads can show are offered. To use them all, choose RGB.</p>
         <p id="creator-target-warning" class="creator-target-warning" hidden></p>
         <p class="inspector-subheading" data-i18n="creator.catalogDetails">Catalog details</p>
         <label for="creator-artist" data-i18n="creator.artist">Artist</label>
@@ -503,6 +534,7 @@
         <select id="creator-origin">
           <option value="" data-i18n="creator.origin.none">Not specified</option>
           <option value="ableton" data-i18n="creator.origin.ableton">Ableton conversion</option>
+          <option value="unipad" data-i18n="creator.origin.unipad">UniPad conversion</option>
           <option value="original" data-i18n="creator.origin.original">Original project</option>
         </select>
         <label for="creator-description" data-i18n="creator.description">Description</label>
@@ -512,6 +544,9 @@
         <label for="creator-video" data-i18n="creator.video">Tutorial video (YouTube)</label>
         <input type="url" id="creator-video" maxlength="300" autocomplete="off"
           data-i18n-placeholder="creator.videoPlaceholder" placeholder="https://youtu.be/...">
+        <p class="inspector-subheading" data-i18n="creator.performance.title">Performance for the tutorial</p>
+        <p id="creator-performance-status" class="creator-performance-status"></p>
+        <p class="creator-target-note" data-i18n="creator.performance.where">It is recorded in the live test: whoever opens the project can watch it in the tutorial.</p>
       </section>
       <div class="creator-view-tab-bar" role="tablist" aria-label="Editor sections"
         data-i18n-aria-label="a11y.editorSections">
@@ -585,8 +620,8 @@
                 <span data-i18n="creator.syncLight">Sync to sound duration</span>
               </label>
               <div id="creator-manual-light-duration" class="creator-manual-light-duration" hidden>
-                <label for="creator-light-duration" data-i18n="creator.lightDuration">Light duration (seconds)</label>
-                <input type="number" id="creator-light-duration" min="0.1" max="60" step="0.1" value="2.5">
+                <label for="creator-light-duration" data-i18n="creator.lightDuration">Light duration (seconds, minimum 0.1)</label>
+                <input type="number" id="creator-light-duration" min="0.1" step="0.1" value="2.5">
               </div>
               <p id="creator-custom-light-timing" class="creator-duration-note" hidden></p>
             </section>
@@ -626,7 +661,7 @@
             <option value="hold" data-i18n="creator.anim.playbackHold">While held (loop)</option>
           </select>
           <div id="creator-anim-repeats-row">
-            <label for="creator-anim-repeats" data-i18n="creator.anim.repeats">Repeats</label>
+            <label for="creator-anim-repeats" data-i18n="creator.anim.repeats">Repeats (1 to 32)</label>
             <input type="number" id="creator-anim-repeats" min="1" max="32" step="1" value="1">
           </div>
 
@@ -649,8 +684,8 @@
             <button type="button" class="inspector-action" id="creator-anim-copy-frame" data-i18n="creator.anim.copyFrame">Copy drawing</button>
             <button type="button" class="inspector-action" id="creator-anim-paste-frame" data-i18n="creator.anim.pasteFrame">Paste drawing</button>
           </div>
-          <label for="creator-anim-frame-duration" data-i18n="creator.anim.frameDuration">Frame duration (ms)</label>
-          <input type="number" id="creator-anim-frame-duration" min="10" max="10000" step="10" value="100">
+          <label for="creator-anim-frame-duration" data-i18n="creator.anim.frameDuration">Frame duration (ms, minimum 10)</label>
+          <input type="number" id="creator-anim-frame-duration" min="10" step="10" value="100">
           <p id="creator-anim-total" class="creator-duration-note"></p>
           <label class="creator-sync-toggle">
             <input type="checkbox" id="creator-anim-onion">
@@ -883,6 +918,8 @@
       </div>
     </div>
   </dialog>
+  <!-- A popover, so that no panel or dialog covers the messages (see js/notifications.js). -->
+  <div id="notification-container" popover="manual"></div>
 </body>
 
 </html>

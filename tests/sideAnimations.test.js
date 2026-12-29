@@ -45,7 +45,7 @@ const rightColumn = Array.from({ length: 8 }, (_, i) => `8,${i}`);
 
 test('side lights come in every colour, as their own category', () => {
     const inRed = sideNames.filter(name => animations[name].color === 'red');
-    assert.equal(sideNames.filter(name => animations[name].color).length, inRed.length * 10);
+    assert.equal(sideNames.filter(name => animations[name].color).length, inRed.length * 14);
     assert.equal(sideNames.filter(name => animations[name].sequence).length, 12, 'strip, fill and meter in two colour sequences');
     assert.equal(animations.side_rainbow.tier, 'rgb');
     assert.equal(animations.side_meter_vertical_green_to_red.tier, 'legacy');

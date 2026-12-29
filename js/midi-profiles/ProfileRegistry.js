@@ -10,9 +10,45 @@ import { LaunchpadRGB } from './LaunchpadRGB.js';
 import { detectModel } from './modelDetection.js';
 import { debug } from '../logger.js';
 
+// What a port is for, when its name tells. Linux cuts port names at 31
+// characters: the Mini Mk3 ends in "LPMiniMK3 DA" and "LPMiniMK3 MI" there.
+// "Live" and "Standalone" are ports of the 2015 Pro, "DIN" of the Pro Mk3.
+const OTHER_USE_PORT = /daw|\bda$|\blive\b|\bdin\b/i;
+const STANDALONE_PORT = /standalone/i;
+
+// Windows names tell the ports apart only by number: "LPX MIDI" is the first,
+// "MIDIIN2 (LPX MIDI)" / "MIDIOUT2 (LPX MIDI)" the second. Some Linux systems
+// number them at the end: "Launchpad X MIDI 2".
+const PORT_NUMBER = /^midi(?:in|out)(\d+)|\bmidi (\d+)$/i;
+
+/**
+ * The number of a port on its device, from 1.
+ * @param {string} name
+ * @returns {number}
+ */
+function getPortNumber(name) {
+    const match = PORT_NUMBER.exec(name);
+    return match ? Number(match[1] ?? match[2]) : 1;
+}
+
+/**
+ * The port to use in Programmer mode: by the use its name tells, else by the
+ * number the manual of that model gives.
+ * @template {{ name?: string|null }} T
+ * @param {T[]} ports - Launchpad ports, at least one.
+ * @returns {T}
+ */
+function selectProgrammerPort(ports) {
+    const candidates = ports.filter(port => !OTHER_USE_PORT.test(port.name || ''));
+    return candidates.find(port => STANDALONE_PORT.test(port.name || ''))
+        ?? candidates.find(port => getPortNumber(port.name || '') === detectModel(port.name).programmerPort)
+        ?? candidates[0]
+        ?? ports[0];
+}
+
 /**
  * Finds and pairs the best input and output ports for a Launchpad.
- * On modern devices (Mk3 / X / Pro), filters out DAW control ports and prefers MIDI ports.
+ * Models with more than one port get the one for Programmer mode.
  * 
  * @param {IterableIterator<MIDIInput>} inputs
  * @param {IterableIterator<MIDIOutput>} outputs
@@ -29,20 +65,8 @@ export function findLaunchpadPorts(inputs, outputs) {
         return { input: null, output: null, deviceName: '' };
     }
 
-    // Prefer ports that are NOT dedicated DAW ports (e.g. prefer "MIDI" or "LPMiniMK3 MIDI" over "DAW")
-    const selectBestPort = (ports) => {
-        if (ports.length === 1) return ports[0];
-        const nonDaw = ports.filter(p => !((p.name || '').toLowerCase().includes('daw')));
-        if (nonDaw.length > 0) {
-            // If there's an explicit "midi" or "custom" port, prefer it
-            const midiExplicit = nonDaw.find(p => (p.name || '').toLowerCase().includes('midi'));
-            return midiExplicit || nonDaw[0];
-        }
-        return ports[0];
-    };
-
-    const chosenInput = selectBestPort(launchpadInputs);
-    const chosenOutput = selectBestPort(launchpadOutputs);
+    const chosenInput = selectProgrammerPort(launchpadInputs);
+    const chosenOutput = selectProgrammerPort(launchpadOutputs);
     const deviceName = chosenInput.name || chosenOutput.name || 'Launchpad';
 
     return { input: chosenInput, output: chosenOutput, deviceName };

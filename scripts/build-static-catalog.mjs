@@ -20,6 +20,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { normalizeTargetDevice } from '../js/constants.js';
 import { normalizeProjectMetadata } from '../js/projectCreatorModel.js';
 import { updateMediaManifest } from './mediaManifest.mjs';
 
@@ -28,8 +29,6 @@ const PROJECTS_DIR = path.join(ROOT, 'projects');
 const CATALOG_PATH = path.join(ROOT, 'js', 'static-data.json');
 const VIDEOS_DIR = path.join(ROOT, 'assets', 'videos');
 const SKINS_DIR = path.join(ROOT, 'assets', 'images', 'launchpad covers');
-
-const TARGET_DEVICES = ['universal', 'legacy', 'rgb'];
 
 function listFiles(directory, matches) {
     if (!fs.existsSync(directory)) return [];
@@ -68,7 +67,7 @@ function projectEntry(configPath, project) {
         creator: metadata.creator || 'Launchpad PWA',
         difficulty: metadata.difficulty,
         origin: metadata.origin,
-        targetDevice: TARGET_DEVICES.includes(project.targetDevice) ? project.targetDevice : 'universal',
+        targetDevice: normalizeTargetDevice(project.targetDevice),
         description: metadata.description,
         video: metadata.video,
         coverImage: resolveAssetRef(configPath, project.coverImage),

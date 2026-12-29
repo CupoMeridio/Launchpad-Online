@@ -597,13 +597,23 @@ main {
 */
 #notification-container {
     position: fixed;
-    top: 10px;
-    right: 10px;
-    z-index: 1000;
+    /* Browsers centre and frame popovers by default. */
+    inset: 10px 10px auto auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    overflow: visible;
     display: flex;
     flex-direction: column;
     gap: 10px;
+    max-width: min(360px, calc(100vw - 20px));
     pointer-events: none;
+}
+
+/* Below the bars at the top of the screen (tutorial, live test of the Studio), not over them. */
+body:has(.tutorial-bar:not([hidden]), .studio-live-toolbar:not([hidden])) #notification-container {
+    top: 90px;
 }
 
 .notification {
@@ -612,7 +622,6 @@ main {
     color: var(--text-bright);
     opacity: 0;
     transition: opacity 0.5s ease-in-out;
-    pointer-events: auto;
 }
 
 .notification.show {

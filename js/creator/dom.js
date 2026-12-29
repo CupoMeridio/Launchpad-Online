@@ -2,6 +2,8 @@
  * DOM HELPERS (creator/dom.js)
  */
 
+import { translate } from '../i18n.js';
+import { showNotification } from '../notifications.js';
 
 /**
  * The project metadata inputs: element id, the event carrying the change and
@@ -54,6 +56,56 @@ export function setProps(targetOrId, props) {
         Object.assign(target, props);
     }
     return target;
+}
+
+/**
+ * Wires a number input to its setter. Values are applied while typing when
+ * valid. Once committed, a value out of range becomes the nearest allowed one
+ * and a message says why; an emptied field gets back the value it had before.
+ * Without this, the field would keep the last valid prefix (40 typed, 4 kept).
+ * @param {string} id
+ * @param {object} options
+ * @param {function(): object|null} options.target - What is being edited (a step, a frame...).
+ *   It can change while the field has the focus, e.g. by pressing a pad on the Launchpad.
+ * @param {string} options.field - The target's property the input shows.
+ * @param {function(string|number): boolean} options.set - Returns false for a value it rejects.
+ * @param {number} options.min
+ * @param {number} [options.max]
+ */
+export function bindNumberInput(id, { target, field, set, min, max = Infinity }) {
+    const input = resolveTarget(id);
+    let edited = null;
+    let before;
+    const remember = () => {
+        edited = target();
+        before = edited?.[field];
+    };
+    const rememberNewTarget = () => {
+        if (target() !== edited) remember();
+    };
+
+    listen(input, 'focus', remember);
+    listen(input, 'input', () => {
+        rememberNewTarget();
+        set(input.value);
+    });
+    listen(input, 'change', () => {
+        rememberNewTarget();
+        const value = Number.parseFloat(input.value);
+        if (!Number.isFinite(value)) {
+            set(before);
+        } else if (value > max) {
+            set(max);
+            showNotification(translate('creator.valueTooHigh', { max }), 'warning');
+        } else if (value < min) {
+            set(min);
+            showNotification(translate('creator.valueTooLow', { min }), 'warning');
+        } else if (!set(value)) {
+            set(Math.round(value)); // Whole numbers only
+        }
+        remember();
+        input.value = String(before ?? '');
+    });
 }
 
 /**

@@ -29,7 +29,7 @@ function manifest() {
         artist: 'Flow',
         difficulty: 'easy',
         origin: 'original',
-        targetDevice: 'universal',
+        targetDevice: 'rgb',
         pages: [{ name: 'Page 1', sounds }]
     };
 }
