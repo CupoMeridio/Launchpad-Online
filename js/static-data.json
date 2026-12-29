@@ -57,8 +57,8 @@
       "targetDevice": "rgb",
       "description": "This is the first Launchpad cover released by Mr Cheesecake, another well-known author in the community, who also plays it in the video. It was designed for RGB Launchpads, but works on every model.",
       "video": "https://www.youtube.com/watch?v=1DMKPn0r4po",
-      "coverImage": "https://yt3.googleusercontent.com/FXDLX-m4ZeC48SLHnovf99ULnTd8SgKfQxHr0pg6f4X0E_YJOYj_7TGIonF9uNEeyDQSMr_3gnKtiWT1VA",
-      "iconImage": "https://yt3.googleusercontent.com/ytc/AIdro_m4wXQrjt0_UA_AsHIBon1bVRIyipx2bQCF1WBGsdw3Cus=s160-c-k-c0x00ffffff-no-rj",
+      "coverImage": "projects/Knife Party - Bonfire/cover.jpg",
+      "iconImage": "projects/Knife Party - Bonfire/icon.jpg",
       "configPath": "projects/Knife Party - Bonfire/Knife Party - Bonfire.json"
     },
     {
@@ -72,8 +72,8 @@
       "targetDevice": "legacy",
       "description": "It isn't one of the most popular Launchpad projects, but it is a well-made one. At the time it was much appreciated, also because it could be played with the Lite version of Ableton, without having to buy the more expensive ones. The author is Luminara, who also plays it in the video. It was designed for legacy Launchpads, but works on every model.",
       "video": "https://www.youtube.com/watch?v=BBgKYkoASkQ",
-      "coverImage": "https://yt3.googleusercontent.com/FZNICN4P2QLi9pJjme1_e5O9NsggKDafh1mXOcK2P1GoAz9IhRk27Io5c6j_X22sGl886t-4LiLQBNI",
-      "iconImage": "https://image-cdn-ak.spotifycdn.com/image/ab6761610000f1786552fba3012e9f7035be8596",
+      "coverImage": "projects/Deorro - Five Hours/cover.jpg",
+      "iconImage": "projects/Deorro - Five Hours/icon.jpg",
       "configPath": "projects/Deorro - Five Hours/Deorro - Five Hours.json"
     },
     {
@@ -87,7 +87,7 @@
       "targetDevice": "legacy",
       "description": "This is perhaps the project the community recommends most to anyone picking up a Launchpad for the first time: playing it shows how the device works and helps you get comfortable with it. The project is by Otarygen, while Orphynex plays it in the video. It was designed for legacy Launchpads, but works on every model.",
       "video": "https://www.youtube.com/watch?v=7VIJmT0XSdA",
-      "coverImage": "https://static-1.ivoox.com/audios/7/0/5/3/5851505773507_XXL.jpg",
+      "coverImage": "projects/Alan Walker - Faded/cover.jpg",
       "iconImage": "projects/Alan Walker - Faded/icon.jpg",
       "configPath": "projects/Alan Walker - Faded/Alan Walker - Faded.json"
     },
@@ -117,8 +117,8 @@
       "targetDevice": "rgb",
       "description": "The most famous Launchpad projects, especially those with complex light effects, often use Max for Live, an extension only available with the more expensive versions of Ableton. You And Me is one of them: thanks to the conversion, it can now be played for free. It was made by Denking together with ABSOLUTE, and Denking plays it in the video. The lights were designed for RGB Launchpads: the project still works on legacy models, but the effects differ from the original ones.",
       "video": "https://www.youtube.com/watch?v=Xe2DT4fwF3c",
-      "coverImage": "https://i1.sndcdn.com/artworks-000148075162-kkeodb-t500x500.jpg",
-      "iconImage": "https://yt3.googleusercontent.com/ytc/AIdro_nA725kqKVv5g1D9fx95M4B26dU7ToY8CJTFTJ5LnbvpDc=s160-c-k-c0x00ffffff-no-rj",
+      "coverImage": "projects/You And Me/cover.jpg",
+      "iconImage": "projects/You And Me/icon.jpg",
       "configPath": "projects/You And Me/You And Me.json"
     },
     {
@@ -132,8 +132,8 @@
       "targetDevice": "rgb",
       "description": "The original project by M4SONIC, who also wrote the track, was only available as a paid download. A creator known as Launchpad Pro made a remake of it for Ableton, and this conversion is based on that remake. Today both the original and the remake are hard to find online, and this is one of the few ways left to play Weapon. It works on every Launchpad model.",
       "video": "https://www.youtube.com/watch?v=AmtMX-CgPZk",
-      "coverImage": "https://cdn-images.dzcdn.net/images/cover/a4689476275dbb123ba7c4bf9a56c6c2/1900x1900-000000-80-0-0.jpg",
-      "iconImage": "https://yt3.ggpht.com/ytc/AIdro_nOLAcsHZBEco8JOxJnJYMrWqlIKm1i15z7oGMv-tLJIA=s160-c-k-c0x00ffffff-no-rj",
+      "coverImage": "projects/M4SONIC - Weapon/cover.jpg",
+      "iconImage": "projects/M4SONIC - Weapon/icon.jpg",
       "configPath": "projects/M4SONIC - Weapon/M4SONIC - Weapon.json"
     },
     {

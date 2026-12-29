@@ -1,8 +1,8 @@
 {
   "id": "m4sonic-weapon",
   "name": "M4SONIC - Weapon",
-  "coverImage": "https://cdn-images.dzcdn.net/images/cover/a4689476275dbb123ba7c4bf9a56c6c2/1900x1900-000000-80-0-0.jpg",
-  "iconImage": "https://yt3.ggpht.com/ytc/AIdro_nOLAcsHZBEco8JOxJnJYMrWqlIKm1i15z7oGMv-tLJIA=s160-c-k-c0x00ffffff-no-rj",
+  "coverImage": "cover.jpg",
+  "iconImage": "icon.jpg",
   "backgroundMedia": "",
   "artist": "M4SONIC",
   "title": "Weapon",
