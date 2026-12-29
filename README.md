@@ -207,16 +207,8 @@ Contributions are welcome. If you have proposals for new animations, interface i
 
 ---
 
-## License
+## License and Credits
 
-Distributed under the MIT License. See `LICENSE` for more information.
+The code is distributed under the MIT License: see [LICENSE](LICENSE).
 
----
-
-## Acknowledgments
-
-- [LostInBrittany/launchpad-webmidi](https://github.com/LostInBrittany/launchpad-webmidi) for the base library.
-- All contributors and electronic music enthusiasts.
-
----
-*Developed for the Launchpad community.*
+The license does not cover the projects in the `projects/` folder. They were made by members of the Launchpad community, and their sounds, lights and images belong to their authors and rights holders. The background videos and the Launchpad covers are not covered either. See [CREDITS](CREDITS.md) for authors and sources.
