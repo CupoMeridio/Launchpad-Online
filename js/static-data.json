@@ -150,6 +150,21 @@
       "coverImage": "projects/Alan Walker - The Spectre (Remastered)/cover.jpg",
       "iconImage": "projects/Alan Walker - The Spectre (Remastered)/logo.jpg",
       "configPath": "projects/Alan Walker - The Spectre (Remastered)/Alan Walker - The Spectre (Remastered).json"
+    },
+    {
+      "id": "twxny-heavenly-jumpstyle",
+      "name": "TWXNY, Sxilwix & Innxcence - Heavenly Jumpstyle",
+      "artist": "TWXNY, Sxilwix & Innxcence",
+      "title": "Heavenly Jumpstyle",
+      "creator": "Sox Launchpad",
+      "difficulty": "medium",
+      "origin": "ableton",
+      "targetDevice": "rgb",
+      "description": "This is a recent project by Sox Launchpad, an active creator who keeps releasing new Launchpad covers and who also plays it in the video. It was made with Ableton, while its lights come from Apollo Studio, a free program made for Launchpad light effects. In the original, some pads also change the page by themselves: here you change it with the buttons on the right. The lights were designed for RGB Launchpads: the project still works on legacy models, but the colours differ from the original ones.",
+      "video": "https://www.youtube.com/watch?v=-e-nJljToi0",
+      "coverImage": "projects/TWXNY, Sxilwix & Innxcence - Heavenly Jumpstyle/cover.jpg",
+      "iconImage": "projects/TWXNY, Sxilwix & Innxcence - Heavenly Jumpstyle/icon.jpg",
+      "configPath": "projects/TWXNY, Sxilwix & Innxcence - Heavenly Jumpstyle/TWXNY, Sxilwix & Innxcence - Heavenly Jumpstyle.json"
     }
   ]
 }
