@@ -331,7 +331,7 @@ test('custom animations: malformed fields are reported precisely', () => {
     assert.equal(validateProject(aroundTheGrid).isValid, true, 'the buttons around the grid are valid keys');
 
     const empty = withCustomAnimation({ frames: [] });
-    assert.match(validateProject(empty).errors.join('\n'), /must have between 1 and 256 frames/);
+    assert.match(validateProject(empty).errors.join('\n'), /must have between 1 and 1024 frames/);
 
     const notArray = createValidProject();
     notArray.animations = {};

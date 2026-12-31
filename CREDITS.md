@@ -14,6 +14,7 @@ These projects were made by members of the Launchpad community for Ableton Live 
 | Circles | KDrew | Kaskobi | Ableton Live | [Kaskobi](https://www.youtube.com/watch?v=2_vxGUAlB2w) |
 | Bonfire | Knife Party | Mr Cheesecake | Ableton Live | [Mr Cheesecake](https://www.youtube.com/watch?v=1DMKPn0r4po) |
 | Alive (Cash Cash x Kalkutta Remix) | Krewella | Ripable | Ableton Live | [Nochel](https://www.youtube.com/watch?v=aCGFxc_zMU4) |
+| Numb | Linkin Park | KrossFire | Ableton Live | [KrossFire](https://www.youtube.com/watch?v=02K_Pe9spw8) |
 | Weapon | M4SONIC | Launchpad Pro | Ableton Live | [Launchpad Pro](https://www.youtube.com/watch?v=AmtMX-CgPZk) |
 | Idols | Virtual Riot | Noah Myers | Ableton Live | [CML PoP](https://www.youtube.com/watch?v=Uo4sSDPqs9o) |
 | You And Me (feat. Kenekt) | Distrion & Electro-Light | Denking & ABSOLUTE | Ableton Live | [Denking](https://www.youtube.com/watch?v=Xe2DT4fwF3c) |

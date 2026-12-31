@@ -27,7 +27,8 @@ import { ANIMATION_COLORS, ANIMATION_COLOR_TIERS, isLightPosition } from './cons
 const CUSTOM_LIGHT_PREFIX = 'custom:';
 export const PLAYBACK_MODES = Object.freeze(['once', 'hold']);
 export const LIGHT_LEVELS = Object.freeze(['full', 'medium', 'low']);
-export const MAX_CUSTOM_FRAMES = 256;
+/** Enough for lights that follow a whole song section at 30 frames per second. */
+export const MAX_CUSTOM_FRAMES = 1024;
 /** Enough for a whole song section, few enough to compile at once. */
 export const MAX_REPEATS = 32;
 export const MIN_FRAME_DURATION_MS = 10;

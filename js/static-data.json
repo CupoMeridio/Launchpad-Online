@@ -165,6 +165,21 @@
       "coverImage": "projects/TWXNY, Sxilwix & Innxcence - Heavenly Jumpstyle/cover.jpg",
       "iconImage": "projects/TWXNY, Sxilwix & Innxcence - Heavenly Jumpstyle/icon.jpg",
       "configPath": "projects/TWXNY, Sxilwix & Innxcence - Heavenly Jumpstyle/TWXNY, Sxilwix & Innxcence - Heavenly Jumpstyle.json"
+    },
+    {
+      "id": "linkin-park-numb",
+      "name": "Linkin Park - Numb",
+      "artist": "Linkin Park",
+      "title": "Numb",
+      "creator": "KrossFire",
+      "difficulty": "easy",
+      "origin": "ableton",
+      "targetDevice": "rgb",
+      "description": "KrossFire published this cover in June 2017, on their own birthday: they chose to celebrate it with a Linkin Park song. The original needs Max for Live, an extension only available with the more expensive versions of Ableton: thanks to the conversion, it can now be played for free.",
+      "video": "https://www.youtube.com/watch?v=02K_Pe9spw8",
+      "coverImage": "projects/Linkin Park - Numb/cover.jpg",
+      "iconImage": "projects/Linkin Park - Numb/icon.png",
+      "configPath": "projects/Linkin Park - Numb/Linkin Park - Numb.json"
     }
   ]
 }
