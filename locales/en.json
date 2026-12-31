@@ -354,7 +354,6 @@
     "projectBrowser.filtersAria": "Filter by tag",
     "projectBrowser.filterAll": "All",
     "projectBrowser.sort": "Sort by",
-    "projectBrowser.sort.catalog": "Catalog order",
     "projectBrowser.sort.title": "Title A–Z",
     "projectBrowser.sort.artist": "Artist, then title",
     "projectBrowser.sort.creator": "Creator, then title",

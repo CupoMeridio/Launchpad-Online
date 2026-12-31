@@ -30,13 +30,15 @@ import {
     readImportedProjectArchive
 } from './importedProjects.js';
 
+const DEFAULT_SORT = 'title';
+
 const state = {
     projects: [],
     cards: new Map(),
     activeDifficulty: '',
     activeOrigin: '',
     activeDevice: '',
-    sort: 'catalog',
+    sort: DEFAULT_SORT,
     query: '',
     onSelect: null,
     onImportProject: null,
@@ -71,10 +73,7 @@ const DEVICE_OPTIONS = [
     { value: 'rgb', i18n: 'projectBrowser.device.rgb', fallback: 'RGB' }
 ];
 
-// `catalog` keeps the order the projects are listed in, which mixes built-in
-// and imported projects; the other presets are multi-criteria sorts.
 const SORT_OPTIONS = [
-    { value: 'catalog', i18n: 'projectBrowser.sort.catalog', fallback: 'Catalog order' },
     { value: 'title', i18n: 'projectBrowser.sort.title', fallback: 'Title A–Z' },
     { value: 'artist', i18n: 'projectBrowser.sort.artist', fallback: 'Artist, then title' },
     { value: 'creator', i18n: 'projectBrowser.sort.creator', fallback: 'Creator, then title' },
@@ -161,21 +160,18 @@ function difficultyRank(project) {
 /**
  * Orders a copy of the project list according to the selected preset, using the
  * UI language for the text comparisons (numbers compare naturally, so "MK2"
- * comes before "MK3"). Unknown difficulties sort last; an unrecognized preset
- * leaves the catalog order untouched.
+ * comes before "MK3"). Unknown difficulties sort last; any value that is not one
+ * of the other presets sorts by title.
  * @param {object[]} projects
  * @returns {object[]}
  */
 function sortProjects(projects) {
-    if (state.sort === 'catalog') return projects;
-
     const collator = new Intl.Collator(globalThis.document?.documentElement?.lang || undefined, {
         sensitivity: 'base',
         numeric: true
     });
 
     return [...projects].sort((a, b) => {
-        if (state.sort === 'title') return compareTitleThenArtist(collator, a, b);
         if (state.sort === 'artist') {
             return compareText(collator, projectArtist, a, b)
                 || compareText(collator, projectTitle, a, b);
@@ -186,7 +182,7 @@ function sortProjects(projects) {
         if (state.sort === 'difficulty') {
             return difficultyRank(a) - difficultyRank(b) || compareTitleThenArtist(collator, a, b);
         }
-        return 0;
+        return compareTitleThenArtist(collator, a, b);
     });
 }
 
@@ -652,8 +648,6 @@ function buildSortControl() {
     });
     select.value = state.sort;
 
-    // The select only offers the presets above; sortProjects falls back to the
-    // catalog order if its value is ever something else.
     select.addEventListener('change', () => {
         state.sort = select.value;
         applyFilters();
@@ -852,7 +846,7 @@ export function initializeProjectBrowser(projects, {
 } = {}) {
     // Copy the catalog: runtime imports must never mutate the shared array.
     state.projects = Array.isArray(projects) ? [...projects] : [];
-    state.sort = 'catalog';
+    state.sort = DEFAULT_SORT;
     Object.assign(state, { onSelect, onImportProject, isProjectLoading, onRemoveImported, onClearImported });
     buildFilters();
     buildSortControl();

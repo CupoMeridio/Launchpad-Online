@@ -213,13 +213,13 @@ test('search matches title, artist and description', () => {
 
     search().value = '';
     search().dispatch('input');
-    assert.deepEqual(visibleIds(), ['faded', 'weapon', 'original', 'unknown-device']);
+    assert.deepEqual(visibleIds(), ['unknown-device', 'faded', 'original', 'weapon']);
     assert.equal(empty().hidden, true);
 });
 
 test('difficulty, origin and device filters combine', () => {
     chipFor('hard').dispatch('click');
-    assert.deepEqual(visibleIds(), ['faded', 'unknown-device']);
+    assert.deepEqual(visibleIds(), ['unknown-device', 'faded']);
 
     chipFor('original').dispatch('click');
     assert.deepEqual(visibleIds(), [], 'no hard original project');
@@ -232,19 +232,17 @@ test('difficulty, origin and device filters combine', () => {
     assert.deepEqual(visibleIds(), [], 'original project targets RGB');
 
     chips().filter(chip => chip.dataset.value === '').forEach(chip => chip.dispatch('click'));
-    assert.deepEqual(visibleIds(), ['faded', 'weapon', 'original', 'unknown-device']);
+    assert.deepEqual(visibleIds(), ['unknown-device', 'faded', 'original', 'weapon']);
 });
 
-test('the catalog order is the default and the sort preset reorders the cards', () => {
-    assert.equal(sortSelect().value, 'catalog');
-    assert.deepEqual(cardOrder(), ['faded', 'weapon', 'original', 'unknown-device']);
-
-    setSort('title');
-    // Titles: Faded, Weapon, Original Idea, Circles.
+test('the cards are sorted by title by default, and for an unknown preset', () => {
+    assert.equal(sortSelect().value, 'title');
+    // Titles: Circles, Faded, Original Idea, Weapon.
     assert.deepEqual(cardOrder(), ['unknown-device', 'faded', 'original', 'weapon']);
 
+    setSort('difficulty');
     setSort('bogus');
-    assert.deepEqual(cardOrder(), ['faded', 'weapon', 'original', 'unknown-device'], 'unknown presets fall back');
+    assert.deepEqual(cardOrder(), ['unknown-device', 'faded', 'original', 'weapon'], 'unknown presets fall back');
 });
 
 test('artist and difficulty presets use the title as the tie-breaker', () => {
@@ -285,11 +283,11 @@ test('re-applying the current sort does not move the cards in the DOM', () => {
     };
 
     try {
-        setSort('title');
+        setSort('artist');
         assert.ok(moves > 0, 'sorting moves the cards');
 
         moves = 0;
-        setSort('title');
+        setSort('artist');
         assert.equal(moves, 0, 'an unchanged order must not reload an open video');
     } finally {
         container.appendChild = append;
