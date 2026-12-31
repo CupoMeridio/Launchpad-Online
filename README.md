@@ -55,7 +55,8 @@ You can assign sounds and lights to the pads, draw your own light animations and
 
 Planned features for future development:
 
-- **UniPad Project Import**: Open a UniPad project (UniPack `.zip`) and convert it automatically, so that it can be played and edited in the Studio.
+- **Song Slicing in the Studio**: Load a whole song and cut it into samples without leaving the app: tap along while it plays to place the cuts, adjust them on the waveform, then assign the pieces to the pads.
+- **Ableton and UniPad Project Import**: Open the `.zip` of a Launchpad project made for Ableton Live or UniPad and convert it automatically, sounds and lights included, so that it can be played and edited in the Studio.
 - **Project Library Expansion**: Continuous addition of ready-to-play projects to the built-in library.
 - **Performance Optimization**: Continuous research into app optimization to ensure lightweight and fast execution across browsers and the widest possible range of devices.
 - **Asset Compression & Memory Management**: Implementation of methods to reduce or compress the size of video and audio assets (currently .mp4 and .wav) to make the app lighter and less memory-intensive.
