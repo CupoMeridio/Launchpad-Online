@@ -180,6 +180,21 @@
       "coverImage": "projects/Linkin Park - Numb/cover.jpg",
       "iconImage": "projects/Linkin Park - Numb/icon.png",
       "configPath": "projects/Linkin Park - Numb/Linkin Park - Numb.json"
+    },
+    {
+      "id": "calvin-harris-outside",
+      "name": "Calvin Harris - Outside",
+      "artist": "Calvin Harris",
+      "title": "Outside (feat. Ellie Goulding)",
+      "creator": "Voltapix",
+      "difficulty": "medium",
+      "origin": "ableton",
+      "targetDevice": "legacy",
+      "description": "Voltapix published this cover in April 2015, after personally cropping all the sounds and making all the lights, with a lot of work behind it. The project available for download, however, lacked the file for one part of the song, which left 26 sounds silent: for this conversion they were found among the unused clips, so the project can now be played in full again.",
+      "video": "https://www.youtube.com/watch?v=0uoW7LTrcTg",
+      "coverImage": "projects/Calvin Harris - Outside/cover.jpg",
+      "iconImage": "projects/Calvin Harris - Outside/icon.jpg",
+      "configPath": "projects/Calvin Harris - Outside/Calvin Harris - Outside.json"
     }
   ]
 }

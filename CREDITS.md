@@ -10,6 +10,7 @@ These projects were made by members of the Launchpad community for Ableton Live 
 | --- | --- | --- | --- | --- |
 | Faded | Alan Walker | Otarygen | Ableton Live | [Orphynex](https://www.youtube.com/watch?v=7VIJmT0XSdA) |
 | The Spectre (Remastered) | Alan Walker | Clement Show | UniPad | [Clement Show](https://www.youtube.com/watch?v=-96eVsFJW-M) |
+| Outside (feat. Ellie Goulding) | Calvin Harris | Voltapix | Ableton Live | [Voltapix](https://www.youtube.com/watch?v=0uoW7LTrcTg) |
 | Five Hours | Deorro | Luminara | Ableton Live | [Luminara](https://www.youtube.com/watch?v=BBgKYkoASkQ) |
 | Circles | KDrew | Kaskobi | Ableton Live | [Kaskobi](https://www.youtube.com/watch?v=2_vxGUAlB2w) |
 | Bonfire | Knife Party | Mr Cheesecake | Ableton Live | [Mr Cheesecake](https://www.youtube.com/watch?v=1DMKPn0r4po) |
