@@ -57,6 +57,8 @@ Planned features for future development:
 
 - **Song Slicing in the Studio**: Load a whole song and cut it into samples without leaving the app: tap along while it plays to place the cuts, adjust them on the waveform, then assign the pieces to the pads.
 - **Ableton and UniPad Project Import**: Open the `.zip` of a Launchpad project made for Ableton Live or UniPad and convert it automatically, sounds and lights included, so that it can be played and edited in the Studio.
+- **Automatic Page Change**: Pads that also switch to another page when pressed, as in many original projects, so that a performance can go on without reaching for the page buttons.
+- **Loop Buttons**: Pads with a special loop function, which keep repeating the same sound, either back to back or at a fixed interval, until they are stopped.
 - **Project Library Expansion**: Continuous addition of ready-to-play projects to the built-in library.
 - **Performance Optimization**: Continuous research into app optimization to ensure lightweight and fast execution across browsers and the widest possible range of devices.
 - **Asset Compression & Memory Management**: Implementation of methods to reduce or compress the size of video and audio assets (currently .mp4 and .wav) to make the app lighter and less memory-intensive.
