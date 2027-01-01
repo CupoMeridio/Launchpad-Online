@@ -20,6 +20,7 @@ These projects were made by members of the Launchpad community for Ableton Live 
 | Idols | Virtual Riot | Noah Myers | Ableton Live | [CML PoP](https://www.youtube.com/watch?v=Uo4sSDPqs9o) |
 | You And Me (feat. Kenekt) | Distrion & Electro-Light | Denking & ABSOLUTE | Ableton Live | [Denking](https://www.youtube.com/watch?v=Xe2DT4fwF3c) |
 | Heavenly Jumpstyle | TWXNY, Sxilwix & Innxcence | Sox Launchpad | Ableton Live, with lights made in Apollo Studio | [Sox Launchpad](https://www.youtube.com/watch?v=-e-nJljToi0) |
+| First of the Year (Equinox) | Skrillex | SoNevable | Ableton Live | [SoNevable](https://www.youtube.com/watch?v=SAXpBgkXt60) |
 
 The songs belong to their artists and labels.
 

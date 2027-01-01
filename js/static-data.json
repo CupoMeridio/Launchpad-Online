@@ -195,6 +195,21 @@
       "coverImage": "projects/Calvin Harris - Outside/cover.jpg",
       "iconImage": "projects/Calvin Harris - Outside/icon.jpg",
       "configPath": "projects/Calvin Harris - Outside/Calvin Harris - Outside.json"
+    },
+    {
+      "id": "skrillex-first-of-the-year-equinox",
+      "name": "Skrillex - First of the Year (Equinox)",
+      "artist": "Skrillex",
+      "title": "First of the Year (Equinox)",
+      "creator": "SoNevable",
+      "difficulty": "hard",
+      "origin": "ableton",
+      "targetDevice": "legacy",
+      "description": "Nev, known on YouTube as SoNevable, published this cover in November 2013 and gave away the project file that fans had long been waiting for. Getting the right take was not easy: the video closes with an outtake in which, after seven failed attempts, everything seems to be going well, until the captions announce a “catastrophic lighting failure”.",
+      "video": "https://www.youtube.com/watch?v=SAXpBgkXt60",
+      "coverImage": "projects/Skrillex - First of the Year (Equinox)/cover.jpg",
+      "iconImage": "projects/Skrillex - First of the Year (Equinox)/icon.png",
+      "configPath": "projects/Skrillex - First of the Year (Equinox)/Skrillex - First of the Year (Equinox).json"
     }
   ]
 }
