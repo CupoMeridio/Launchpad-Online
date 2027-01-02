@@ -40,7 +40,7 @@ function debug(...args) {
 // never re-downloaded (cache-first, query string ignored): give it a new name
 // instead; `npm run catalog` and the tests enforce this (scripts/mediaManifest.mjs).
 // Change MEDIA_CACHE only to make every user download all media again.
-const SHELL_VERSION = '2027-01-02-0141';
+const SHELL_VERSION = '2027-01-02-0202';
 const SHELL_CACHE = `launchpad-shell-${SHELL_VERSION}`;
 const MEDIA_CACHE = 'launchpad-media-v1';
 // Every cache this app has ever created starts with one of these prefixes:
@@ -80,6 +80,7 @@ const APP_SHELL_FILES = [
     `${basePath}js/creatorLoader.js`,
     `${basePath}js/customAnimationModel.js`,
     `${basePath}js/customAnimations.js`,
+    `${basePath}js/decorativeEffects.js`,
     `${basePath}js/dialog.js`,
     `${basePath}js/formControls.js`,
     `${basePath}js/i18n.js`,

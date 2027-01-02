@@ -14,14 +14,14 @@ import {
     toAcceptAttribute,
     DEFAULT_VISUALIZER_COLOR
 } from './constants.js';
+import { bindDecorativeEffects } from './decorativeEffects.js';
+import { bindSwitch } from './formControls.js';
 import { setModelPreference } from './launchpadView.js';
 import {
     SETTINGS_KEYS,
     DEFAULT_UI_ACCENT,
     getAccentColorSetting,
     setAccentColorSetting,
-    getAutoPageChangeSetting,
-    setAutoPageChangeSetting,
     getPanelWidthSetting,
     setPanelWidthSetting
 } from './settings.js';
@@ -353,11 +353,8 @@ export function bindStaticUIEvents({ onResetProjectAppearance } = {}) {
     }
 
     // Options: may pads change the page when pressed?
-    const autoPageChange = document.getElementById('auto-page-change-toggle');
-    if (autoPageChange) {
-        autoPageChange.checked = getAutoPageChangeSetting();
-        autoPageChange.addEventListener('change', () => setAutoPageChangeSetting(autoPageChange.checked));
-    }
+    bindSwitch('auto-page-change-toggle', SETTINGS_KEYS.AUTO_PAGE_CHANGE);
+    bindDecorativeEffects();
 
     // "Clear background" button (data-background="none")
     const clearBgBtn = document.querySelector('.menu-option[data-background="none"]');

@@ -18,8 +18,8 @@ import {
     getPanelWidthSetting,
     setPanelWidthSetting,
     isDebugSettingEnabled,
-    getAutoPageChangeSetting,
-    setAutoPageChangeSetting
+    getSwitchSetting,
+    setSwitchSetting
 } from '../js/settings.js';
 
 function createMockLocalStorage(initial = {}) {
@@ -40,15 +40,21 @@ function createMockLocalStorage(initial = {}) {
     };
 }
 
-test('settings: pads may change the page unless it is turned off', t => {
+test('settings: an Options switch is on unless turned off, and holds even where saving is forbidden', t => {
+    const key = SETTINGS_KEYS.AUTO_PAGE_CHANGE;
     const originalStorage = globalThis.localStorage;
-    globalThis.localStorage = createMockLocalStorage();
     t.after(() => { globalThis.localStorage = originalStorage; });
-    assert.equal(getAutoPageChangeSetting(), true);
-    setAutoPageChangeSetting(false);
-    assert.equal(getAutoPageChangeSetting(), false);
-    setAutoPageChangeSetting(true);
-    assert.equal(getAutoPageChangeSetting(), true);
+    globalThis.localStorage = { getItem: () => null, setItem() { throw new Error('denied'); } };
+    setSwitchSetting(key, false);
+    assert.equal(getSwitchSetting(key), false);
+
+    globalThis.localStorage = createMockLocalStorage();
+    setSwitchSetting(key, true);
+    assert.equal(getSwitchSetting(key), true);
+    setSwitchSetting(key, false);
+    assert.equal(getSwitchSetting(key), false);
+    globalThis.localStorage = createMockLocalStorage();
+    assert.equal(getSwitchSetting(key), true, 'on by default, and nothing is left in memory once saved');
 });
 
 test('settings: storage access with mock storage', async (t) => {

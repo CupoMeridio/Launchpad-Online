@@ -9,6 +9,9 @@ import { CATALOG_VIDEOS_PATH, getMediaKind, toCatalogName } from './constants.js
 import { logger } from './logger.js';
 
 let currentBackgroundEl = null;
+/** The background asked for last, on screen or not (see setVideoBackgroundsAllowed). */
+let requestedMedia = null;
+let videosAllowed = true;
 /**
  * Blob URL created here for an uploaded file. Only this one is revoked: a blob
  * URL received as a string (e.g. an imported project's background) belongs to
@@ -49,6 +52,18 @@ function updateVideoControlsVisibility() {
 }
 
 /**
+ * Allows or forbids background videos (Options). A forbidden video is neither
+ * shown nor downloaded; it stays the chosen background and comes back when
+ * videos are allowed again.
+ * @param {boolean} allowed
+ */
+export function setVideoBackgroundsAllowed(allowed) {
+    if (videosAllowed === allowed) return;
+    videosAllowed = allowed;
+    if (requestedMedia && getMediaKind(requestedMedia) !== 'image') setBackgroundMedia(requestedMedia);
+}
+
+/**
  * Sets a background video or image.
  * @param {string|File|Blob|null} mediaFile - The media file name, path, Blob, or `null` to remove it.
  * @returns {Promise<void>} A promise that resolves when the media is ready to display.
@@ -69,18 +84,21 @@ export function setBackgroundMedia(mediaFile) {
     }
 
     removeExistingBackground();
+    requestedMedia = mediaFile || null;
 
-    if (!mediaFile) {
+    // Anything not recognisably an image is played as a video.
+    const isImage = Boolean(mediaFile) && getMediaKind(mediaFile) === 'image';
+
+    if (!mediaFile || (!isImage && !videosAllowed)) {
         if (overlay) overlay.classList.remove('active');
         currentBackgroundEl = null;
-        resetMediaControls();
+        // A video that is only held back keeps its effects for when it returns.
+        if (!mediaFile) resetMediaControls();
         updateVideoControlsVisibility();
         return Promise.resolve();
     }
 
     return new Promise((resolve) => {
-        // Anything not recognisably an image is played as a video.
-        const isImage = getMediaKind(mediaFile) === 'image';
         let mediaSrc = '';
 
         if (typeof mediaFile === 'object' && mediaFile !== null) {

@@ -892,3 +892,13 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+
+/*
+  PAD GLOW OFF (Options > App performance, js/decorativeEffects.js)
+  - Shadows are redrawn at every step of a light: without them pads only change colour.
+  - `.Launchpad` is repeated to win over the shadows of each model and state above;
+    the Studio's outlines and the tutorial's borders, which carry information, stay.
+*/
+.pad-glow-off .Launchpad.Launchpad :is(.grid-item, .grid-item-menu, .grid-item-pro-aux) {
+  box-shadow: none;
+}

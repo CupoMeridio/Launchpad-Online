@@ -155,6 +155,16 @@
     max-height: 380px;
 }
 
+/* Few options: all in sight (on a short window the whole sidebar scrolls). */
+#options-menu.open {
+    max-height: 500px;
+}
+
+/* Long names wrap instead of being cut. */
+#options-menu label {
+    white-space: normal;
+}
+
 /*
   BUTTONS INSIDE DROPDOWN MENUS
   - CUSTOMIZATION: Change `background` and `color` of `button:hover` and `button.selected`

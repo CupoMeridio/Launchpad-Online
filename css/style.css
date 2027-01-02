@@ -347,6 +347,19 @@ main {
     margin-bottom: 0;
 }
 
+/* Plain text in a menu: what a group of options does, or why a control does nothing. */
+.option-note {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.option-note-off {
+    padding: 12px 15px;
+    color: var(--warning-note-color);
+}
+
 .control-group label,
 .control-group .section-title {
     display: block;

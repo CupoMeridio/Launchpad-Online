@@ -22,6 +22,9 @@ export const SETTINGS_KEYS = {
     SIDEBAR_WIDTH: 'ui.sidebarWidth',
     INSPECTOR_WIDTH: 'ui.inspectorWidth',
     AUTO_PAGE_CHANGE: 'launchpad.autoPageChange',
+    VIDEO_BACKGROUNDS: 'effects.videoBackgrounds',
+    PAD_GLOW: 'effects.padGlow',
+    VISUALIZER: 'effects.visualizer',
     DEBUG: 'launchpad.debug'
 };
 
@@ -164,13 +167,25 @@ export function setModelPreferenceSetting(model) {
     return setStorageItem(SETTINGS_KEYS.MODEL_PREFERENCE, model);
 }
 
-/** @returns {boolean} Whether pads may change the page when pressed (yes, unless turned off). */
-export function getAutoPageChangeSetting() {
-    return getStorageItem(SETTINGS_KEYS.AUTO_PAGE_CHANGE, '1') !== '0';
+/** Switches the browser refused to save: they hold until the page is closed. */
+const unsavedSwitches = new Map();
+
+/**
+ * A switch of the Options menu: on unless the user turned it off.
+ * @param {string} key - One of SETTINGS_KEYS.
+ * @returns {boolean}
+ */
+export function getSwitchSetting(key) {
+    return unsavedSwitches.get(key) ?? getStorageItem(key, '1') !== '0';
 }
 
-export function setAutoPageChangeSetting(enabled) {
-    return setStorageItem(SETTINGS_KEYS.AUTO_PAGE_CHANGE, enabled ? '1' : '0');
+/**
+ * @param {string} key - One of SETTINGS_KEYS.
+ * @param {boolean} enabled
+ */
+export function setSwitchSetting(key, enabled) {
+    if (setStorageItem(key, enabled ? '1' : '0')) unsavedSwitches.delete(key);
+    else unsavedSwitches.set(key, enabled);
 }
 
 export function getPanelWidthSetting(storageKey, defaultWidth, minWidth, maxWidth) {

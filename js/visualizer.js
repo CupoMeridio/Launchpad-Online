@@ -34,9 +34,14 @@ export class Visualizer {
      * @param {AnalyserNode} analyser - The Web Audio API analyser node to read data from.
      * @param {HTMLCanvasElement} canvasTop - The canvas element for the top visualization.
      * @param {HTMLCanvasElement} canvasBottom - The canvas element for the bottom visualization.
+     * @param {() => boolean} [isPlaying] - Whether any sound is playing. Without sounds the
+     *   drawing loop rests once the bars are down, until `start()` is called.
      */
-    constructor(analyser, canvasTop, canvasBottom) {
+    constructor(analyser, canvasTop, canvasBottom, isPlaying = () => true) {
         this.analyser = analyser;
+        this.isPlaying = isPlaying;
+        // False when the user turned the visualizer off in Options, whatever the mode.
+        this.allowed = true;
 
         this.canvasTop = canvasTop;
         this.ctxTop = this.canvasTop.getContext('2d');
@@ -139,32 +144,49 @@ export class Visualizer {
      * @param {string} mode - Mode to set ('off', 'top', 'bottom', 'both').
      */
     setMode(mode) {
-        const wasOff = this.mode === 'off';
         this.mode = mode;
-
-        this.ctxTop.clearRect(0, 0, this.canvasTop.width, this.canvasTop.height);
-        this.ctxBottom.clearRect(0, 0, this.canvasBottom.width, this.canvasBottom.height);
         window.dispatchEvent(new CustomEvent('visualizer:mode', { detail: { mode } }));
 
-        // Manage animation loop
-        if (wasOff && mode !== 'off') {
-            this.draw();
-        } else if (mode === 'off' && this.animationId) {
-            cancelAnimationFrame(this.animationId);
-            this.animationId = null;
-        }
+        this.stop();
+        this.start();
+    }
+
+    /**
+     * Turns the visualizer on or off for every project (Options); the mode is kept.
+     * @param {boolean} allowed
+     */
+    setAllowed(allowed) {
+        this.allowed = allowed;
+        if (allowed) this.start();
+        else this.stop();
+    }
+
+    /** Starts the drawing loop, unless it is running or the visualizer is off. */
+    start() {
+        if (this.animationId === null && this.allowed && this.mode !== 'off') this.draw();
+    }
+
+    /** Stops the drawing loop and leaves nothing on screen. */
+    stop() {
+        if (this.animationId !== null) cancelAnimationFrame(this.animationId);
+        this.animationId = null;
+        this.clear();
+        this.scaleBackground(1);
+    }
+
+    clear() {
+        this.ctxTop.clearRect(0, 0, this.canvasTop.width, this.canvasTop.height);
+        this.ctxBottom.clearRect(0, 0, this.canvasBottom.width, this.canvasBottom.height);
     }
 
     setSymmetric(enabled) {
         this.isSymmetric = !!enabled;
-        this.ctxTop.clearRect(0, 0, this.canvasTop.width, this.canvasTop.height);
-        this.ctxBottom.clearRect(0, 0, this.canvasBottom.width, this.canvasBottom.height);
+        this.clear();
     }
 
     setSymmetryReverse(enabled) {
         this.symmetryReverse = !!enabled;
-        this.ctxTop.clearRect(0, 0, this.canvasTop.width, this.canvasTop.height);
-        this.ctxBottom.clearRect(0, 0, this.canvasBottom.width, this.canvasBottom.height);
+        this.clear();
     }
 
     /**
@@ -198,10 +220,13 @@ export class Visualizer {
 
     setBassPulse(enabled) {
         this.bassPulseEnabled = !!enabled;
-        if (!this.bassPulseEnabled) {
-            const bg = document.querySelector('.background-media');
-            if (bg) bg.style.transform = 'scale(1)';
-        }
+        if (!this.bassPulseEnabled) this.scaleBackground(1);
+    }
+
+    /** @param {number} scale - 1 is the natural size. */
+    scaleBackground(scale) {
+        const bg = document.querySelector('.background-media');
+        if (bg) bg.style.transform = `scale(${scale})`;
     }
 
     setBassThreshold(value) {
@@ -261,18 +286,17 @@ export class Visualizer {
      * Main drawing loop (animation).
      */
     draw() {
-        if (this.mode === 'off') {
-            this.animationId = null;
+        this.updateGradients();
+        this.analyser.getByteFrequencyData(this.dataArray);
+
+        // In silence there is nothing to draw: rest until the next sound (start()).
+        if (!this.isPlaying() && this.dataArray.every(value => value === 0)) {
+            this.stop();
             return;
         }
 
         this.animationId = requestAnimationFrame(() => this.draw());
-
-        this.updateGradients();
-        this.analyser.getByteFrequencyData(this.dataArray);
-
-        this.ctxTop.clearRect(0, 0, this.canvasTop.width, this.canvasTop.height);
-        this.ctxBottom.clearRect(0, 0, this.canvasBottom.width, this.canvasBottom.height);
+        this.clear();
 
         if (this.bassPulseEnabled) {
             this.applyBassPulse();
@@ -297,14 +321,10 @@ export class Visualizer {
         }
         const avgBass = bassSum / bassBins;
 
-        const bg = document.querySelector('.background-media');
-        if (!bg) return;
-        if (avgBass > this.bassThreshold) {
-            const intensity = (avgBass - this.bassThreshold) / (255 - this.bassThreshold);
-            bg.style.transform = `scale(${1 + (intensity * 0.05)})`;
-        } else {
-            bg.style.transform = 'scale(1)';
-        }
+        const intensity = avgBass > this.bassThreshold
+            ? (avgBass - this.bassThreshold) / (255 - this.bassThreshold)
+            : 0;
+        this.scaleBackground(1 + (intensity * 0.05));
     }
 
     /**

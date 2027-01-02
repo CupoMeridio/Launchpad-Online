@@ -227,6 +227,7 @@
             <!-- Tab Panel: Sfondo (Background) -->
             <div class="customization-tab-panel" id="customization-panel-background" role="tabpanel">
               <div id="background-menu">
+                <p class="option-note option-note-off" data-effect-off-note="video" data-i18n="options.videoBackgroundsOff" hidden>Video backgrounds are turned off in Options.</p>
                 <button class="menu-option selected" data-background="none"
                   data-i18n="background.none">No Background</button>
                 <div class="control-group" style="padding: 15px 15px 5px 15px;">
@@ -283,6 +284,7 @@
             <!-- Tab Panel: Visualizzatore -->
             <div class="customization-tab-panel" id="customization-panel-visualizer" role="tabpanel">
               <div id="visualizer-menu">
+                <p class="option-note option-note-off" data-effect-off-note="visualizer" data-i18n="options.visualizerOff" hidden>The audio visualizer is turned off in Options.</p>
                 <button class="menu-option selected" data-mode="both"
                   data-i18n="visualizer.mode.both">Both Panels</button>
                 <button class="menu-option" data-mode="both-mirror"
@@ -411,6 +413,31 @@
                 title="In the projects that provide it, some pads also lead to another page">
                 <input type="checkbox" id="auto-page-change-toggle" checked>
                 <span data-i18n="options.autoPageChange">Automatic page change</span>
+              </label>
+            </div>
+            <div class="control-group">
+              <span class="section-title" data-i18n="options.performance">App performance</span>
+              <p class="option-note" data-i18n="options.performanceHint">Turn off what you can do without if the app is slow on this device.</p>
+            </div>
+            <div class="control-group">
+              <label for="video-backgrounds-toggle" data-i18n-title="options.videoBackgroundsHint"
+                title="When off, background videos are neither shown nor downloaded. Images stay.">
+                <input type="checkbox" id="video-backgrounds-toggle" checked>
+                <span data-i18n="options.videoBackgrounds">Video backgrounds</span>
+              </label>
+            </div>
+            <div class="control-group">
+              <label for="pad-glow-toggle" data-i18n-title="options.padGlowHint"
+                title="When off, pads keep their colours without halo and shadows. The real Launchpad does not change.">
+                <input type="checkbox" id="pad-glow-toggle" checked>
+                <span data-i18n="options.padGlow">Pad glow</span>
+              </label>
+            </div>
+            <div class="control-group">
+              <label for="visualizer-toggle" data-i18n-title="options.visualizerHint"
+                title="When off, the bars that follow the sound are not drawn, and the background does not pulse with the bass.">
+                <input type="checkbox" id="visualizer-toggle" checked>
+                <span data-i18n="options.visualizer">Audio visualizer</span>
               </label>
             </div>
           </div>
@@ -772,6 +799,7 @@
           </div>
           <input type="file" id="creator-bg-file" class="file-input-hidden">
           <p id="creator-bg-custom-name" class="creator-duration-note" hidden></p>
+          <p class="creator-duration-note" data-effect-off-note="video" data-i18n="options.videoBackgroundsOff" hidden>Video backgrounds are turned off in Options.</p>
         </section>
         <section class="inspector-section">
           <div class="inspector-page-heading">
@@ -812,6 +840,7 @@
             <option value="bottom" data-i18n="visualizer.mode.bottom">Bottom Only</option>
             <option value="bottom-mirror" data-i18n="visualizer.mode.bottom-mirror">Bottom (mirrored)</option>
           </select>
+          <p class="creator-duration-note" data-effect-off-note="visualizer" data-i18n="options.visualizerOff" hidden>The audio visualizer is turned off in Options.</p>
           <div id="creator-viz-colors" style="margin-top: 10px;">
             <label for="creator-viz-color1" data-i18n="visualizer.color1">Start color</label>
             <input type="color" id="creator-viz-color1" style="width: 100%; height: 36px; padding: 2px; border-radius: 4px; border: 1px solid #444; background: #222; cursor: pointer;">

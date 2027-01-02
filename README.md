@@ -39,6 +39,7 @@ You can assign sounds and lights to the pads, draw your own light animations and
 - **Custom Light Editor**: Draw your own animations frame by frame, painting directly on the pads, on screen or on the Launchpad.
 - **Multisampling Support**: Multi-step audio and light sequence assignment per pad with round-robin playback and momentary hold preview.
 - **Automatic Page Change**: A pad can also lead to another page when pressed, so that a performance goes on without reaching for the page buttons. You choose it in the Studio, for each step of the pad; players can turn it off in the options.
+- **App Performance Options**: On a slow device, video backgrounds, pad glow and the audio visualizer can be turned off for every project.
 - **Customization & Aesthetics**:
   - **Launchpad Skins**: Change the appearance of the digital controller, including support for button stickers/decals.
   - **Dynamic Backgrounds**: Decorative background images and video loops to enhance performance videos.
@@ -129,6 +130,7 @@ Launchpad-Online/
 │   ├── creatorLoader.js    # Lazy loader for the Studio Creator module and styles
 │   ├── customAnimationModel.js # Custom (user-drawn) light animations: frames, validation, compilation
 │   ├── customAnimations.js # Custom animation playback and registry (project + Studio draft)
+│   ├── decorativeEffects.js # Options switches for the heavy decorative effects
 │   ├── dialog.js           # Native dialog helpers
 │   ├── formControls.js     # Reusable form controls (slider + number input)
 │   ├── i18n.js             # Locale loading and translation lookup

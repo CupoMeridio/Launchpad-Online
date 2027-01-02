@@ -28,6 +28,13 @@ class AudioEngine {
         // Currently playing source nodes by playback key (see `playBuffer`).
         // Decoded buffers are owned by the caller (project or draft), not by the engine.
         this.activeSources = new Map();
+        /** Called each time a sound starts (set by app.js, which wakes the visualizer). */
+        this.onSoundStart = null;
+    }
+
+    /** @returns {boolean} Whether any sound is playing. */
+    isPlaying() {
+        return this.activeSources.size > 0;
     }
 
     /**
@@ -174,6 +181,7 @@ class AudioEngine {
             };
             source.start();
             this.activeSources.set(key, source);
+            this.onSoundStart?.();
             return buffer.duration;
         } catch (error) {
             logger.error(`[AUDIO] Unable to play ${key}:`, error);

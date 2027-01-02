@@ -14,7 +14,7 @@ globalThis.URL.createObjectURL = () => 'blob:created';
 globalThis.URL.revokeObjectURL = () => {};
 
 const { getMediaKind, getMediaFileName } = await import('../js/constants.js');
-const { setBackgroundMedia } = await import('../js/background.js');
+const { setBackgroundMedia, setVideoBackgroundsAllowed } = await import('../js/background.js');
 const { setTopRightIconFile } = await import('../js/launchpadAppearance.js');
 
 test('the MIME type decides first, then the file name or path', () => {
@@ -67,5 +67,20 @@ test('the background loads catalog media by its plain path, so the browser can r
     assert.equal(lastBackground().src, 'assets/videos/Neon Tunnel.webm');
     setBackgroundMedia('projects/demo/background.png');
     assert.equal(lastBackground().src, 'projects/demo/background.png');
+    setBackgroundMedia(null);
+});
+
+test('a background video turned off in Options is not loaded, and comes back when turned on', () => {
+    const count = () => globalThis.document.body.children.length;
+    setBackgroundMedia(null);
+    setVideoBackgroundsAllowed(false);
+    const before = count();
+    setBackgroundMedia('Neon Tunnel.webm');
+    assert.equal(count(), before, 'no element, so no download');
+    setBackgroundMedia('projects/demo/background.png');
+    assert.equal(lastBackground().tagName, 'IMG', 'images stay');
+    setBackgroundMedia('Neon Tunnel.webm');
+    setVideoBackgroundsAllowed(true);
+    assert.equal(lastBackground().src, 'assets/videos/Neon Tunnel.webm');
     setBackgroundMedia(null);
 });

@@ -38,6 +38,7 @@ import { initInteraction, setTopRowHandlers } from './interaction.js';
 import { handleLeftColumnPress, handleTopRowPress, syncTopRowLights } from './topRowControls.js';
 import { stopAnimationLoop, startAnimationLoop } from './lights.js';
 import { setVisualizer } from './visualizerManager.js';
+import { applyVisualizerSwitch } from './decorativeEffects.js';
 import { initVisibilityManager, onVisibilityChange } from './visibilityManager.js';
 import { initLaunchpadView } from './launchpadView.js';
 import { loadStaticCatalog } from './staticCatalog.js';
@@ -254,10 +255,12 @@ function initVisualizer() {
         const visualizer = new Visualizer(
             audioEngine.getAnalyser(),
             document.getElementById('visualizer-canvas-top'),
-            document.getElementById('visualizer-canvas-bottom')
+            document.getElementById('visualizer-canvas-bottom'),
+            () => audioEngine.isPlaying()
         );
-        visualizer.draw();
         setVisualizer(visualizer);
+        applyVisualizerSwitch();
+        audioEngine.onSoundStart = () => visualizer.start();
         initializeVisualizerControls(visualizer);
     } catch (error) {
         logger.error('[App] Unable to initialize visualizer:', error);

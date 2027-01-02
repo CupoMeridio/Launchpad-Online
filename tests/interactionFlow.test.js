@@ -20,7 +20,7 @@ const { audioEngine } = await import('../js/audio.js');
 const { animations } = await import('../js/lights.js');
 const { setDeviceProfile } = await import('../js/physicalInterface.js');
 const { createDeviceProfile } = await import('../js/midi-profiles/ProfileRegistry.js');
-const { setAutoPageChangeSetting } = await import('../js/settings.js');
+const { SETTINGS_KEYS, setSwitchSetting } = await import('../js/settings.js');
 const { CHORD_WINDOW_MS, ERROR_SHAKE_DURATION_MS, SCENE_BUTTONS_X } = await import('../js/constants.js');
 
 interaction.initInteraction();
@@ -169,7 +169,7 @@ test('a page chosen by hand, or the option turned off, wins over the pad', t => 
     t.after(() => { globalThis.localStorage = localStorage; });
     const saved = new Map();
     globalThis.localStorage = { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) };
-    setAutoPageChangeSetting(false);
+    setSwitchSetting(SETTINGS_KEYS.AUTO_PAGE_CHANGE, false);
     interaction.triggerPad(1);
     t.mock.timers.tick(CHORD_WINDOW_MS);
     assert.equal(getCurrentPage(), 0);

@@ -97,14 +97,18 @@ test('bass pulse scales the background only above the threshold', () => {
     assert.match(background.style.transform, /^scale\(1\.0\d+\)$/);
     drawOnce({ mode: 'bottom', bass: 254 });
     assert.equal(background.style.transform, 'scale(1)');
+    const v = new Visualizer(analyser, recordingCanvas(), recordingCanvas());
+    v.bassThreshold = 255;
+    v.dataArray.fill(255);
+    v.applyBassPulse();
+    assert.equal(background.style.transform, 'scale(1)', 'the highest threshold never pulses');
 });
 
 test('"off" stops the animation loop; other modes request the next frame', () => {
     const before = frameRequests;
     const { v } = drawOnce({ mode: 'both' });
     assert.equal(frameRequests, before + 1);
-    v.mode = 'off';
-    v.draw();
+    v.setMode('off');
     assert.equal(v.animationId, null);
     assert.equal(frameRequests, before + 1, 'no new frame once off');
 });
@@ -121,4 +125,42 @@ test('the drawing buffers follow the canvases on screen (window, sidebar, dragge
     bottom.size.width = 300;
     observer.notify();
     assert.deepEqual([top.width, bottom.width], [300, 300]);
+});
+
+test('in silence the loop rests once the bars are down, and a sound starts it again', () => {
+    let playing = true;
+    let level = 0;
+    const quiet = { ...analyser, getByteFrequencyData: (arr) => arr.fill(level) };
+    const v = new Visualizer(quiet, recordingCanvas(), recordingCanvas(), () => playing);
+    v.setMode('both');
+    assert.notEqual(v.animationId, null, 'a sound that begins silent keeps the loop running');
+    playing = false;
+    level = 40;
+    v.draw();
+    assert.notEqual(v.animationId, null, 'the bars are still coming down');
+    level = 0;
+    v.draw();
+    assert.equal(v.animationId, null);
+    playing = true;
+    v.start();
+    assert.notEqual(v.animationId, null);
+    const before = frameRequests;
+    v.start();
+    assert.equal(frameRequests, before, 'never two loops');
+});
+
+test('turned off in Options, it stays off whatever mode a project asks for', () => {
+    const v = new Visualizer(analyser, recordingCanvas(), recordingCanvas());
+    v.bassPulseEnabled = true;
+    v.setMode('both');
+    assert.notEqual(background.style.transform, 'scale(1)');
+    v.setAllowed(false);
+    assert.equal(v.animationId, null);
+    assert.equal(background.style.transform, 'scale(1)', 'the background is not left enlarged');
+    v.setMode('top');
+    v.start();
+    assert.equal(v.animationId, null);
+    v.setAllowed(true);
+    assert.notEqual(v.animationId, null);
+    assert.equal(v.mode, 'top');
 });

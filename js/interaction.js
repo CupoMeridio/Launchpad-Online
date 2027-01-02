@@ -5,7 +5,7 @@ import { flushPhysicalColors } from './physicalInterface.js';
 import { getPadElement, updatePageButtonHighlight } from './webInterface.js';
 import { debug, logger } from './logger.js';
 import { createPadStep } from './projectModel.js';
-import { getAutoPageChangeSetting } from './settings.js';
+import { SETTINGS_KEYS, getSwitchSetting } from './settings.js';
 import {
     CHORD_WINDOW_MS,
     LAUNCHPAD_COLS,
@@ -199,7 +199,7 @@ export function cancelPadPageChange() {
  * @param {boolean} wait - Whether the chord still misses some pads (see setPressObserver).
  */
 function followPageChange(page, wait) {
-    if (page !== null && getAutoPageChangeSetting()) pendingPage = page;
+    if (page !== null && getSwitchSetting(SETTINGS_KEYS.AUTO_PAGE_CHANGE)) pendingPage = page;
     if (pendingPage === null || wait || pageChangeTimeoutId !== null) return;
     pageChangeTimeoutId = setTimeout(() => {
         const nextPage = pendingPage;

@@ -2,8 +2,26 @@
  * FORM CONTROLS MODULE (formControls.js)
  * 
  * Centralizes reusable form control patterns like synchronized
- * slider + number input pairs.
+ * slider + number input pairs, and the switches of the Options menu.
  */
+
+import { getSwitchSetting, setSwitchSetting } from './settings.js';
+
+/**
+ * Binds the checkbox of an Options switch: it starts as saved, and is saved on change.
+ * @param {string} toggleId
+ * @param {string} key - One of SETTINGS_KEYS.
+ * @param {function(): void} [onChange] - Called after each change.
+ */
+export function bindSwitch(toggleId, key, onChange) {
+    const toggle = document.getElementById(toggleId);
+    if (!toggle) return;
+    toggle.checked = getSwitchSetting(key);
+    toggle.addEventListener('change', () => {
+        setSwitchSetting(key, toggle.checked);
+        onChange?.();
+    });
+}
 
 /**
  * Keeps a range slider and its number input in sync and reports valid values.
