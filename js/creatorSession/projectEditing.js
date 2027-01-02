@@ -22,6 +22,7 @@ import {
     assignPadStepLight,
     setPadStepLightSync,
     setPadStepLightDuration,
+    setPadStepPageChange,
     removePadStepSample,
     assignPadStepSample
 } from '../projectCreatorModel.js';
@@ -241,6 +242,16 @@ export class ProjectEditing extends CreatorSessionCore {
 
     removeStepLight(padIndex = this.activePadIndex, stepIndex = this.activeStepIndex) {
         return this.assignStepLight(padIndex, stepIndex, null);
+    }
+
+    /** @param {number|null} pageChange - Page the selected step leads to (0-based), or null to stay. */
+    setStepPageChange(pageChange) {
+        const page = this.getCurrentPage();
+        if (!page || this.activePadIndex === null) return false;
+        if (pageChange !== null && !this.draft.pages[pageChange]) return false;
+        setPadStepPageChange(page, this.activePadIndex, this.activeStepIndex, pageChange);
+        this.changes.commit({ type: 'pads', field: 'pageChange' });
+        return true;
     }
 
     setStepLightSync(padIndex = this.activePadIndex, stepIndex = this.activeStepIndex, sync = true) {

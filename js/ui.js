@@ -20,6 +20,8 @@ import {
     DEFAULT_UI_ACCENT,
     getAccentColorSetting,
     setAccentColorSetting,
+    getAutoPageChangeSetting,
+    setAutoPageChangeSetting,
     getPanelWidthSetting,
     setPanelWidthSetting
 } from './settings.js';
@@ -348,6 +350,13 @@ export function bindStaticUIEvents({ onResetProjectAppearance } = {}) {
         modelSelect.addEventListener('change', (e) => {
             setModelPreference(e.target.value);
         });
+    }
+
+    // Options: may pads change the page when pressed?
+    const autoPageChange = document.getElementById('auto-page-change-toggle');
+    if (autoPageChange) {
+        autoPageChange.checked = getAutoPageChangeSetting();
+        autoPageChange.addEventListener('change', () => setAutoPageChangeSetting(autoPageChange.checked));
     }
 
     // "Clear background" button (data-background="none")

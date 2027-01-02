@@ -6,10 +6,8 @@
  * next and whether a press was right; waiting for it is up to the player.
  */
 
+import { CHORD_WINDOW_MS } from './constants.js';
 import { CUE_LEAD_MS, getCueLevel } from './performanceModel.js';
-
-/** Presses this close together are one step: nobody can press them exactly at once, nor in a given order. */
-const TOGETHER_MS = 80;
 
 /**
  * @typedef {object} PracticeStep
@@ -32,7 +30,7 @@ export function buildPracticeSteps({ actions, sections }) {
         if (type === 'page') pageStart = sections[section].start;
         if (type !== 'press') continue;
         let step = steps.at(-1);
-        if (!step || step.pageStart !== pageStart || time - step.time > TOGETHER_MS || step.pads.has(pad)) {
+        if (!step || step.pageStart !== pageStart || time - step.time > CHORD_WINDOW_MS || step.pads.has(pad)) {
             step = { time, page, pageStart, pads: new Map() };
             steps.push(step);
         }

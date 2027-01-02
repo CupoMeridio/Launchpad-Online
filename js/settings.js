@@ -21,6 +21,7 @@ export const SETTINGS_KEYS = {
     MODEL_PREFERENCE: 'launchpad_model_preference',
     SIDEBAR_WIDTH: 'ui.sidebarWidth',
     INSPECTOR_WIDTH: 'ui.inspectorWidth',
+    AUTO_PAGE_CHANGE: 'launchpad.autoPageChange',
     DEBUG: 'launchpad.debug'
 };
 
@@ -161,6 +162,15 @@ export function getModelPreferenceSetting(allowedModels) {
 
 export function setModelPreferenceSetting(model) {
     return setStorageItem(SETTINGS_KEYS.MODEL_PREFERENCE, model);
+}
+
+/** @returns {boolean} Whether pads may change the page when pressed (yes, unless turned off). */
+export function getAutoPageChangeSetting() {
+    return getStorageItem(SETTINGS_KEYS.AUTO_PAGE_CHANGE, '1') !== '0';
+}
+
+export function setAutoPageChangeSetting(enabled) {
+    return setStorageItem(SETTINGS_KEYS.AUTO_PAGE_CHANGE, enabled ? '1' : '0');
 }
 
 export function getPanelWidthSetting(storageKey, defaultWidth, minWidth, maxWidth) {

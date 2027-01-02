@@ -13,6 +13,7 @@ import { buildPerformanceTimeline, countPresses, cutPerformance, formatTime } fr
 import { NEW_PERFORMANCE, PerformanceRecorder } from '../performanceRecorder.js';
 import { getPadSteps } from '../projectCreatorModel.js';
 import { creatorSession } from '../projectCreatorState.js';
+import { hasStepContent } from '../projectModel.js';
 import { closeTutorial, cueSequencesAt, openTutorial } from '../tutorial.js';
 import { listen, setProps } from './dom.js';
 import { stopAllDraftPads } from './preview.js';
@@ -107,9 +108,9 @@ export function finishRecording() {
     }
 }
 
-/** A pad was pressed in the live test. Pads with neither a sound nor a light are not part of the song. */
+/** A pad was pressed in the live test. Pads that do nothing are not part of the song. */
 export function recordPress(index) {
-    const plays = getPadSteps(creatorSession.getCurrentPage(), index).some(step => step.sample || step.light);
+    const plays = getPadSteps(creatorSession.getCurrentPage(), index).some(hasStepContent);
     if (plays) recorder?.press(index);
 }
 

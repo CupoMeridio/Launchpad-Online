@@ -14,6 +14,7 @@ import { normalizeTargetDevice, DEFAULT_LIGHT_DURATION_SEC, LAUNCHPAD_PADS } fro
 import { exportProjectToZip, importProjectFromZip } from '../js/projectZip.js';
 import { resolveLightDuration } from '../js/animationData.js';
 import { validateProject } from '../js/projectValidator.js';
+import { ProjectCreatorSession } from '../js/projectCreatorState.js';
 import JSZip from 'jszip';
 
 test('creates a project with schema-compatible pages and stable sample paths', () => {
@@ -364,11 +365,36 @@ test('createDraftStep is a PadStep plus the editor-only sample fields', () => {
         light: null,
         syncToSound: true,
         duration: DEFAULT_LIGHT_DURATION_SEC,
+        pageChange: null,
         sample: null,
         sampleToken: 0
     });
 });
 
+
+test('page changes survive an export, and follow their page when another is removed', () => {
+    const session = new ProjectCreatorSession();
+    session.open();
+    session.setName('Pages');
+    session.addPage();
+    session.addPage();
+    session.setActivePageIndex(0);
+    session.setActivePadIndex(4);
+    assert.equal(session.setStepPageChange(3), false, 'the page must exist');
+    assert.equal(session.setStepPageChange(1), true);
+    session.addStep();
+    session.setStepPageChange(2);
+
+    const { project } = buildProjectExport(session.getDraft());
+    assert.deepEqual(project.pages[0].pageChanges[4], [1, 2]);
+    assert.deepEqual(project.pages[0].pageChanges[5], []);
+    assert.equal('pageChanges' in project.pages[1], false, 'written only where it is used');
+    const reopened = buildDraftFromProject(project);
+    assert.deepEqual(reopened.pages[0].padSteps[4].map(step => step.pageChange), [1, 2]);
+
+    session.removePage(1);
+    assert.deepEqual(session.getDraft().pages[0].padSteps[4].map(step => step.pageChange), [null, 1]);
+});
 
 test('import -> export is lossless and idempotent for steps, lights, timing and packaged assets', () => {
     const sample = (name) => ({ name, data: Buffer.from(name) });

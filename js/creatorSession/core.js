@@ -20,7 +20,8 @@ import {
     createDraft,
     createProjectPage,
     isDraftDirty,
-    getPadSteps
+    getPadSteps,
+    removePageChangesTo
 } from '../projectCreatorModel.js';
 
 /**
@@ -28,7 +29,8 @@ import {
  * - 'draft':       a draft was opened/replaced, or the editor was closed;
  * - 'page':        the active page changed, or pages were added/removed;
  * - 'selection':   the active pad or step changed;
- * - 'pads':        pad content changed; `field` is 'steps' | 'sample' | 'light' | 'sync' | 'duration';
+ * - 'pads':        pad content changed; `field` is 'steps' | 'sample' | 'light' | 'sync' |
+ *                  'duration' | 'pageChange';
  * - 'meta':        project metadata changed; `field` is 'name' | 'targetDevice' |
  *                  'artist' | 'title' | 'creator' | 'difficulty' | 'origin' |
  *                  'description' | 'video';
@@ -254,6 +256,7 @@ export class CreatorSessionCore {
         }
         const previousActive = this.activePageIndex;
         this.draft.pages.splice(index, 1);
+        removePageChangesTo(this.draft, index);
         this.draft.performance = removePerformancePage(this.draft.performance, index);
         // Removing a page before the active one shifts its index; removing the
         // active one selects the neighbour that took its place.

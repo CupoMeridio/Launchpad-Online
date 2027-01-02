@@ -12,7 +12,7 @@
 
 import { audioEngine } from './audio.js';
 import { getTranslation } from './i18n.js';
-import { changeSoundSet, cuePadStep, getPlayedPage, releasePad, restartPadSequences, setPressObserver, triggerPad } from './interaction.js';
+import { cancelPadPageChange, changeSoundSet, cuePadStep, getPlayedPage, releasePad, restartPadSequences, setPressObserver, triggerPad } from './interaction.js';
 import { stopAllLights } from './lights.js';
 import { buildPerformanceTimeline, buildPressCues, CUE_LEAD_MS, formatTime, getCueLevel } from './performanceModel.js';
 import { showNotification } from './notifications.js';
@@ -65,6 +65,7 @@ const playerHandlers = {
         if (!practice) releasePad(pad);
     },
     onJump: time => {
+        cancelPadPageChange(); // of a press before the jump
         // Also for the learner who plays on from there.
         cueSequencesAt(player.timeline, time);
         practice?.startFrom(time);
@@ -78,20 +79,27 @@ const playerHandlers = {
     }
 };
 
-/** The learner pressed a pad. A wrong one sounds as usual, but the song does not go on. */
-function handleLearnerPress(pad) {
-    if (!player.running) return;
+/**
+ * The learner pressed a pad. A wrong one sounds as usual, but the song does not go on.
+ * While the song plays by itself, the recording alone decides the page.
+ * @returns {'stay'|'wait'|undefined} Whether the pad may change the page (see setPressObserver).
+ */
+function handlePress(pad) {
+    if (!player.running) return undefined;
+    if (!practice) return 'stay';
     const page = getPlayedPage();
     const press = practice.press(pad, page, player.getPosition());
-    if (!press) return;
+    if (!press) return 'stay';
     cuePadStep(page, pad, press.presses); // the wrong presses do not count
-    if (press.completed !== null) player.goOn(press.completed, practice.getWaitTime());
+    if (press.completed === null) return 'wait';
+    player.goOn(press.completed, practice.getWaitTime());
+    return undefined;
 }
 
 /** Lets the learner press the pads, or goes back to playing them, from the moment the song is at. */
 function setPractice(enabled) {
     practice = enabled ? new PerformancePractice(player.timeline) : null;
-    setPressObserver(enabled ? handleLearnerPress : null);
+    setPressObserver(player ? handlePress : null);
     if (enabled) showNotification(getTranslation('tutorial.practiceStart'), 'info', 6000);
 }
 
@@ -256,6 +264,7 @@ function silence() {
 export function pauseTutorial() {
     if (!player?.running) return;
     player.pause();
+    cancelPadPageChange(); // of a chord left incomplete
     silence();
 }
 
@@ -264,8 +273,8 @@ export function closeTutorial() {
     if (!player) return;
     pauseTutorial();
     restartPadSequences();
-    setPractice(false);
     player = null;
+    setPractice(false);
     playAfterSeek = null;
     renderCues();
     const bar = byId('tutorial-bar');

@@ -38,6 +38,7 @@ You can assign sounds and lights to the pads, draw your own light animations and
 - **Performance Recording**: Record your own performance in the Studio while you play, on screen or on the Launchpad. It is saved in the project, for the tutorial.
 - **Custom Light Editor**: Draw your own animations frame by frame, painting directly on the pads, on screen or on the Launchpad.
 - **Multisampling Support**: Multi-step audio and light sequence assignment per pad with round-robin playback and momentary hold preview.
+- **Automatic Page Change**: A pad can also lead to another page when pressed, so that a performance goes on without reaching for the page buttons. You choose it in the Studio, for each step of the pad; players can turn it off in the options.
 - **Customization & Aesthetics**:
   - **Launchpad Skins**: Change the appearance of the digital controller, including support for button stickers/decals.
   - **Dynamic Backgrounds**: Decorative background images and video loops to enhance performance videos.
@@ -57,7 +58,6 @@ Planned features for future development:
 
 - **Song Slicing in the Studio**: Load a whole song and cut it into samples without leaving the app: tap along while it plays to place the cuts, adjust them on the waveform, then assign the pieces to the pads.
 - **Ableton and UniPad Project Import**: Open the `.zip` of a Launchpad project made for Ableton Live or UniPad and convert it automatically, sounds and lights included, so that it can be played and edited in the Studio.
-- **Automatic Page Change**: Pads that also switch to another page when pressed, as in many original projects, so that a performance can go on without reaching for the page buttons.
 - **Loop Buttons**: Pads with a special loop function, which keep repeating the same sound, either back to back or at a fixed interval, until they are stopped.
 - **Project Library Expansion**: Continuous addition of ready-to-play projects to the built-in library.
 - **Performance Optimization**: Continuous research into app optimization to ensure lightweight and fast execution across browsers and the widest possible range of devices.

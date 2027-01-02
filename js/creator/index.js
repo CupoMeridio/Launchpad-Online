@@ -11,6 +11,7 @@ import { audioEngine } from '../audio.js';
 import { AUTOMAP_BUTTONS_Y, LAUNCHPAD_COLS, LAUNCHPAD_PADS } from '../constants.js';
 import { getTranslation } from '../i18n.js';
 import {
+    cancelPadPageChange,
     getPadStepCursor,
     resetPadStepCounters,
     setPadSource,
@@ -182,7 +183,7 @@ const CHANGE_PLANNERS = {
     draft: () => ['endPerformance', 'registerAnimations', 'stopPlayback', 'resetCounters', 'modeUi', 'viewUi', 'previewAppearance',
         'tabs', 'grid', 'inspector', 'theme', 'warnings', 'liveToolbar', 'performance', 'pageButtons', 'animationEditor'],
     // In the live test the sounds go on across a change of page, as in the finished project.
-    page: (_change, isEditMode) => ['grid', 'liveToolbar', 'performance', 'pageButtons', ...(isEditMode ? ['stopPlayback', 'tabs', 'inspector'] : [])],
+    page: (_change, isEditMode) => ['cancelPageChange', 'grid', 'liveToolbar', 'performance', 'pageButtons', ...(isEditMode ? ['stopPlayback', 'tabs', 'inspector'] : [])],
     selection: () => ['grid', 'inspector'],
     // The duration input is the source of the value: re-rendering the
     // inspector would rewrite it while the user is still typing.
@@ -220,6 +221,8 @@ const PLAN_STEPS = [
     ['registerAnimations', () => setCustomAnimations('draft', creatorSession.getDraft()?.animations || [])],
     ['stopPlayback', () => { stopPreview(); stopAllDraftPads(); }],
     ['resetCounters', resetPadStepCounters],
+    // A page chosen meanwhile, e.g. from its tab, wins over the one a pad leads to.
+    ['cancelPageChange', cancelPadPageChange],
     ['modeUi', applyStudioModeUi],
     ['viewUi', applyCreatorViewUi],
     ['previewAppearance', previewDraftAppearance],

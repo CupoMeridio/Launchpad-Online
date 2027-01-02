@@ -5,7 +5,9 @@ import { flushPhysicalColors } from './physicalInterface.js';
 import { getPadElement, updatePageButtonHighlight } from './webInterface.js';
 import { debug, logger } from './logger.js';
 import { createPadStep } from './projectModel.js';
+import { getAutoPageChangeSetting } from './settings.js';
 import {
+    CHORD_WINDOW_MS,
     LAUNCHPAD_COLS,
     SCENE_BUTTONS_X,
     ERROR_SHAKE_DURATION_MS,
@@ -21,7 +23,8 @@ import {
  * @property {number} stepIndex - Index of `step` within the pad's steps.
  * @property {number} totalSteps - Number of steps of the pad (>= 1).
  * @property {string} soundKey - Audio engine key: re-pressing the pad restarts its sound.
- * @property {string|null} counterKey - Round-robin cursor key, or null to keep the cursor still.
+ * @property {string|null} counterKey - Round-robin cursor key, or null to keep the cursor
+ *   still: the pad is tried out, not played, so it does not change the page either.
  */
 
 /**
@@ -45,6 +48,9 @@ import {
 /** Position ("x,y") under a pressed pointer (mouse button or touch), or null when nothing is pressed. */
 let dragPosition = null;
 let shakeTimeoutId = null; // Track error shake timeout to prevent stacking
+/** The page the last pads pressed lead to, until it comes on; its timer starts when their chord is complete. */
+let pendingPage = null;
+let pageChangeTimeoutId = null;
 
 /** A pad with no steps still gives press feedback, it just plays nothing. */
 const EMPTY_STEP = Object.freeze(createPadStep());
@@ -53,11 +59,13 @@ let currentPadSource = null;
 const padStepCounters = new Map();
 const activePressAnimations = new Map();
 /**
- * Resets pad step round-robin counters (e.g. on project load).
+ * Forgets what was pressed so far (e.g. on project load): the steps the pads
+ * are on, the lights being held and a page change still to happen.
  */
 export function resetPadStepCounters() {
     restartPadSequences();
     activePressAnimations.clear();
+    cancelPadPageChange();
 }
 
 /**
@@ -107,6 +115,7 @@ export function syncTopRowButtons() {
  * @param {PadSource|null} provider
  */
 export function setPadSource(provider) {
+    cancelPadPageChange();
     currentPadSource = provider;
 }
 
@@ -119,9 +128,12 @@ let pressObserver = null;
 
 /**
  * Lets the tutorial follow what the learner presses, whatever the pad source is.
- * @param {(function(number): void)|null} observer - Receives the pad index (0-63).
+ * @param {(function(number): ('stay'|'wait'|void))|null} observer - Receives the pad index (0-63).
+ *   It may return 'stay' if that press must not change the page, or 'wait' if other pads must
+ *   be pressed on this page first: the change then comes with the first press that says neither.
  */
 export function setPressObserver(observer) {
+    cancelPadPageChange();
     pressObserver = observer;
 }
 
@@ -173,6 +185,29 @@ function getProjectPadPlayback(index) {
     };
 }
 
+/** Forgets the page change of the last pads pressed, if it has not happened yet. */
+export function cancelPadPageChange() {
+    clearTimeout(pageChangeTimeoutId);
+    pageChangeTimeoutId = null;
+    pendingPage = null;
+}
+
+/**
+ * Goes to the page a pad leads to, unless turned off in the options. Not at
+ * once: the other pads of the same chord must still play from this page.
+ * @param {number|null} page - Null if the pad leads to none.
+ * @param {boolean} wait - Whether the chord still misses some pads (see setPressObserver).
+ */
+function followPageChange(page, wait) {
+    if (page !== null && getAutoPageChangeSetting()) pendingPage = page;
+    if (pendingPage === null || wait || pageChangeTimeoutId !== null) return;
+    pageChangeTimeoutId = setTimeout(() => {
+        const nextPage = pendingPage;
+        cancelPadPageChange();
+        if (nextPage !== getPlayedPage()) changeSoundSet(nextPage);
+    }, CHORD_WINDOW_MS);
+}
+
 /**
  * Activates a pad programmatically (e.g., via MIDI input or click).
  * @param {number} index - The index of the pad to activate (0-63).
@@ -182,7 +217,7 @@ export function triggerPad(index) {
     if (!pad) return;
 
     currentPadSource?.onPadPress?.(index);
-    pressObserver?.(index);
+    const verdict = pressObserver?.(index);
 
     const playback = currentPadSource ? currentPadSource.getPadPlayback(index) : getProjectPadPlayback(index);
     if (!playback) return;
@@ -206,6 +241,8 @@ export function triggerPad(index) {
     if (playback.counterKey && playback.totalSteps > 1) {
         padStepCounters.set(playback.counterKey, (playback.stepIndex + 1) % playback.totalSteps);
     }
+
+    if (verdict !== 'stay') followPageChange(playback.counterKey ? step.pageChange : null, verdict === 'wait');
 
     pad.classList.add('pressed'); // no colour: only lights colour a pad
 }
@@ -400,6 +437,7 @@ export function getPlayedPage() {
  * @param {number} index - The index of the page to load (0 to project.pages.length-1).
  */
 export function changeSoundSet(index) {
+    cancelPadPageChange(); // a page chosen meanwhile wins
     if (currentPadSource?.onPageChange) {
         currentPadSource.onPageChange(index);
         return;

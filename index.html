@@ -121,24 +121,6 @@
         <h2 data-i18n="sidebar.title">Menu</h2>
       </div>
       <div class="sidebar-content">
-        <div class="menu-item">
-          <button class="menu-toggle" data-menu="language-menu"
-            data-i18n="menu.language.toggle">Interface Language</button>
-          <div class="menu-dropdown" id="language-menu">
-            <div class="control-group" style="padding: 15px 15px 5px 15px;">
-              <label for="language-select" data-i18n="menu.language.label">Select language</label>
-              <div class="input-group">
-                <select id="language-select">
-                  <option value="it">Italiano</option>
-                  <option value="en">English</option>
-                  <option value="es">Español</option>
-                  <option value="de">Deutsch</option>
-                  <option value="fr">Français</option>
-                </select>
-              </div>
-            </div>
-          </div>
-        </div>
         <!--
           PROJECT SELECTION
           - Opens the project browser dialog: search, tag filters and
@@ -403,6 +385,36 @@
             </div>
           </div>
         </div>
+
+        <!--
+          OPTIONS
+          - Settings of the whole app, kept whatever the project.
+        -->
+        <div class="menu-item">
+          <button class="menu-toggle" data-menu="options-menu"
+            data-i18n="menu.options.toggle">Options</button>
+          <div class="menu-dropdown" id="options-menu">
+            <div class="control-group">
+              <label for="language-select" data-i18n="menu.language.label">Interface language</label>
+              <div class="input-group">
+                <select id="language-select">
+                  <option value="it">Italiano</option>
+                  <option value="en">English</option>
+                  <option value="es">Español</option>
+                  <option value="de">Deutsch</option>
+                  <option value="fr">Français</option>
+                </select>
+              </div>
+            </div>
+            <div class="control-group">
+              <label for="auto-page-change-toggle" data-i18n-title="options.autoPageChangeHint"
+                title="In the projects that provide it, some pads also lead to another page">
+                <input type="checkbox" id="auto-page-change-toggle" checked>
+                <span data-i18n="options.autoPageChange">Automatic page change</span>
+              </label>
+            </div>
+          </div>
+        </div>
       </div>
       <!-- Fixed MIDI Status at the bottom of the sidebar -->
       <div class="midi-status-fixed">
@@ -602,6 +614,10 @@
           </div>
           <p id="creator-hold-hint" class="creator-duration-note" hidden data-i18n="creator.playPadHoldHint">Continuous effect: hold for desired duration</p>
           <input type="file" id="creator-sample-file" class="file-input-hidden">
+          <div id="creator-page-change-box" hidden>
+            <label for="creator-page-change" data-i18n="creator.pageChange">After the press, go to</label>
+            <select id="creator-page-change" class="creator-select"></select>
+          </div>
           <div class="inspector-page-heading">
             <span data-i18n="creator.lightCatalog">LIGHT / ANIMATION</span>
           </div>

@@ -88,6 +88,18 @@ test('rejects pages with malformed sound and light data', () => {
     assert.deepEqual(validateProject(atTheLimit).errors, [], 'exactly the maximum is allowed');
 });
 
+test('page changes must lead to a page of the project', () => {
+    const project = createValidProject();
+    const pageChanges = Array.from({ length: 64 }, () => []);
+    project.pages[0].pageChanges = pageChanges;
+    pageChanges[3] = [null, 0];
+    assert.equal(validateProject(project).isValid, true);
+    for (const wrong of [1, -1, 0.5, '0']) {
+        pageChanges[3] = [wrong];
+        assert.equal(validateProject(project).errors.length, 1, String(wrong));
+    }
+});
+
 test('rejects optional metadata with an invalid type', () => {
     const project = createValidProject();
     project.coverImage = 42;

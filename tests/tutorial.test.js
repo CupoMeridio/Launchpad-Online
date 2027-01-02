@@ -397,6 +397,56 @@ test('in "your turn" the song waits for the right pad and the right page', t => 
     assert.equal(byId('tutorial-clock').textContent, '0:04 / 0:04', 'then it ends');
 });
 
+/** A chord, pads 5 and 6, whose first pad leads to page 2, where pad 7 is next. */
+function createPagedProject() {
+    const project = createProject();
+    project.performance = [{ time: 100, pad: 5 }, { time: 110, pad: 6 }, { time: 1000, page: 1 }, { time: 1100, pad: 7 }];
+    project.pages[0].pageChanges = Array.from({ length: 64 }, () => []);
+    project.pages[0].pageChanges[5] = [1];
+    return project;
+}
+
+test('in "your turn" a pad changes the page once its chord is complete, and only if it is right', t => {
+    const { advance } = openSong(t, createPagedProject());
+    chooseMode('practice');
+    registerById('notification-container');
+    tutorial.openTutorial();
+    advance(1000);
+    tap(5);
+    advance(1000);
+    assert.equal(getCurrentPage(), 0, 'pad 6 is still to press here');
+    tap(6);
+    advance(100);
+    assert.equal(getCurrentPage(), 1);
+    setCurrentPage(0);
+    tap(5);
+    advance(200);
+    assert.equal(getCurrentPage(), 0, 'not its turn');
+});
+
+test('a pause in the middle of a chord forgets its page change', t => {
+    const { advance } = openSong(t, createPagedProject());
+    chooseMode('practice');
+    registerById('notification-container');
+    tutorial.openTutorial();
+    advance(1000);
+    tap(5);
+    tutorial.pauseTutorial();
+    tap(20);
+    advance(200);
+    assert.equal(getCurrentPage(), 0);
+});
+
+test('while the song plays by itself, the recording decides the page', t => {
+    const { advance } = openSong(t, createPagedProject());
+    chooseMode('watch');
+    tutorial.openTutorial();
+    advance(1500); // 700 ms of the song
+    assert.equal(getCurrentPage(), 0);
+    advance(400);
+    assert.equal(getCurrentPage(), 1);
+});
+
 test('changing mode goes on from the same moment; wrong presses do not move the sequence of a pad', t => {
     const { played, advance } = openSong(t);
     chooseMode('watch');

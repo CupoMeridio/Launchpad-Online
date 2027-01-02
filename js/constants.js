@@ -83,6 +83,9 @@ export const AUDIO_LOAD_CONCURRENCY = 6;
 // ANIMATION & VISUAL FEEDBACK TIMEOUTS
 // ============================================================================
 
+/** Presses this close together (ms) are one chord: nobody can press them exactly at once, nor in a given order. */
+export const CHORD_WINDOW_MS = 80;
+
 /**
  * Duration of error shake animation on Launchpad when invalid action attempted
  */

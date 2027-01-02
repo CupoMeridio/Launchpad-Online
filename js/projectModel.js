@@ -34,6 +34,7 @@ export function createPathResolver(configPath) {
  * @property {string|null} light - Animation name, or null for no light.
  * @property {boolean} syncToSound - Light lasts as long as the sound.
  * @property {number} duration - Manual light duration in seconds (when not synced).
+ * @property {number|null} pageChange - Page the press also leads to (0-based), or null to stay.
  */
 
 /**
@@ -50,13 +51,14 @@ export function createPathResolver(configPath) {
  * @param {Partial<PadStep>} [fields]
  * @returns {PadStep}
  */
-export function createPadStep({ soundUrl = null, buffer = null, light = null, syncToSound = true, duration = DEFAULT_LIGHT_DURATION_SEC } = {}) {
+export function createPadStep({ soundUrl = null, buffer = null, light = null, syncToSound = true, duration = DEFAULT_LIGHT_DURATION_SEC, pageChange = null } = {}) {
     return {
         soundUrl: soundUrl || null,
         buffer: buffer || null,
         light: light || null,
         syncToSound: typeof syncToSound === 'boolean' ? syncToSound : true,
-        duration: typeof duration === 'number' ? duration : DEFAULT_LIGHT_DURATION_SEC
+        duration: typeof duration === 'number' ? duration : DEFAULT_LIGHT_DURATION_SEC,
+        pageChange: Number.isInteger(pageChange) ? pageChange : null
     };
 }
 
@@ -72,28 +74,31 @@ function stepValues(field, padIndex) {
 
 // ----------------------------------------------------------------------------
 // PROJECT FILE FORMAT <-> PAD STEPS
-// On disk a page stores four parallel per-pad arrays (`sounds`, `lights`,
-// `lightSyncToSound`, `lightDurations`), each entry being the pad's step list.
+// On disk a page stores parallel per-pad arrays (`sounds`, `lights`,
+// `lightSyncToSound`, `lightDurations` and, only if some pad changes the page,
+// `pageChanges`), each entry being the pad's step list.
 // In memory every consumer (player, Studio, import/export) works with PadStep
 // lists. These two functions are the only translation between the two shapes.
 // ----------------------------------------------------------------------------
 
 /**
  * Builds the step list of one pad from the parallel per-pad fields of a page.
- * The step count is the longest of the sound and light lists.
+ * The step count is the longest of the sound, light and page change lists.
  */
 function buildPadSteps(page, padIndex, resolvePath) {
     const sounds = stepValues(page.sounds, padIndex);
     const lights = stepValues(page.lights, padIndex);
     const sync = stepValues(page.lightSyncToSound, padIndex);
     const durations = stepValues(page.lightDurations, padIndex);
-    const stepCount = Math.max(sounds.length, lights.length);
+    const pageChanges = stepValues(page.pageChanges, padIndex);
+    const stepCount = Math.max(sounds.length, lights.length, pageChanges.length);
 
     return Array.from({ length: stepCount }, (_, stepIndex) => createPadStep({
         soundUrl: sounds[stepIndex] ? resolvePath(sounds[stepIndex]) : null,
         light: lights[stepIndex] || null,
         syncToSound: sync[stepIndex] ?? true,
-        duration: durations[stepIndex]
+        duration: durations[stepIndex],
+        pageChange: pageChanges[stepIndex]
     }));
 }
 
@@ -108,19 +113,28 @@ export function readPagePads(page, resolvePath = path => path) {
 }
 
 /**
+ * Whether pressing a pad on this step does anything.
+ * @param {PadStep & {sample?: File|Blob|null}} step - Of a project or, with a `sample`, of a Studio draft.
+ * @returns {boolean}
+ */
+export function hasStepContent(step) {
+    return Boolean(step.soundUrl || step.sample || step.light) || step.pageChange !== null;
+}
+
+/**
  * Writes a page's pads back to the file format's parallel per-pad arrays.
- * Pads with neither a sound nor a light are written as empty step lists.
+ * Pads that do nothing are written as empty step lists.
  * @param {PadStep[][]} pads - One step list per pad (64 entries).
  * @param {(step: PadStep, padIndex: number, stepIndex: number, stepCount: number) => string} getSoundPath -
  *   Returns the path to store for a step's sample, or '' when it has none.
- * @returns {{sounds: string[][], lights: string[][], lightSyncToSound: boolean[][], lightDurations: number[][]}}
+ * @returns {{sounds: string[][], lights: string[][], lightSyncToSound: boolean[][], lightDurations: number[][], pageChanges?: (number|null)[][]}}
  */
 export function writePagePads(pads, getSoundPath) {
     const page = { sounds: [], lights: [], lightSyncToSound: [], lightDurations: [] };
 
     pads.forEach((steps, padIndex) => {
         const soundPaths = steps.map((step, stepIndex) => getSoundPath(step, padIndex, stepIndex, steps.length) || '');
-        const hasContent = soundPaths.some(Boolean) || steps.some(step => step.light);
+        const hasContent = steps.some(hasStepContent);
 
         page.sounds.push(hasContent ? soundPaths : []);
         page.lights.push(hasContent ? steps.map(step => step.light || '') : []);
@@ -128,6 +142,9 @@ export function writePagePads(pads, getSoundPath) {
         page.lightDurations.push(hasContent ? steps.map(step => step.duration ?? DEFAULT_LIGHT_DURATION_SEC) : []);
     });
 
+    if (pads.some(steps => steps.some(step => step.pageChange !== null))) {
+        page.pageChanges = pads.map(steps => (steps.some(hasStepContent) ? steps.map(step => step.pageChange) : []));
+    }
     return page;
 }
 

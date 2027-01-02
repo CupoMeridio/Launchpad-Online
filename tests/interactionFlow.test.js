@@ -20,7 +20,8 @@ const { audioEngine } = await import('../js/audio.js');
 const { animations } = await import('../js/lights.js');
 const { setDeviceProfile } = await import('../js/physicalInterface.js');
 const { createDeviceProfile } = await import('../js/midi-profiles/ProfileRegistry.js');
-const { ERROR_SHAKE_DURATION_MS, SCENE_BUTTONS_X } = await import('../js/constants.js');
+const { setAutoPageChangeSetting } = await import('../js/settings.js');
+const { CHORD_WINDOW_MS, ERROR_SHAKE_DURATION_MS, SCENE_BUTTONS_X } = await import('../js/constants.js');
 
 interaction.initInteraction();
 
@@ -125,6 +126,53 @@ test('page buttons switch pages, highlight the active one and light the physical
     const messages = messagesOf(sent);
     assert.deepEqual(messages.find(m => m[1] === messageFor(SCENE_BUTTONS_X, 1, 'orange')[1]), messageFor(SCENE_BUTTONS_X, 1, 'orange'));
     assert.deepEqual(messages.find(m => m[1] === messageFor(SCENE_BUTTONS_X, 0, 'off')[1]), messageFor(SCENE_BUTTONS_X, 0, 'off'));
+});
+
+/** Page 1: pad 0 leads to page 2 on its second step, pad 1 to page 3, pad 2 to none. Page 2: pad 2. */
+function loadPagedProject(t) {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const sounds = emptyPads();
+    const pageChanges = emptyPads();
+    sounds[0] = ['a.wav', 'b.wav'];
+    pageChanges[0] = [null, 1];
+    pageChanges[1] = [2];
+    sounds[2] = ['c.wav'];
+    loadTestProject([{ sounds, pageChanges }, { sounds }, { sounds }]);
+    return recordPlayback(t);
+}
+
+test('a pad leads to another page on the step that says so, after the other pads of its chord', t => {
+    const played = loadPagedProject(t);
+    interaction.triggerPad(0);
+    t.mock.timers.tick(CHORD_WINDOW_MS);
+    assert.equal(getCurrentPage(), 0, 'not on its first step');
+
+    interaction.triggerPad(0);
+    t.mock.timers.tick(CHORD_WINDOW_MS - 1);
+    interaction.triggerPad(2);
+    assert.equal(getCurrentPage(), 0);
+    t.mock.timers.tick(1);
+    assert.equal(getCurrentPage(), 1, 'the rest of the chord does not delay it');
+    interaction.triggerPad(2);
+    assert.deepEqual(played.map(({ key }) => key), ['project:0:0', 'project:0:0', 'project:0:2', 'project:1:2']);
+});
+
+test('a page chosen by hand, or the option turned off, wins over the pad', t => {
+    loadPagedProject(t);
+    interaction.triggerPad(1);
+    interaction.changeSoundSet(1);
+    t.mock.timers.tick(CHORD_WINDOW_MS);
+    assert.equal(getCurrentPage(), 1);
+
+    interaction.changeSoundSet(0);
+    const { localStorage } = globalThis;
+    t.after(() => { globalThis.localStorage = localStorage; });
+    const saved = new Map();
+    globalThis.localStorage = { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) };
+    setAutoPageChangeSetting(false);
+    interaction.triggerPad(1);
+    t.mock.timers.tick(CHORD_WINDOW_MS);
+    assert.equal(getCurrentPage(), 0);
 });
 
 test('selecting a page the project does not have shakes the Launchpad and keeps the page', (t) => {

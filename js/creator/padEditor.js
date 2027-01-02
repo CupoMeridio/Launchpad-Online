@@ -20,6 +20,7 @@ import { countPresses, removePerformancePage } from '../performanceModel.js';
 import { getActiveDeviceProfile } from '../physicalInterface.js';
 import { checkDraftDeviceConsistency, getPadSteps } from '../projectCreatorModel.js';
 import { creatorSession } from '../projectCreatorState.js';
+import { hasStepContent } from '../projectModel.js';
 import { getPadElement } from '../webInterface.js';
 import { bindNumberInput, listen, setProps } from './dom.js';
 import {
@@ -67,7 +68,7 @@ export function renderPadGrid() {
         if (!pad) continue;
 
         const steps = getPadSteps(page, index);
-        const hasContent = steps.some(st => st.sample || st.light);
+        const hasContent = steps.some(hasStepContent);
         const step0 = steps[0] || {};
         const sample = step0.sample;
         const led = step0.light || '';
@@ -86,6 +87,8 @@ export function renderPadGrid() {
             ? translate('creator.padAssigned', { pad: index + 1, file: sample.name })
             : translate('creator.padEmpty', { pad: index + 1 })];
         if (led) labels.push(translate('creator.padLightAssigned'));
+        new Set(steps.map(step => step.pageChange).filter(target => target !== null))
+            .forEach(target => labels.push(translate('creator.padPageChange', { page: target + 1 })));
         pad.setAttribute('aria-label', labels.join(', '));
 
         const ledColor = led ? getAnimationColor(led) : null;
@@ -283,6 +286,22 @@ function renderPadLightControls(currentStep, sample, animation, isMomentary) {
     if (showTiming) renderLightTiming(currentStep, sample);
 }
 
+/** The page the step leads to: any other page of the project. Nothing to choose with a single page. */
+function renderPageChange(step, pages) {
+    const select = document.getElementById('creator-page-change');
+    if (!select) return;
+    const activePageIndex = creatorSession.getActivePageIndex();
+    const option = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text });
+    select.replaceChildren(
+        option('', getTranslation('creator.pageChangeNone')),
+        ...pages.flatMap((_page, index) => (index === activePageIndex
+            ? []
+            : [option(String(index), translate('creator.page', { page: index + 1 }))]))
+    );
+    select.value = String(step.pageChange ?? '');
+    setProps('creator-page-change-box', { hidden: pages.length < 2 });
+}
+
 export function renderSelectedPad() {
     const draft = creatorSession.getDraft();
     const page = creatorSession.getCurrentPage();
@@ -308,6 +327,7 @@ export function renderSelectedPad() {
     renderStepPills(steps, activeStepIndex);
     renderPadSampleControls(sample, animation, isMomentary);
     renderPadLightControls(currentStep, sample, animation, isMomentary);
+    renderPageChange(currentStep, draft.pages);
 
     renderLightPresets();
 }
@@ -394,6 +414,11 @@ export function initPadEditorListeners() {
     });
     listen('creator-remove-step', 'click', () => {
         creatorSession.removeStep();
+    });
+
+    listen('creator-page-change', 'change', event => {
+        const { value } = event.target;
+        creatorSession.setStepPageChange(value === '' ? null : Number(value));
     });
 
     listen('creator-remove-light', 'click', () => {

@@ -84,6 +84,7 @@ globalThis.cancelAnimationFrame = () => {};
 
 const { triggerPad, releasePad } = await import('../js/interaction.js');
 const { audioEngine } = await import('../js/audio.js');
+const { CHORD_WINDOW_MS } = await import('../js/constants.js');
 
 // Regression test for the live round-robin double-advance: the Studio Creator's
 // pad source and `releasePad` both used to move the step cursor, so a pad whose
@@ -137,4 +138,35 @@ test('creator live mode advances the round-robin once per press on lightless mul
         'buffer:step-0.wav', 'buffer:step-1.wav', 'buffer:step-2.wav',
         'buffer:step-0.wav', 'buffer:step-1.wav', 'buffer:step-2.wav'
     ]);
+});
+
+test('in the live test a pad changes the page, unless another page or the edit mode is chosen meanwhile', async t => {
+    const { creatorSession } = await import('../js/projectCreatorState.js');
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    creatorSession.setStudioSubMode('edit');
+    creatorSession.addPage();
+    creatorSession.addPage();
+    creatorSession.setActivePageIndex(0);
+    creatorSession.setActivePadIndex(9);
+    creatorSession.setStepPageChange(1);
+    const pressLive = () => {
+        creatorSession.setActivePageIndex(0);
+        creatorSession.setStudioSubMode('live');
+        triggerPad(9);
+        releasePad(9);
+    };
+
+    pressLive();
+    t.mock.timers.tick(CHORD_WINDOW_MS);
+    assert.equal(creatorSession.getActivePageIndex(), 1);
+
+    pressLive();
+    creatorSession.setActivePageIndex(2); // from its tab
+    t.mock.timers.tick(CHORD_WINDOW_MS);
+    assert.equal(creatorSession.getActivePageIndex(), 2);
+
+    pressLive();
+    creatorSession.setStudioSubMode('edit');
+    t.mock.timers.tick(CHORD_WINDOW_MS);
+    assert.equal(creatorSession.getActivePageIndex(), 0);
 });

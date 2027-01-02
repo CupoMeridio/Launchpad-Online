@@ -147,6 +147,15 @@ const PAGE_STEP_FIELDS = [
                 ? null
                 : `must be at least ${MIN_LIGHT_DURATION_SEC} seconds`
         )
+    },
+    {
+        fieldName: 'pageChanges',
+        entryLabel: 'Page change',
+        stepRule: (step, pageCount) => (
+            step === null || (Number.isInteger(step) && step >= 0 && step < pageCount)
+                ? null
+                : `must be null or between 0 and ${pageCount - 1}`
+        )
     }
 ];
 
@@ -197,7 +206,7 @@ export function validateProject(project) {
     if (project.pages.length > MAX_PROJECT_PAGES) {
         errors.push(`Project has ${project.pages.length} pages, but maximum is ${MAX_PROJECT_PAGES}`);
     }
-    project.pages.forEach((page, pageIndex) => errors.push(...validatePage(page, pageIndex)));
+    project.pages.forEach((page, pageIndex) => errors.push(...validatePage(page, pageIndex, project.pages.length)));
 
     validateFields(project, PROJECT_FIELDS, 'Project', errors);
     if (isPlainObject(project.visualizer)) {
@@ -215,10 +224,11 @@ export function validateProject(project) {
  * Validates one per-pad field of a page (an array of 64 step lists).
  * @param {*} entries - The field value.
  * @param {number} pageNum - 1-based page number for error messages.
- * @param {{fieldName: string, entryLabel: string, stepRule: Rule}} field
+ * @param {number} pageCount - Pages of the project.
+ * @param {{fieldName: string, entryLabel: string, stepRule: function(*, number): (string|null)}} field
  * @param {string[]} errors - Accumulator.
  */
-function validateStepArrayField(entries, pageNum, { fieldName, entryLabel, stepRule }, errors) {
+function validateStepArrayField(entries, pageNum, pageCount, { fieldName, entryLabel, stepRule }, errors) {
     if (!Array.isArray(entries) || entries.length !== LAUNCHPAD_PADS) {
         const found = Array.isArray(entries) ? entries.length : 0;
         errors.push(`Page ${pageNum}: ${fieldName} array must have exactly ${LAUNCHPAD_PADS} elements, found ${found}`);
@@ -235,7 +245,7 @@ function validateStepArrayField(entries, pageNum, { fieldName, entryLabel, stepR
             errors.push(`${entryPrefix}: step count exceeds maximum of ${MAX_PAD_STEPS}`);
         }
         stepEntry.forEach((step, stepIndex) => {
-            const message = stepRule(step);
+            const message = stepRule(step, pageCount);
             if (message) errors.push(`${entryPrefix}, Step ${stepIndex}: ${message}`);
         });
     });
@@ -245,9 +255,10 @@ function validateStepArrayField(entries, pageNum, { fieldName, entryLabel, stepR
  * Validates a page object within a project.
  * @param {object} page - The page to validate
  * @param {number} pageIndex - The index of this page (for error messages)
+ * @param {number} pageCount - Pages of the project.
  * @returns {string[]} Error messages (empty if valid)
  */
-function validatePage(page, pageIndex) {
+function validatePage(page, pageIndex, pageCount) {
     const pageNum = pageIndex + 1;
     if (!isPlainObject(page)) {
         return [`Page ${pageNum}: must be an object`];
@@ -267,7 +278,7 @@ function validatePage(page, pageIndex) {
             }
             continue;
         }
-        validateStepArrayField(entries, pageNum, field, errors);
+        validateStepArrayField(entries, pageNum, pageCount, field, errors);
     }
     return errors;
 }

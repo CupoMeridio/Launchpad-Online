@@ -75,13 +75,13 @@ test('normalizeProjectData produces 64 pads of PadSteps per page with timing and
     // Pad 0: two steps (longest of sounds/lights); per-step fields line up,
     // missing values take their defaults.
     assert.deepEqual(normalized.pages[0][0], [
-        { soundUrl: 'projects/test/sample1.wav', buffer: null, light: 'fade_blue', syncToSound: false, duration: 1.2 },
-        { soundUrl: 'projects/test/sample1_alt.wav', buffer: null, light: null, syncToSound: true, duration: DEFAULT_LIGHT_DURATION_SEC }
+        { soundUrl: 'projects/test/sample1.wav', buffer: null, light: 'fade_blue', syncToSound: false, duration: 1.2, pageChange: null },
+        { soundUrl: 'projects/test/sample1_alt.wav', buffer: null, light: null, syncToSound: true, duration: DEFAULT_LIGHT_DURATION_SEC, pageChange: null }
     ]);
 
     // Pad 1: defaults for sync and duration
     assert.deepEqual(normalized.pages[0][1], [
-        { soundUrl: 'projects/test/sample2.wav', buffer: null, light: 'strobe_green', syncToSound: true, duration: DEFAULT_LIGHT_DURATION_SEC }
+        { soundUrl: 'projects/test/sample2.wav', buffer: null, light: 'strobe_green', syncToSound: true, duration: DEFAULT_LIGHT_DURATION_SEC, pageChange: null }
     ]);
 
     // Unassigned pad: no steps

@@ -17,7 +17,9 @@ import {
     setModelPreferenceSetting,
     getPanelWidthSetting,
     setPanelWidthSetting,
-    isDebugSettingEnabled
+    isDebugSettingEnabled,
+    getAutoPageChangeSetting,
+    setAutoPageChangeSetting
 } from '../js/settings.js';
 
 function createMockLocalStorage(initial = {}) {
@@ -37,6 +39,17 @@ function createMockLocalStorage(initial = {}) {
         }
     };
 }
+
+test('settings: pads may change the page unless it is turned off', t => {
+    const originalStorage = globalThis.localStorage;
+    globalThis.localStorage = createMockLocalStorage();
+    t.after(() => { globalThis.localStorage = originalStorage; });
+    assert.equal(getAutoPageChangeSetting(), true);
+    setAutoPageChangeSetting(false);
+    assert.equal(getAutoPageChangeSetting(), false);
+    setAutoPageChangeSetting(true);
+    assert.equal(getAutoPageChangeSetting(), true);
+});
 
 test('settings: storage access with mock storage', async (t) => {
     const originalStorage = globalThis.localStorage;

@@ -220,6 +220,25 @@ export function assignPadStepLight(page, padIndex, stepIndex, animationName) {
     }
 }
 
+/** @param {number|null} pageChange - Page the step leads to (0-based), or null to stay. */
+export function setPadStepPageChange(page, padIndex, stepIndex, pageChange) {
+    const step = getPadSteps(page, padIndex)[stepIndex];
+    if (step) step.pageChange = pageChange;
+}
+
+/**
+ * A page was removed: the pads that led to it stay where they are, and those
+ * that led to a later one follow it to its new place.
+ * @param {object} draft
+ * @param {number} removedPage
+ */
+export function removePageChangesTo(draft, removedPage) {
+    draft.pages.forEach(page => page.padSteps.flat().forEach(step => {
+        if (step.pageChange === removedPage) step.pageChange = null;
+        else if (step.pageChange > removedPage) step.pageChange--;
+    }));
+}
+
 export function setPadStepLightSync(page, padIndex, stepIndex, sync) {
     const steps = getPadSteps(page, padIndex);
     if (stepIndex >= 0 && stepIndex < steps.length) {
