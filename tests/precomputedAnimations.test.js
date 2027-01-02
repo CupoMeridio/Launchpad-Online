@@ -14,7 +14,7 @@ globalThis.performance = { now: () => clock };
 const { fader, activeAnimations, scheduler } = await import('../js/animationEngine.js');
 const { triggerAnimation, releaseAnimation, stopAllLights, animations } = await import('../js/lights.js');
 const { PrecomputedAnimation } = await import('../js/animationClasses.js');
-const { buildDoubleSweepEvents, buildSquareWaveEvents, buildSquareWaveReverseEvents, buildCornerEvents, buildShortCrossEvents, buildHalfCrossEvents, buildFlashCrossEvents, buildRingsEvents, buildMirrorEvents, buildCenterSquareEvents } = await import('../js/animations/geometric.js');
+const { buildDoubleSweepEvents, buildSquareWaveEvents, buildSquareWaveReverseEvents, buildCornerEvents, buildShortCrossEvents, buildHalfCrossEvents, buildFlashCrossEvents, buildPlusEvents, buildRingsEvents, buildMirrorEvents, buildCenterSquareEvents } = await import('../js/animations/geometric.js');
 const { buildCoolDownEvents } = await import('../js/animations/basic.js');
 const { buildHeldRunEvents, buildRowFillEvents } = await import('../js/animations/directional.js');
 const { webColorMap, LED_LEVELS } = await import('../js/webInterface.js');
@@ -241,6 +241,20 @@ test('a short cross leaves the pad in three moves, two of them lit at a time', (
     assert.deepEqual(colors, ['cyan', ...Array(4).fill('magenta'), ...Array(4).fill('yellow')]);
     triggerAnimation('cross_short_neon', 3, 4);
     assert.deepEqual([...activeAnimations].at(-1).events.map(({ color }) => color), colors, 'the neon one has its own colours');
+});
+
+test('a plus lights the pad and its neighbours together, for the whole duration or while held', () => {
+    const at = (x, y, ms) => litAt(buildPlusEvents(x, y, 100), ms);
+    const plus = '2,4 3,3 3,4 3,5 4,4';
+    assert.deepEqual([0, 99, 100].map(ms => at(3, 4, ms)), [plus, plus, '']);
+    assert.equal(at(0, 7, 50), '0,6 0,7 1,7', 'only pads of the grid');
+
+    triggerAnimation('plus_hold_red', 3, 4);
+    tick(5000);
+    assert.equal(litNow(), plus);
+    releaseAnimation('plus_hold_red', 3, 4);
+    tick(5100);
+    assert.equal(litNow(), '');
 });
 
 test('a flash cross flashes the pad white, and its neighbours in the middle third', () => {

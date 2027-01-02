@@ -2293,7 +2293,7 @@
         [],
         [],
         [
-          "custom:p4-pad28"
+          "plus_hold_red"
         ],
         [],
         [],
@@ -2307,7 +2307,7 @@
         [],
         [],
         [
-          "custom:p4-pad36"
+          "plus_hold_red"
         ],
         [],
         [],
@@ -2321,7 +2321,7 @@
         [],
         [],
         [
-          "custom:p4-pad44"
+          "plus_hold_red"
         ],
         [],
         [],
@@ -2337,7 +2337,7 @@
         [],
         [],
         [
-          "custom:p4-pad52"
+          "plus_hold_red"
         ],
         [
           "custom:p4-pad53"
@@ -2357,7 +2357,7 @@
         [],
         [],
         [
-          "custom:p4-pad60"
+          "plus_hold_red"
         ],
         [
           "custom:p4-pad61"
@@ -5797,14 +5797,6 @@
       ]
     },
     {
-      "id": "p4-pad28",
-      "name": "Page 4 - Pad 28",
-      "playback": "hold",
-      "frames": [
-        {"duration":500,"pads":{"3,2":{"color":"red","level":"full"},"2,3":{"color":"red","level":"full"},"3,3":{"color":"red","level":"full"},"4,3":{"color":"red","level":"full"},"3,4":{"color":"red","level":"full"}}}
-      ]
-    },
-    {
       "id": "p4-pad32",
       "name": "Page 4 - Pad 32",
       "playback": "once",
@@ -5833,14 +5825,6 @@
       ]
     },
     {
-      "id": "p4-pad36",
-      "name": "Page 4 - Pad 36",
-      "playback": "hold",
-      "frames": [
-        {"duration":500,"pads":{"3,3":{"color":"red","level":"full"},"2,4":{"color":"red","level":"full"},"3,4":{"color":"red","level":"full"},"4,4":{"color":"red","level":"full"},"3,5":{"color":"red","level":"full"}}}
-      ]
-    },
-    {
       "id": "p4-pad40",
       "name": "Page 4 - Pad 40",
       "playback": "once",
@@ -5866,14 +5850,6 @@
         {"duration":10,"pads":{"1,5":{"color":"red","level":"full"},"2,5":{"color":"red","level":"full"},"3,5":{"color":"red","level":"full"}}},
         {"duration":41,"pads":{"2,5":{"color":"red","level":"full"},"3,5":{"color":"red","level":"full"}}},
         {"duration":50,"pads":{"3,5":{"color":"red","level":"full"}}}
-      ]
-    },
-    {
-      "id": "p4-pad44",
-      "name": "Page 4 - Pad 44",
-      "playback": "hold",
-      "frames": [
-        {"duration":500,"pads":{"3,4":{"color":"red","level":"full"},"2,5":{"color":"red","level":"full"},"3,5":{"color":"red","level":"full"},"4,5":{"color":"red","level":"full"},"3,6":{"color":"red","level":"full"}}}
       ]
     },
     {
@@ -5914,14 +5890,6 @@
         {"duration":10,"pads":{"1,6":{"color":"red","level":"full"},"2,6":{"color":"red","level":"full"},"3,6":{"color":"red","level":"full"}}},
         {"duration":41,"pads":{"2,6":{"color":"red","level":"full"},"3,6":{"color":"red","level":"full"}}},
         {"duration":50,"pads":{"3,6":{"color":"red","level":"full"}}}
-      ]
-    },
-    {
-      "id": "p4-pad52",
-      "name": "Page 4 - Pad 52",
-      "playback": "hold",
-      "frames": [
-        {"duration":500,"pads":{"3,5":{"color":"red","level":"full"},"2,6":{"color":"red","level":"full"},"3,6":{"color":"red","level":"full"},"4,6":{"color":"red","level":"full"},"3,7":{"color":"red","level":"full"}}}
       ]
     },
     {
@@ -5992,14 +5960,6 @@
         {"duration":10,"pads":{"1,7":{"color":"red","level":"full"},"2,7":{"color":"red","level":"full"},"3,7":{"color":"red","level":"full"}}},
         {"duration":41,"pads":{"2,7":{"color":"red","level":"full"},"3,7":{"color":"red","level":"full"}}},
         {"duration":50,"pads":{"3,7":{"color":"red","level":"full"}}}
-      ]
-    },
-    {
-      "id": "p4-pad60",
-      "name": "Page 4 - Pad 60",
-      "playback": "hold",
-      "frames": [
-        {"duration":500,"pads":{"3,6":{"color":"red","level":"full"},"2,7":{"color":"red","level":"full"},"3,7":{"color":"red","level":"full"},"4,7":{"color":"red","level":"full"}}}
       ]
     },
     {

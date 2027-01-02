@@ -209,6 +209,14 @@ export function buildCornerEvents([cornerX, cornerY], dur = 500) {
 const crossArms = (x, y, distance) => [[x + distance, y], [x - distance, y], [x, y + distance], [x, y - distance]]
     .filter(p => isLightPosition(...p));
 
+/** The pressed pad and the ones next to it along its row and column: a small cross. */
+const plusPads = (x, y) => [[x, y], ...crossArms(x, y, 1).filter(([px, py]) => px >= 0 && px < 8 && py >= 0 && py < 8)];
+
+/** A small cross on the pressed pad, lit for the whole duration. */
+export function buildPlusEvents(x, y, dur = 500) {
+    return plusPads(x, y).map(p => ({ p, time: 0, dur, mode: 'instant' }));
+}
+
 /** The colours of a neon short cross: the pad, the buttons next to it, the ones after. */
 const NEON = ['cyan', 'magenta', 'yellow'];
 
@@ -269,6 +277,7 @@ const EVENT_BUILDERS = {
     half_cross: buildHalfCrossEvents,
     cross_short: buildShortCrossEvents,
     flash_cross: buildFlashCrossEvents,
+    plus: buildPlusEvents,
     mirror: buildMirrorEvents,
     center_square: (_x, _y, dur) => buildCenterSquareEvents(dur),
     rings: (_x, _y, dur) => buildRingsEvents(dur),
@@ -351,6 +360,7 @@ const GEOMETRIC_HOLD_GENERATORS = {
         }
         return points;
     },
+    plus_hold: plusPads,
     square_hold: (x, y) => {
         const points = [];
         for (let dx = -1; dx <= 1; dx++) {
@@ -483,7 +493,7 @@ export function register(animations, colors) {
             };
         });
 
-        // Momentary shape holds: cross_hold, x_hold, square_hold, row_hold, col_hold
+        // Momentary shape holds: cross_hold, x_hold, plus_hold, square_hold, row_hold, col_hold
         Object.entries(GEOMETRIC_HOLD_GENERATORS).forEach(([name, getPoints]) => {
             animations[`${name}_${colorName}`] = createMomentaryHold(colorName, getPoints);
         });
