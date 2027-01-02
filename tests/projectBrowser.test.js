@@ -176,6 +176,15 @@ test('renders a collapsed card per project with difficulty, origin and device ba
     assert.equal(badgeOf(cardFor('original'), 'device').dataset.device, 'rgb');
 });
 
+test('says which projects change the page by themselves', () => {
+    const tagged = project => badgesOf(addProject(project)).some(badge => badge.classList.contains('project-card-page-change'));
+    const [base] = PROJECTS;
+    assert.equal(tagged({ ...base, id: 'auto', autoPageChange: true }), true);
+    assert.equal(tagged({ ...base, id: 'manual', autoPageChange: false }), false);
+    const pages = [{ pageChanges: [[null, 1]] }, {}];
+    assert.equal(tagged({ ...base, id: 'imported-auto', imported: true, pages }), true);
+});
+
 test('explains the device tag, and shows none for an unrecognized device', () => {
     assert.equal(badgeOf(cardFor('weapon'), 'device').getAttribute('data-i18n-title'), 'projectBrowser.device.legacyHint');
     assert.equal(badgeOf(cardFor('original'), 'device').getAttribute('data-i18n-title'), 'projectBrowser.device.rgbHint');

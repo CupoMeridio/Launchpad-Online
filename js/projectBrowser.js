@@ -22,6 +22,7 @@ import { getTranslation, applyTranslations, translate } from './i18n.js';
 import { PROJECT_DIFFICULTIES, PROJECT_ORIGINS, TARGET_DEVICES } from './constants.js';
 import { closeDialog, confirmDialog, isDialogOpen, openDialog } from './dialog.js';
 import { splitProjectName } from './projectCreatorModel.js';
+import { hasPageChanges } from './projectModel.js';
 import { showNotification } from './notifications.js';
 import { revokeObjectUrls } from './projectZip.js';
 import {
@@ -218,6 +219,18 @@ function createImportedBadge() {
     return badge;
 }
 
+function createPageChangeBadge() {
+    const badge = createElement('span', 'project-card-tag project-card-page-change', 'Auto pages');
+    badge.setAttribute('data-i18n', 'projectBrowser.autoPageChange');
+    badge.setAttribute('data-i18n-title', 'projectBrowser.autoPageChangeHint');
+    return badge;
+}
+
+/** The catalog says it for the built-in projects; an imported one carries its own pages. */
+function changesPageByItself(project) {
+    return project.autoPageChange ?? hasPageChanges(project);
+}
+
 function createBadge(kind, value) {
     const badge = createElement('span', 'project-card-tag', '');
     if (kind === 'difficulty') {
@@ -234,7 +247,7 @@ function createBadge(kind, value) {
 }
 
 /**
- * Appends a project's badges (difficulty, origin, device, "Imported").
+ * Appends a project's badges (difficulty, origin, device, automatic page change, "Imported").
  * @returns {boolean} Whether there was any.
  */
 function appendBadges(container, project) {
@@ -245,8 +258,9 @@ function appendBadges(container, project) {
     ].filter(([, value]) => !!value);
 
     badges.forEach(([kind, value]) => container.appendChild(createBadge(kind, value)));
+    if (changesPageByItself(project)) container.appendChild(createPageChangeBadge());
     if (project.imported) container.appendChild(createImportedBadge());
-    return badges.length > 0 || Boolean(project.imported);
+    return container.children.length > 0;
 }
 
 function renderVideo(entry) {

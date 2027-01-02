@@ -121,6 +121,11 @@ export function hasStepContent(step) {
     return Boolean(step.soundUrl || step.sample || step.light) || step.pageChange !== null;
 }
 
+/** @param {object} project - A project file. @returns {boolean} Whether some pad leads to another page. */
+export function hasPageChanges(project) {
+    return (project.pages ?? []).some(page => page.pageChanges?.some(steps => steps.some(target => target !== null)));
+}
+
 /**
  * Writes a page's pads back to the file format's parallel per-pad arrays.
  * Pads that do nothing are written as empty step lists.

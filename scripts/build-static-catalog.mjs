@@ -3,8 +3,8 @@
  *
  * Rebuilds js/static-data.json from the project files, so the catalog never
  * duplicates metadata by hand. Each project JSON is the source of truth for
- * artist, title, creator, difficulty, origin, target device, description and
- * tutorial video; videos and skins come from their asset folders.
+ * artist, title, creator, difficulty, origin, target device, automatic page
+ * change, description and tutorial video; videos and skins come from their asset folders.
  *
  * Metadata normalization is shared with the app (js/projectCreatorModel.js),
  * so the catalog and an exported project always derive artist/title and drop
@@ -22,6 +22,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { normalizeTargetDevice } from '../js/constants.js';
 import { normalizeProjectMetadata } from '../js/projectCreatorModel.js';
+import { hasPageChanges } from '../js/projectModel.js';
 import { updateMediaManifest } from './mediaManifest.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -68,6 +69,7 @@ function projectEntry(configPath, project) {
         difficulty: metadata.difficulty,
         origin: metadata.origin,
         targetDevice: normalizeTargetDevice(project.targetDevice),
+        autoPageChange: hasPageChanges(project),
         description: metadata.description,
         video: metadata.video,
         coverImage: resolveAssetRef(configPath, project.coverImage),
