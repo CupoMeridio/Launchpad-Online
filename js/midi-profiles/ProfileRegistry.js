@@ -10,16 +10,27 @@ import { LaunchpadRGB } from './LaunchpadRGB.js';
 import { detectModel } from './modelDetection.js';
 import { debug } from '../logger.js';
 
-// What a port is for, when its name tells. Linux cuts port names at 31
-// characters: the Mini Mk3 ends in "LPMiniMK3 DA" and "LPMiniMK3 MI" there.
-// "Live" and "Standalone" are ports of the 2015 Pro, "DIN" of the Pro Mk3.
-const OTHER_USE_PORT = /daw|\bda$|\blive\b|\bdin\b/i;
-const STANDALONE_PORT = /standalone/i;
+// Words that tell a port is not for Programmer mode, or that it is. "Live" and
+// "Standalone" are ports of the 2015 Pro, "DIN" of the Pro Mk3.
+const OTHER_USES = ['daw', 'live', 'din'];
+const PROGRAMMER_USE = 'standalone';
 
 // Windows names tell the ports apart only by number: "LPX MIDI" is the first,
 // "MIDIIN2 (LPX MIDI)" / "MIDIOUT2 (LPX MIDI)" the second. Some Linux systems
 // number them at the end: "Launchpad X MIDI 2".
 const PORT_NUMBER = /^midi(?:in|out)(\d+)|\bmidi (\d+)$/i;
+
+/**
+ * Whether a port name contains a word, even cut short at the end of the name:
+ * Linux keeps 31 characters, so "LPMiniMK3 DAW" ends in "LPMiniMK3 DA" there.
+ * @param {string} name
+ * @param {string} word - Lower case.
+ * @returns {boolean}
+ */
+function hasWord(name, word) {
+    const words = name.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+    return words.includes(word) || (words.length > 0 && word.startsWith(words.at(-1)));
+}
 
 /**
  * The number of a port on its device, from 1.
@@ -33,17 +44,23 @@ function getPortNumber(name) {
 
 /**
  * The port to use in Programmer mode: by the use its name tells, else by the
- * number the manual of that model gives.
- * @template {{ name?: string|null }} T
- * @param {T[]} ports - Launchpad ports, at least one.
+ * number the manual of that model gives. When the names tell nothing, the
+ * number is taken as the position in the list: Chrome on Linux lists the ports
+ * of a device in order, but the Web MIDI API does not promise it.
+ * @template {{ name: string }} T
+ * @param {T[]} ports - Launchpad ports (recognized by name), at least one.
  * @returns {T}
  */
 function selectProgrammerPort(ports) {
-    const candidates = ports.filter(port => !OTHER_USE_PORT.test(port.name || ''));
-    return candidates.find(port => STANDALONE_PORT.test(port.name || ''))
-        ?? candidates.find(port => getPortNumber(port.name || '') === detectModel(port.name).programmerPort)
-        ?? candidates[0]
-        ?? ports[0];
+    const candidates = ports.filter(port => !OTHER_USES.some(use => hasWord(port.name, use)));
+    const chosen = candidates.find(port => hasWord(port.name, PROGRAMMER_USE))
+        ?? candidates.find(port => getPortNumber(port.name) === detectModel(port.name).programmerPort);
+    if (chosen) return chosen;
+
+    const namesTellNothing = candidates.length === 0 || candidates.length === ports.length;
+    return namesTellNothing
+        ? ports[detectModel(ports[0].name).programmerPort - 1] ?? ports[0]
+        : candidates[0];
 }
 
 /**

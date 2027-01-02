@@ -67,6 +67,25 @@ test('findLaunchpadPorts picks the Programmer mode port of every model, on every
     assert.equal(findLaunchpadPorts(daw, daw).input, daw[0]);
 });
 
+test('findLaunchpadPorts picks the right port when the system cuts the names short', () => {
+    // [full port names in order, index of the right one, shortest cut that still tells them apart]
+    const cases = [
+        [['Launchpad Mini MK3 LPMiniMK3 DAW', 'Launchpad Mini MK3 LPMiniMK3 MIDI'], 1, 30],
+        [['Launchpad X LPX DAW', 'Launchpad X LPX MIDI'], 1, 17],
+        [['Launchpad Pro MK3 LPProMK3 MIDI', 'Launchpad Pro MK3 LPProMK3 DIN', 'Launchpad Pro MK3 LPProMK3 DAW'], 0, 28],
+        [['Launchpad Pro Live Port', 'Launchpad Pro Standalone Port', 'Launchpad Pro MIDI Port'], 1, 15]
+    ];
+    for (const [names, right, shortest] of cases) {
+        for (let length = 33; length >= 18 || length >= shortest; length--) {
+            const ports = names.map(name => ({ name: name.slice(0, length).trim() }));
+            assert.equal(findLaunchpadPorts(ports, ports).input, ports[right], `${names[right]} cut at ${length}`);
+            // With names all alike only the order is left
+            if (length < shortest) continue;
+            assert.equal(findLaunchpadPorts(ports.toReversed(), ports).input, ports[right], `${names[right]} cut at ${length}, reversed`);
+        }
+    }
+});
+
 test('ProfileRegistry resolves Legacy vs RGB profile based on device name', () => {
     const legacyDevice = createDeviceProfile('Launchpad S', null, null);
     assert.ok(legacyDevice instanceof LaunchpadLegacy);
